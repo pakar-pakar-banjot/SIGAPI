@@ -293,3 +293,86 @@ body {
 .point-popup dd {
   margin: 0;
 }
+
+.freshness {
+  padding: 0.25rem 1rem;
+  font-size: 0.875rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.freshness__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.freshness__note,
+.status-note {
+  margin: 0.25rem 0;
+  font-size: 0.875rem;
+}
+
+.status-filter {
+  display: flex;
+  gap: 1rem;
+  width: fit-content;
+  margin: 0;
+}
+
+.status-filter label {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.status-table {
+  width: 100%;
+  margin: 0.5rem 0;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.status-table caption {
+  text-align: left;
+  font-weight: 600;
+}
+
+.status-table th,
+.status-table td {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: left;
+  vertical-align: top;
+}
+
+.status-detail {
+  margin: 0.25rem 0;
+}
+
+.status-detail div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.status-detail dt {
+  min-width: 9rem;
+  font-weight: 600;
+}
+
+.status-detail dd {
+  margin: 0;
+}
+
+.site-footer {
+  padding: 0.5rem 1rem;
+  border-top: 1px solid #d1d5db;
+  font-size: 0.8125rem;
+  color: #374151;
+}
+
+.site-footer p {
+  margin: 0.25rem 0;
+}
