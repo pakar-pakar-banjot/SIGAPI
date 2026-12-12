@@ -33,6 +33,7 @@ from .services import (
     RUN_MODES,
     RUN_STATUSES,
     get_detections,
+    get_frp_distribution,
     get_pipeline_status,
     get_province_detail,
     get_province_ranking,
@@ -97,6 +98,12 @@ def province_detail(code: str, request: Request, repo: Repository, now: Now) -> 
     reject_unknown(query, NATIONAL_PARAMS)
     filters = dataclasses.replace(parse_filters(query), province_code=code)
     return get_province_detail(repo, filters, now)
+
+
+@router.get("/frp/distribution")
+def frp_distribution(request: Request, repo: Repository, now: Now) -> dict[str, object]:
+    reject_unknown(request.query_params, COMMON_PARAMS)
+    return get_frp_distribution(repo, parse_filters(request.query_params), now)
 
 
 @router.get("/pipeline/status")
