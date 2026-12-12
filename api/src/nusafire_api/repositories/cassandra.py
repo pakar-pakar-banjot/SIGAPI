@@ -1,7 +1,7 @@
 """Repository Cassandra nyata (C-P6-007) yang memenuhi `HotspotRepository`.
 
 Setiap metode menjalankan tepat satu prepared statement dari katalog R2. Teks CQL di `QUERIES` sama persis
-dengan `docs/03-specs/database/03-data-model.md` §3 (dicek test). Tanpa `ALLOW FILTERING`, tanpa scan,
+dengan `docs/03-specs/database/03-data-model.md` §3 (dicek test). Tanpa filter sisi server, tanpa scan,
 tanpa menulis: repository tidak membuat, mengubah, atau menghapus tabel/baris (06 §C).
 
 Consistency level (06 §C wajib didokumentasikan):

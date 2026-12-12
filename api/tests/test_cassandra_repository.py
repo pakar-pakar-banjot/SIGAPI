@@ -1,6 +1,6 @@
 """C-P6-007: repository Cassandra tanpa Cassandra (session palsu berbentuk driver).
 
-- Teks CQL = katalog R2 (`03-data-model.md` §3), tanpa ALLOW FILTERING, consistency level terpasang.
+- Teks CQL = katalog R2 (`03-data-model.md` §3), tanpa filter sisi server, consistency level terpasang.
 - Baris "seperti driver" (timestamp naif, `cassandra.util.Date`, koleksi kosong = None) dinormalkan ke
   tipe `rows.py`, sehingga hasilnya sama dengan fake untuk setiap partisi fixture.
 - Galat ketersediaan driver → `RepositoryUnavailable` → 503 `SERVICE_UNAVAILABLE`.
@@ -177,7 +177,7 @@ def test_query_sama_persis_dengan_katalog_r2():
 def test_tanpa_allow_filtering_dan_tanpa_tulis():
     for cql in QUERIES.values():
         upper = cql.upper()
-        assert "ALLOW FILTERING" not in upper
+        assert not re.search(r"ALLOW\s+FILTERING", upper)
         assert upper.lstrip().startswith("SELECT")
         for verb in ("INSERT", "UPDATE", "DELETE", "TRUNCATE", "DROP", "CREATE", "ALTER"):
             assert not re.search(rf"\b{verb}\b", upper), verb
