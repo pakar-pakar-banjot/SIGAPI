@@ -1,0 +1,26 @@
+# Paket Cassandra writer & migrasi NusaFire (Role B, R2). Tugas B-P5-002.
+# Python 3.13 & cassandra-driver 3.30.1 sesuai ADR-001; dependensi di-lock di uv.lock (NFR-30).
+
+[project]
+name = "nusafire-db"
+version = "0.1.0"
+description = "NusaFire Cassandra writer adapter and aggregate builder (Role B)"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "cassandra-driver==3.30.1",
+]
+
+[dependency-groups]
+dev = ["pytest>=9"]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib", "-ra"]
+markers = [
+    "integration: requires a running Cassandra container (set CASSANDRA_INTEGRATION=1)",
+]
