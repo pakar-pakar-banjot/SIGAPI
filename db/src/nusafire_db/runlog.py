@@ -53,9 +53,7 @@ def _row_to_run_dict(row: Any) -> dict[str, Any]:
         "source_id": row.source_id,
         "processing_level": row.processing_level,
         "satellite": row.satellite,
-        "window_start": (
-            _parse_date(row.window_start) if row.window_start is not None else None
-        ),
+        "window_start": (_parse_date(row.window_start) if row.window_start is not None else None),
         "window_days": row.window_days,
         "status": row.status,
         "failed_stage": row.failed_stage,
@@ -91,9 +89,7 @@ def _row_to_source_status_dict(row: Any) -> dict[str, Any]:
         ),
         "sp_end_date": _parse_date(row.sp_end_date) if row.sp_end_date is not None else None,
         "last_poll_at_utc": (
-            _parse_datetime_utc(row.last_poll_at_utc)
-            if row.last_poll_at_utc is not None
-            else None
+            _parse_datetime_utc(row.last_poll_at_utc) if row.last_poll_at_utc is not None else None
         ),
         "last_success_at_utc": (
             _parse_datetime_utc(row.last_success_at_utc)
