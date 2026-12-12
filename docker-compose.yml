@@ -38,9 +38,11 @@ services:
     restart: "no"
 
   api:
-    # PLACEHOLDER sampai C-P6-001 (skeleton FastAPI di api/). Hanya /health dan
-    # /ready (cek TCP ke Cassandra); diganti `build: ./api` di C-P6-001.
-    image: python:3.13.14-slim
+    # API FastAPI (api/Dockerfile, Linux: cassandra-driver tidak bisa terhubung di Windows + Py 3.13).
+    # Endpoint data membaca Cassandra lewat repository C-P6-007 (LOCAL_ONE). Tabel skema v1 harus sudah
+    # dimigrasi (db/scripts/migrate.sh, B-P5-001); /ready hanya mengecek koneksi.
+    build: ./api
+    image: nusafire-api:dev
     depends_on:
       db-init:
         condition: service_completed_successfully
@@ -49,10 +51,8 @@ services:
       CASSANDRA_PORT: "9042"
       CASSANDRA_KEYSPACE: ${CASSANDRA_KEYSPACE:-nusafire_dev}
       API_PORT: "8000"
+      API_CORS_ORIGINS: ${API_CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-    volumes:
-      - ./deploy/placeholder/api_placeholder.py:/app/api_placeholder.py:ro
-    command: ["python", "-u", "/app/api_placeholder.py"]
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     healthcheck:
