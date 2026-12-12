@@ -43,6 +43,13 @@ from .rows import (
 )
 
 
+class RepositoryUnavailable(Exception):
+    """Database tidak terjangkau (host mati, timeout, replika kurang). API menjawab 503 (API-12).
+
+    Pesan hanya berisi nama kelas galat driver, tanpa alamat host.
+    """
+
+
 @runtime_checkable
 class HotspotRepository(Protocol):
     def read_registry(self) -> list[RegistryRow]:

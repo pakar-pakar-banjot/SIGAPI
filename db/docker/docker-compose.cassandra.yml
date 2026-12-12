@@ -14,6 +14,9 @@ services:
       CASSANDRA_DC: dc1
       CASSANDRA_RACK: rack1
       CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+      # Hanya untuk single-node dev (image 5.0.9 mengatur rpc_address=0.0.0.0);
+      # klaster multi-node (B-P4-002/cloud) wajib memakai IP/hostname node masing-masing.
+      CASSANDRA_BROADCAST_RPC_ADDRESS: "127.0.0.1"
       # Diverifikasi di /etc/cassandra/cassandra-env.sh (5.0.9): G1GC aktif,
       # sehingga hanya MAX_HEAP_SIZE yang diset (HEAP_NEWSIZE dibiarkan kosong).
       MAX_HEAP_SIZE: "1G"

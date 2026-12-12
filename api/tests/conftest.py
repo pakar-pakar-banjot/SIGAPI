@@ -180,6 +180,12 @@ RUN_ROWS = (
 )
 
 
+@pytest.fixture(scope="session")
+def fixture_rows() -> dict[str, tuple]:
+    """Baris SOURCE dan run yang sama dengan `fake_repository`, untuk fixture berumur sesi (C-P6-007)."""
+    return {"sources": SOURCE_ROWS, "runs": RUN_ROWS}
+
+
 @pytest.fixture
 def fake_repository(canonical_events, provinces) -> InMemoryRepository:
     return InMemoryRepository.from_canonical_events(
