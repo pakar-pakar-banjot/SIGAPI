@@ -31,12 +31,12 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 7 / 7 / 10 | · | 0 / 0 / 4 | 0 / 0 / 2 | **22 / 22 / 31** |
 | Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 1 / 2 | 4 / 4 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **11 / 11 / 20** |
 | Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 7 / 7 / 10 | 0 / 0 / 5 | 0 / 0 / 2 | **15 / 15 / 25** |
-| Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 3 / 4 / 9 | 0 / 0 / 3 | 0 / 0 / 3 | **11 / 12 / 23** |
+| Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 3 / 5 / 9 | 0 / 0 / 3 | 0 / 0 / 3 | **11 / 13 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 1 | 0 / 0 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **5 / 5 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 10 / 11 | 11 / 11 / 18 | 10 / 11 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **64 / 65 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 10 / 11 | 11 / 11 / 18 | 10 / 12 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **64 / 66 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4.
-Menunggu persetujuan manusia: D-P6-004.
+Menunggu persetujuan manusia: D-P6-004, D-P6-005.
 <!-- progress:summary:end -->
 
 ## Gerbang
@@ -224,7 +224,7 @@ Menunggu persetujuan manusia: D-P6-004.
 - [x] **D-P6-002** Kartu KPI + timeline · R4 · bukti: branch `d/D-P6-002-kpi-timeline`, 2026-12-09: `web/src/features/summary/` kartu KPI DB-1…DB-3 dan linimasa DB-4 (SVG tanpa library chart, keputusan Abigail 2026-12-09) dari `getSummary`/`getTimeline`; data tidak lengkap diarsir (bukan 0), sebagian bergaris putus, NRT/MIXED "sementara"; granularitas harian/bulanan; notice API; state memuat/kosong/galat dengan Coba lagi; format tanggal dan angka Indonesia; `useApiQuery`. `npm run lint`, `format:check`, `build` lulus; `npm test` → 106 passed (31 baru) · disetujui: Abigail (R4), 2026-12-09, dinyatakan langsung di sesi Claude Code; PR #72
 - [x] **D-P6-003** Ranking + drill-down provinsi · R4 · bukti: branch `d/D-P6-003-ranking-drilldown`, 2026-12-09: `web/src/features/ranking/` panel DB-5 dari `getProvinceRanking` dan `getProvince`: tabel peringkat urut 1, 2, 3 tanpa peringkat bersama, klik provinsi mengisi `province_code` (URL, kartu, linimasa ikut terfilter, baris tersorot), "Kembali ke nasional", peringkat provinsi di luar Top-N, `rank` null "tidak masuk peringkat", "Tampilkan semua" memakai `meta.limits.ranking_max`, state memuat/kosong/galat; ranking tidak mengirim `province_code`. `npm run lint`, `format:check`, `build` lulus; `npm test` → 117 passed (11 baru) · disetujui: Abigail (R4), 2026-12-09, dinyatakan langsung di sesi Claude Code; PR #74
 - [x] **D-P6-004** Peta Leaflet (titik, batas, popup, notice batas) · R4 · bukti: PR #77 (titik, popup DB-7, notice terpotong, sub-rentang, kosong/galat) + branch `d/D-P6-004-boundary-layer`, 2026-12-10 (lapisan batas): `web/src/features/map/boundaries.ts` + `BoundaryLayer.tsx` memuat `provinces-simplified.geojson` (A-P5-009) dari `web/public/boundaries/`, provinsi terpilih ditebalkan dan peta diarahkan ke sana, atribusi BIG + catatan garis perkiraan + pemberitahuan beda `boundary_version`; berkas tidak ada di git (HD-08), tanpa berkas peta tetap jalan dengan pemberitahuan. Diuji dengan GeoJSON sintetis di jsdom, BELUM dengan berkas asli A-P5-009 dan BELUM uji manual di browser. `npm run lint`, `format:check`, `build` lulus; `npm test` → 157 passed (setelah review Lanang dan Zita: urutan arah peta, versi batas nasional, uji penebalan provinsi) · disetujui: —
-- [ ] **D-P6-005** Status pipeline + kesegaran + disclaimer + atribusi · R4 · bukti: — · disetujui: —
+- [x] **D-P6-005** Status pipeline + kesegaran + disclaimer + atribusi · R4 · bukti: branch `d/D-P6-005-status-page`, 2026-12-10: `web/src/features/status/` (halaman `/status` ST-1…ST-5 dengan filter mode/status, state kosong AC-14.2; indikator kesegaran SH-3 di setiap halaman dari `getPipelineStatus?limit=1`; sumber SP tampil "arsip", peringatan basi hanya NRT) dan `web/src/layout/SiteFooter.tsx` (disclaimer SH-4 + `data_updated_at`, atribusi SH-5 FIRMS/BIG/OSM) terlihat di Dashboard, Bandingkan, dan Status (diuji); `npm run lint`, `format:check`, `build` lulus; `npm test` → 171 passed. Teks disclaimer = usulan spek §8, final menunggu tim (HD-25); teks atribusi FIRMS belum diverifikasi ke halaman Acknowledgments · disetujui: —
 - [ ] **D-P6-006** State loading/empty/error + aksesibilitas dasar · R4 · bukti: — · disetujui: —
 - [ ] **D-P6-007** Ganti mock → API nyata (lokal) · R4 · bukti: — · disetujui: —
 - [ ] **D-P6-008** Histogram FRP + perbandingan periode (Should) (Should) · R4 · bukti: — · disetujui: —

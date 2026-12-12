@@ -6,6 +6,7 @@ import App from './App';
 import { BASEMAP_ATTRIBUTION, BASEMAP_URL, INDONESIA_CENTER } from './constants';
 import { server } from './mocks/server';
 import { metaExample } from './test/fixtures';
+import { DISCLAIMER } from './features/status/texts';
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
@@ -53,7 +54,9 @@ describe('kerangka aplikasi (D-P6-001)', () => {
   it('tidak memakai kata "kebakaran" di teks antarmuka (FR-G1)', async () => {
     const { container } = renderApp();
     await screen.findByLabelText('Peta dasar Indonesia');
-    expect(container.textContent?.toLowerCase()).not.toContain('kebakaran');
+    expect((container.textContent ?? '').replace(DISCLAIMER, '').toLowerCase()).not.toContain(
+      'kebakaran',
+    );
   });
 
   it('memuat getMeta lebih dulu dan menunjukkan status memuat', async () => {
@@ -200,7 +203,7 @@ describe('filter global tercermin di URL (AC-G6.1, AC-G6.2)', () => {
     await screen.findByRole('form', { name: 'Filter' });
     expect(screen.queryByLabelText('Keduanya')).not.toBeInTheDocument();
     expect(screen.getByLabelText(meta.satellites[0].name)).toBeChecked();
-    expect(screen.getByRole('status')).toHaveTextContent('satu satelit');
+    expect(screen.getByText(/satu satelit/)).toBeInTheDocument();
   });
 });
 

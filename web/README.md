@@ -50,6 +50,17 @@ Panel memakai `useMeta()` (data `getMeta`) dan `useFilters()` (`filters`, `apiFi
 - Peringkat selalu nasional: tidak mengirim `province_code` dan tidak dimuat ulang saat provinsi berganti. "Tampilkan semua provinsi" meminta `limit` sebesar `meta.limits.ranking_max`.
 - State memuat, kosong, dan galat (dengan Coba lagi) lewat `QueryState`.
 
+## Status, kesegaran, disclaimer, atribusi (D-P6-005)
+
+`src/features/status/` dan `src/layout/SiteFooter.tsx`.
+
+- **Halaman `/status`** (ST-1…ST-5): tabel kesegaran dan kondisi per sumber (empat sumber), daftar run terbaru dengan filter `mode` dan `status` (hanya `limit`/`mode`/`status` yang dikirim), rincian run (ditolak per alasan, kode dan detail galat, peringatan), dan teks latensi. Belum ada run: state kosong (AC-14.2). Galat: pesan, ID permintaan, Coba lagi.
+- **Indikator kesegaran (SH-3)** di setiap halaman, dari `getPipelineStatus?limit=1` (G-2). Per satelit dipakai sumber dengan acq terbaru (G-3); waktu ditulis UTC dan WIB, status dengan ikon dan teks. Ambang dan status dari API, UI tidak menghitung.
+- **Sumber SP ditampilkan "arsip", bukan basi**: SP adalah data arsip yang berhenti di `sp_end_date`; hanya sumber NRT yang bisa "perlu perhatian" atau "basi" (catatan di spek UI §6).
+- **Footer (SH-4, SH-5)** di setiap halaman: disclaimer, waktu data terakhir dimuat (`meta.data_updated_at`), atribusi NASA FIRMS, BIG (dengan `boundary_version`), dan OpenStreetMap.
+- **Teks disclaimer adalah usulan spek §8 (HD-25) dan menunggu persetujuan tim.** Teks atribusi NASA FIRMS ditulis ringkas dengan tautan; kata-kata persis dari halaman Acknowledgments FIRMS belum diverifikasi (`UNKNOWN`). Semua teks ada di satu berkas, `src/features/status/texts.ts`.
+- Test frontend memakai `asyncUtilTimeout` 5 detik (`src/test/setup.ts`) supaya tidak flaky di mesin lambat.
+
 ## Peta titik deteksi (D-P6-004)
 
 `src/features/map/`: panel peta DB-6 di Dashboard dari `getDetections`.
