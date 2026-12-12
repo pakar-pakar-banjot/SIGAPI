@@ -121,6 +121,32 @@ describe('lapisan batas provinsi (D-P6-004)', () => {
     );
   });
 
+  it('provinsi terpilih ditebalkan, provinsi lain memakai garis tipis', async () => {
+    serveBoundaries(boundaries());
+    renderDashboard('/?province_code=93');
+    const region = await mapPanel();
+    await waitFor(() => expect(boundaryPaths(region)).toHaveLength(2));
+    const strokes = [...boundaryPaths(region)].map((p) => [
+      p.getAttribute('stroke'),
+      p.getAttribute('stroke-width'),
+    ]);
+    // urutan fitur di berkas: 11 lalu 93
+    expect(strokes).toEqual([
+      ['#78716c', '1'],
+      ['#9a3412', '2.5'],
+    ]);
+  });
+
+  it('tampilan nasional: semua provinsi memakai garis tipis', async () => {
+    serveBoundaries(boundaries());
+    renderDashboard('/');
+    const region = await mapPanel();
+    await waitFor(() => expect(boundaryPaths(region)).toHaveLength(2));
+    for (const path of boundaryPaths(region)) {
+      expect(path.getAttribute('stroke')).toBe('#78716c');
+    }
+  });
+
   it('berkas tidak ada: pemberitahuan, peta dan titik tetap jalan', async () => {
     renderDashboard('/?province_code=93');
     const region = await mapPanel();
