@@ -4,6 +4,14 @@ Implements interface Contract B (ETL -> Cassandra) using prepared statements,
 partition-local unlogged batches, and documented consistency levels:
 - Single-node dev (RF=1): LOCAL_ONE for reads and writes.
 - 3-node cluster (RF=3, B-P7-003): LOCAL_QUORUM for reads and writes.
+
+Cassandra edge-case notes (02-canonical-event-contract.md §13):
+- Empty CQL `set<text>` (`dq_flags = []`) is stored as empty/absent cells and read
+  back as `None` by cassandra-driver; readers must map `None` -> `[]`.
+- CQL `timestamp` has millisecond precision (contract `acq_datetime_utc` has second
+  precision) and is returned as naive UTC `datetime` by default.
+- CQL `date` is returned as `cassandra.util.Date`; `_parse_date` normalizes it to
+  `datetime.date`.
 """
 
 from __future__ import annotations
@@ -19,13 +27,17 @@ from cassandra.cluster import Session
 from cassandra.query import BatchStatement, BatchType, PreparedStatement
 
 _MAX_PARTITION_BATCH_SIZE = 50
+_VALID_COVERAGE_STATUSES = frozenset({"COMPLETE", "INCOMPLETE_DAY", "OPEN"})
 
 
-def _parse_date(value: date | datetime | str) -> date:
+def _parse_date(value: Any) -> date:
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
         return value
+    date_fn = getattr(value, "date", None)
+    if callable(date_fn):
+        return date_fn()
     return date.fromisoformat(str(value))
 
 
@@ -50,6 +62,10 @@ class WriterConfig:
     consistency_level: int = ConsistencyLevel.LOCAL_ONE
     batch_size: int = _MAX_PARTITION_BATCH_SIZE
 
+    def __post_init__(self) -> None:
+        if self.batch_size < 1:
+            raise ValueError(f"batch_size must be >= 1 (got {self.batch_size})")
+
 
 class CassandraWriter:
     """Idempotent writer for canonical events, run logs, coverage, and source status."""
@@ -59,6 +75,11 @@ class CassandraWriter:
         self._config = config or WriterConfig()
         self._prepared: dict[str, PreparedStatement] = {}
         self._prepare_statements()
+
+    @property
+    def config(self) -> WriterConfig:
+        """Return active writer configuration."""
+        return self._config
 
     def _prepare(self, name: str, cql: str) -> PreparedStatement:
         stmt = self._session.prepare(cql)
@@ -76,11 +97,26 @@ class CassandraWriter:
             """,
         )
         self._prepare(
+            "select_detail_partition_ids",
+            """
+            SELECT detection_id, satellite, source_acq_date_utc
+            FROM detections_by_province_date
+            WHERE province_code = ? AND local_date = ?
+            """,
+        )
+        self._prepare(
             "delete_detail_row",
             """
             DELETE FROM detections_by_province_date
             WHERE province_code = ? AND local_date = ? AND frp = ?
               AND acq_datetime_utc = ? AND detection_id = ?
+            """,
+        )
+        self._prepare(
+            "delete_source_date_row",
+            """
+            DELETE FROM detections_by_source_date
+            WHERE satellite = ? AND source_acq_date_utc = ? AND detection_id = ?
             """,
         )
         self._prepare(
@@ -209,13 +245,17 @@ class CassandraWriter:
         if len(params_list) == 1:
             self._session.execute(stmt, params_list[0])
             return
-        chunk_size = max(1, self._config.batch_size)
+        chunk_size = self._config.batch_size
         for i in range(0, len(params_list), chunk_size):
+            chunk = params_list[i : i + chunk_size]
+            if len(chunk) == 1:
+                self._session.execute(stmt, chunk[0])
+                continue
             batch = BatchStatement(
                 batch_type=BatchType.UNLOGGED,
                 consistency_level=self._config.consistency_level,
             )
-            for params in params_list[i : i + chunk_size]:
+            for params in chunk:
                 batch.add(stmt, params)
             self._session.execute(batch)
 
@@ -227,25 +267,38 @@ class CassandraWriter:
         """Idempotently upsert INSIDE canonical events into detail and index tables.
 
         Follows 03-data-model.md §2.3:
-        1. Rejects OUTSIDE events (CE-03).
-        2. Reads full (satellite, source_acq_date_utc) partition from index into memory.
-        3. Row-deletes stale detail rows if any key field changed.
-        4. Upserts file provenance (CE-04), detail rows (batched per partition), and index rows.
+        1. Rejects OUTSIDE events (CE-03) and deduplicates repeated detection_ids in-call.
+        2. Records file provenance in ingest_source_files (CE-04).
+        3. Reads full (satellite, source_acq_date_utc) partition from index into memory.
+        4. Row-deletes stale detail rows if any key field changed.
+        5. Upserts detail rows (batched per partition) then index rows (batched per partition).
         """
-        event_list = list(events)
-        if not event_list:
+        raw_events = list(events)
+        if not raw_events:
             return {"written": 0, "deleted_stale": 0, "files_recorded": 0}
 
-        for ev in event_list:
-            if ev.get("region_status") != "INSIDE":
-                raise ValueError(
-                    f"Only INSIDE events may be written to service tables (got {ev.get('region_status')!r})"
-                )
-
-        # Group by (satellite, source_acq_date_utc) to read full index partitions once.
-        by_source_date: dict[tuple[str, date], list[dict[str, Any]]] = defaultdict(list)
+        # Validate INSIDE status & deduplicate repeated detection_ids within the same call
+        # (last-wins) so key-changing duplicates in a single call cannot leave orphan rows.
+        deduped_by_key: dict[tuple[str, date, str], dict[str, Any]] = {}
         file_counts: dict[str, int] = defaultdict(int)
         file_meta: dict[str, dict[str, Any]] = {}
+
+        for ev in raw_events:
+            if ev.get("region_status") != "INSIDE":
+                raise ValueError(
+                    f"Only INSIDE events may be written to service tables "
+                    f"(got {ev.get('region_status')!r})"
+                )
+            if ev.get("province_code") is None or ev.get("local_date") is None:
+                raise ValueError("INSIDE event must include province_code and local_date")
+
+            sat = str(ev["satellite"])
+            src_date = _parse_date(ev["source_acq_date_utc"])
+            det_id = str(ev["detection_id"])
+            deduped_by_key[(sat, src_date, det_id)] = ev
+
+        event_list = list(deduped_by_key.values())
+        by_source_date: dict[tuple[str, date], list[dict[str, Any]]] = defaultdict(list)
 
         for ev in event_list:
             sat = str(ev["satellite"])
@@ -253,7 +306,7 @@ class CassandraWriter:
             by_source_date[(sat, src_date)].append(ev)
             sf = str(ev["source_file"])
             file_counts[sf] += 1
-            file_meta.setdefault(sf, ev)
+            file_meta[sf] = ev
 
         # 1. Record source file provenance (CE-04)
         for sf, sample in file_meta.items():
@@ -355,11 +408,11 @@ class CassandraWriter:
                     )
                 )
 
-        # 2. Write detail rows (partition-local batches)
+        # 2. Write detail rows (partition-local unlogged batches)
         for params_list in detail_by_partition.values():
             self._execute_partition_batch(self._prepared["upsert_detail"], params_list)
 
-        # 3. Write index rows (partition-local batches)
+        # 3. Write index rows (partition-local unlogged batches)
         for params_list in index_by_partition.values():
             self._execute_partition_batch(self._prepared["upsert_source_date_index"], params_list)
 
@@ -370,45 +423,132 @@ class CassandraWriter:
         }
 
     def delete_events_for_source_date(
-        self, satellite: str, source_acq_date_utc: date | str
+        self,
+        satellite: str,
+        source_acq_date_utc: date | str,
+        *,
+        processing_level: str | None = None,
     ) -> int:
-        """Delete all detail rows for (satellite, source_acq_date_utc) using row deletes."""
+        """Delete detail and index rows for (satellite, source_acq_date_utc) via row deletes.
+
+        When `processing_level` is given (e.g. 'NRT' during NRT->SP replacement, HD-10),
+        only rows matching that processing level are removed from detail and index tables.
+        Never issues a partition delete against detections_by_province_date (03-data-model §2.3).
+        """
         src_date = _parse_date(source_acq_date_utc)
         rows = list(
-            self._session.execute(
-                self._prepared["select_source_date_index"], (satellite, src_date)
-            )
+            self._session.execute(self._prepared["select_source_date_index"], (satellite, src_date))
         )
-        for row in rows:
-            self._session.execute(
-                self._prepared["delete_detail_row"],
+        if processing_level is not None:
+            target_rows = [row for row in rows if row.processing_level == processing_level]
+        else:
+            target_rows = rows
+
+        if not target_rows:
+            return 0
+
+        detail_deletes_by_partition: dict[tuple[str, date], list[tuple[Any, ...]]] = defaultdict(
+            list
+        )
+        for row in target_rows:
+            loc_date = _parse_date(row.local_date)
+            detail_deletes_by_partition[(row.province_code, loc_date)].append(
                 (
                     row.province_code,
-                    _parse_date(row.local_date),
+                    loc_date,
                     float(row.frp),
                     _parse_datetime_utc(row.acq_datetime_utc),
                     row.detection_id,
-                ),
+                )
             )
-        if rows:
+
+        for params_list in detail_deletes_by_partition.values():
+            self._execute_partition_batch(self._prepared["delete_detail_row"], params_list)
+
+        if processing_level is None:
             self._session.execute(
                 self._prepared["delete_source_date_partition"], (satellite, src_date)
             )
-        return len(rows)
+        else:
+            index_deletes = [(satellite, src_date, row.detection_id) for row in target_rows]
+            self._execute_partition_batch(self._prepared["delete_source_date_row"], index_deletes)
 
-    def upsert_outside_counts(self, records: Iterable[dict[str, Any]]) -> int:
-        """Upsert absolute OUTSIDE counts per (source_acq_date_utc, satellite, confidence_raw)."""
+        return len(target_rows)
+
+    def check_source_date_consistency(
+        self,
+        satellite: str,
+        source_acq_date_utc: date | str,
+        *,
+        extra_partitions: Iterable[tuple[str, date | str]] = (),
+    ) -> dict[str, Any]:
+        """Verify index vs detail consistency for (satellite, source_acq_date_utc).
+
+        Follows 03-data-model.md §2.3: reads the single source-date index partition and
+        the referenced (province_code, local_date) partitions without full scans.
+        """
+        src_date = _parse_date(source_acq_date_utc)
+        index_rows = list(
+            self._session.execute(self._prepared["select_source_date_index"], (satellite, src_date))
+        )
+        index_ids = {row.detection_id for row in index_rows}
+        partitions: set[tuple[str, date]] = {
+            (row.province_code, _parse_date(row.local_date)) for row in index_rows
+        }
+        for prov_code, loc_date in extra_partitions:
+            partitions.add((str(prov_code), _parse_date(loc_date)))
+
+        detail_ids: set[str] = set()
+        for prov_code, loc_date in sorted(partitions):
+            rows = self._session.execute(
+                self._prepared["select_detail_partition_ids"], (prov_code, loc_date)
+            )
+            for row in rows:
+                if row.satellite == satellite and _parse_date(row.source_acq_date_utc) == src_date:
+                    detail_ids.add(row.detection_id)
+
+        missing_in_detail = sorted(index_ids - detail_ids)
+        orphan_in_detail = sorted(detail_ids - index_ids)
+        return {
+            "index_count": len(index_ids),
+            "detail_count": len(detail_ids),
+            "missing_in_detail": missing_in_detail,
+            "orphan_in_detail": orphan_in_detail,
+            "consistent": not missing_in_detail and not orphan_in_detail,
+        }
+
+    def upsert_outside_counts(
+        self,
+        records: Iterable[dict[str, Any]],
+        *,
+        satellite: str | None = None,
+        window_dates: Iterable[date | str] | None = None,
+    ) -> int:
+        """Upsert absolute OUTSIDE counts per (source_acq_date_utc, satellite, confidence_raw).
+
+        Performs zero-row cleanup per (source_acq_date_utc, satellite) so stale confidence
+        combinations from earlier NRT polls are removed (04-aggregates.md §3.3). When
+        `window_dates` and `satellite` are supplied, dates in the window with zero outside
+        events are also cleaned up.
+        """
         record_list = list(records)
-        if not record_list:
-            return 0
-
-        now_utc = datetime.now(UTC)
         by_date_sat: dict[tuple[date, str], list[dict[str, Any]]] = defaultdict(list)
+
+        if window_dates is not None:
+            if satellite is None:
+                raise ValueError("satellite is required when window_dates is provided")
+            for win_date in window_dates:
+                by_date_sat[(_parse_date(win_date), str(satellite))]
+
         for rec in record_list:
             src_date = _parse_date(rec["source_acq_date_utc"])
             sat = str(rec["satellite"])
             by_date_sat[(src_date, sat)].append(rec)
 
+        if not by_date_sat:
+            return 0
+
+        now_utc = datetime.now(UTC)
         written = 0
         for (src_date, sat), group in by_date_sat.items():
             acq_year = src_date.year
@@ -422,6 +562,11 @@ class CassandraWriter:
                 conf = str(rec["confidence_raw"])
                 count = int(rec["outside_count"])
                 veg_count = int(rec.get("veg_outside_count", 0))
+                if count < 0 or veg_count < 0:
+                    raise ValueError(
+                        f"outside_count and veg_outside_count must be >= 0 "
+                        f"(got {count}, {veg_count})"
+                    )
                 updated_at = (
                     _parse_datetime_utc(rec["updated_at_utc"])
                     if rec.get("updated_at_utc")
@@ -448,7 +593,14 @@ class CassandraWriter:
         record_list = list(records)
         now_utc = datetime.now(UTC)
         for rec in record_list:
-            acq_date = _parse_date(rec["acq_date_utc"])
+            raw_date = rec.get("acq_date_utc") if "acq_date_utc" in rec else rec["date_utc"]
+            acq_date = _parse_date(raw_date)
+            status = str(rec["status"])
+            if status not in _VALID_COVERAGE_STATUSES:
+                raise ValueError(
+                    f"Invalid coverage status {status!r}; "
+                    f"expected one of {sorted(_VALID_COVERAGE_STATUSES)}"
+                )
             recorded_at = (
                 _parse_datetime_utc(rec["recorded_at_utc"])
                 if rec.get("recorded_at_utc")
@@ -460,7 +612,7 @@ class CassandraWriter:
                     acq_date.year,
                     acq_date,
                     str(rec["satellite"]),
-                    str(rec["status"]),
+                    status,
                     rec.get("reason_code"),
                     rec.get("source_note"),
                     recorded_at,
