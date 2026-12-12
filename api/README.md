@@ -58,7 +58,18 @@ docker build -t nusafire-api ./api
 docker run --rm --network <jaringan-compose> -p 127.0.0.1:8000:8000 -e CASSANDRA_HOSTS=cassandra nusafire-api
 ```
 
-Service `api` di `docker-compose.yml` masih memakai placeholder C-P4-004; penggantiannya dengan image ini dilakukan saat endpoint data tersedia (C-P6).
+Service `api` di `docker-compose.yml` memakai image ini (`build: ./api`, C-P6-007): `docker compose up -d --wait --build api`. Endpoint data butuh tabel skema v1 di keyspace (`db/scripts/migrate.sh`, B-P5-001); `/ready` hanya mengecek koneksi.
+
+Test integrasi Cassandra (C-P6-007) juga dijalankan di container, terhubung ke Cassandra Compose (`docker compose up -d --wait cassandra db-init`). Dari root repo (Git Bash di Windows: awali dengan `MSYS_NO_PATHCONV=1`):
+
+```bash
+docker run --rm --network nusafire_default -v "$(pwd):/repo:ro" -w /repo/api \
+  -e CASSANDRA_INTEGRATION=1 -e CASSANDRA_HOSTS=cassandra \
+  -e UV_PROJECT_ENVIRONMENT=/tmp/venv -e UV_CACHE_DIR=/tmp/uvcache -e PYTHONDONTWRITEBYTECODE=1 \
+  python:3.13.14-slim sh -c 'pip install -q "uv==0.11.19" && uv sync --locked -q && uv run --locked --no-sync pytest -p no:cacheprovider'
+```
+
+Test membuat keyspace sementara `nusafire_api_it_<acak>` dari `db/migrations/0001_schema_v1.cql` dan menghapusnya di akhir; keyspace lain tidak disentuh. Tanpa `CASSANDRA_INTEGRATION=1` test itu dilewati (CI, Windows).
 
 ## Repository (kontrak C)
 
@@ -76,7 +87,14 @@ from nusafire_api.dependencies import Repository
 def handler(repo: Repository): ...
 ```
 
-Sumbernya `create_app(repository=...)`. Tanpa repository, endpoint data menjawab 503 `SERVICE_UNAVAILABLE` sampai repository Cassandra tersedia (C-P6-007). Di test: fixture `fake_repository` (26 sampel canonical yang sama dengan contoh `openapi.yaml`) atau `app.dependency_overrides[get_repository]`. `tests/test_repositories.py` merakit ulang angka setiap contoh respons `openapi.yaml` hanya dari metode repository.
+Sumbernya `create_app(repository=...)`. Tanpa repository, endpoint data menjawab 503 `SERVICE_UNAVAILABLE`.
+
+`CassandraRepository` ([`repositories/cassandra.py`](src/nusafire_api/repositories/cassandra.py), C-P6-007) dipakai server (`python -m nusafire_api`, lewat `from_settings(Settings)`):
+- Teks CQL `QUERIES` sama persis dengan katalog 03-data-model §3 (dicek `test_cassandra_repository.py`); prepared statements, tanpa `ALLOW FILTERING`, hanya `SELECT`.
+- Consistency level: `LOCAL_ONE` untuk dev single-node (bawaan), `LOCAL_QUORUM` untuk klaster 3 node (B-P7-003) lewat argumen `consistency_level`.
+- Koneksi dibuka malas pada request pertama. Galat ketersediaan driver (`NoHostAvailable`, timeout, replika kurang) → 503 `SERVICE_UNAVAILABLE`, tanpa alamat host di respons/log. Galat lain (mis. tabel belum dimigrasi) → 500.
+- Tipe driver dinormalkan ke `rows.py`: timestamp naif → UTC, `cassandra.util.Date` → `datetime.date`, koleksi kosong (`None`) → `frozenset()`/`()`/`{}`. Q-07 disaring `status = 'INCOMPLETE_DAY'` di memori.
+- Hasilnya sama dengan `InMemoryRepository` untuk fixture yang sama, per metode dan per endpoint (`test_cassandra_integration.py`). Di test: fixture `fake_repository` (26 sampel canonical yang sama dengan contoh `openapi.yaml`) atau `app.dependency_overrides[get_repository]`. `tests/test_repositories.py` merakit ulang angka setiap contoh respons `openapi.yaml` hanya dari metode repository.
 
 ## Endpoint data
 

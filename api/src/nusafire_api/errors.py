@@ -14,6 +14,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .repositories.protocol import RepositoryUnavailable
+
 log = logging.getLogger("nusafire_api")
 
 # Kode error = enum `Error.error.code` di openapi.yaml.
@@ -107,6 +109,12 @@ async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+async def _repository_unavailable(request: Request, exc: Exception) -> JSONResponse:
+    # Database tidak terjangkau saat request berjalan (C-P6-007) = 503 seperti /ready (API-12).
+    assert isinstance(exc, RepositoryUnavailable)
+    return error_response(request, 503, SERVICE_UNAVAILABLE, MESSAGES[SERVICE_UNAVAILABLE])
+
+
 async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
     # Detail hanya ke log server (dengan request_id), tidak ke klien.
     log.exception("unhandled error request_id=%s", request_id_of(request))
@@ -117,4 +125,5 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ApiError, _api_error)
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(RequestValidationError, _validation_error)
+    app.add_exception_handler(RepositoryUnavailable, _repository_unavailable)
     app.add_exception_handler(Exception, _unhandled)

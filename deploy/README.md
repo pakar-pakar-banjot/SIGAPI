@@ -6,11 +6,10 @@ Skrip environment, smoke E2E, dan konfigurasi cloud. **Tanpa secret.**
 
 | Path | Isi | Tugas |
 |---|---|---|
-| [`../docker-compose.yml`](../docker-compose.yml) | Stack dev lokal: `cassandra`, `db-init`, `api` (placeholder), `web` | C-P4-004 |
+| [`../docker-compose.yml`](../docker-compose.yml) | Stack dev lokal: `cassandra`, `db-init`, `api` (image `api/`), `web` | C-P4-004 |
 | [`../.env.example`](../.env.example) | Daftar variabel environment, placeholder saja | C-P4-004 |
 | [`scripts/check_env.py`](scripts/check_env.py) | Validasi `.env` tanpa mencetak nilai | C-P4-004 |
 | [`scripts/test_check_env.py`](scripts/test_check_env.py) | Unit test skrip di atas | C-P4-004 |
-| [`placeholder/api_placeholder.py`](placeholder/api_placeholder.py) | Service `api` sementara (`/health`, `/ready`) sampai C-P6-001 | C-P4-004 |
 
 ## 1. Menjalankan stack lokal
 
@@ -62,6 +61,6 @@ Profil memori Cassandra (ADR-002): **dev** `1G`/`2g` (default) dan **aplikasi** 
 
 ## 4. Batasan saat ini
 
-- `api` masih placeholder stdlib: hanya `/health` (liveness) dan `/ready` (cek TCP ke Cassandra). Diganti `build: ./api` di C-P6-001.
+- `api` dibangun dari `api/Dockerfile` (C-P6-007) dan membaca Cassandra. Endpoint data butuh tabel skema v1 di keyspace: jalankan `db/scripts/migrate.sh` (B-P5-001) sekali setelah `db-init`. Tanpa data, endpoint menjawab 503 "Data belum tersedia" sampai pipeline mengisi tabel.
 - Service `poller`/`pipeline` belum ada (Fase 5, R1). Skema tabel menyusul di B-P3-002/B-P5.
 - `web` adalah server dev Vite, bukan build statis produksi. Override cloud (`docker-compose.cloud.yml`: proxy HTTPS, tanpa port selain 80/443) menyusul setelah ADR-003/004 (C-P3-003).
