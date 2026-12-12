@@ -20,6 +20,7 @@ Konfigurasi Cassandra single-node untuk pengembangan lokal dan integrasi awal la
 - `db/migrations/0001_schema_v1.cql` — Migrasi skema Cassandra v1 yang disetujui G3 (identik dengan `docs/03-specs/database/schema-v1.cql`, idempoten `IF NOT EXISTS`).
 - `db/scripts/migrate.sh` — Menjalankan seluruh file migrasi `db/migrations/*.cql` secara berurutan dan idempoten terhadap `CASSANDRA_KEYSPACE` (default: `nusafire_dev`). Keyspace selain `nusafire_dev` tidak dibuat otomatis oleh skrip ini. Skrip ini memakai `docker exec` untuk dev lokal; deployment cloud (`C-P7-002`) memerlukan varian `cqlsh <host>`.
 - `db/src/nusafire_db/writer.py` — Writer adapter Cassandra (`CassandraWriter`, `B-P5-002`) dengan prepared statements, batch per partisi, `LOCAL_ONE` (single-node dev) / `LOCAL_QUORUM` (3-node), serta upsert idempoten.
+- `db/src/nusafire_db/aggregates.py` — Builder read model/agregat absolut (`AggregateBuilder`, `B-P5-003`) untuk `daily_province_aggregates`, `daily_frp_histogram`, `timeline_aggregates` (`DAILY` & `MONTHLY`), *zero-row cleanup*, dan `full_rebuild`.
 - `db/src/nusafire_db/runlog.py` — Store baca/tulis run log, checkpoint, dan status poll per sumber (`RunLogStore`, `B-P5-004`) untuk `ingest_runs` (`Q-08`, 1 query partisi) dan `metadata_registry` (`entry_type='SOURCE'`).
 - `db/tests/` — Unit test (`test_writer_unit.py`) dan integration test container (`test_writer_integration.py`, jalankan dengan `CASSANDRA_INTEGRATION=1`).
 
