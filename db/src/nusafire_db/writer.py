@@ -16,7 +16,7 @@ Cassandra edge-case notes (02-canonical-event-contract.md §13):
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -498,23 +498,32 @@ class CassandraWriter:
         for prov_code, loc_date in extra_partitions:
             partitions.add((str(prov_code), _parse_date(loc_date)))
 
-        detail_ids: set[str] = set()
+        detail_counts: Counter[str] = Counter()
         for prov_code, loc_date in sorted(partitions):
             rows = self._session.execute(
                 self._prepared["select_detail_partition_ids"], (prov_code, loc_date)
             )
             for row in rows:
                 if row.satellite == satellite and _parse_date(row.source_acq_date_utc) == src_date:
-                    detail_ids.add(row.detection_id)
+                    detail_counts[row.detection_id] += 1
 
+        detail_ids = set(detail_counts)
+        detail_row_count = sum(detail_counts.values())
         missing_in_detail = sorted(index_ids - detail_ids)
         orphan_in_detail = sorted(detail_ids - index_ids)
+        duplicate_in_detail = sorted(det_id for det_id, cnt in detail_counts.items() if cnt > 1)
         return {
-            "index_count": len(index_ids),
-            "detail_count": len(detail_ids),
+            "index_count": len(index_rows),
+            "detail_count": detail_row_count,
             "missing_in_detail": missing_in_detail,
             "orphan_in_detail": orphan_in_detail,
-            "consistent": not missing_in_detail and not orphan_in_detail,
+            "duplicate_in_detail": duplicate_in_detail,
+            "consistent": (
+                len(index_rows) == detail_row_count
+                and not missing_in_detail
+                and not orphan_in_detail
+                and not duplicate_in_detail
+            ),
         }
 
     def upsert_outside_counts(

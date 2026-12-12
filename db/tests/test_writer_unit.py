@@ -337,6 +337,45 @@ def test_check_source_date_consistency_detects_orphans() -> None:
         "detail_count": 2,
         "missing_in_detail": [],
         "orphan_in_detail": ["9" * 64],
+        "duplicate_in_detail": [],
+        "consistent": False,
+    }
+
+
+def test_check_source_date_consistency_detects_duplicate_detail_ids() -> None:
+    session = _FakeSession()
+    dup_id = "1" * 64
+    session.index_rows = [
+        SimpleNamespace(
+            detection_id=dup_id,
+            processing_level="NRT",
+            province_code="62",
+            local_date=date(2026, 10, 22),
+            frp=15.0,
+            acq_datetime_utc=datetime(2026, 10, 22, 6, 30, tzinfo=UTC),
+        )
+    ]
+    # Simulate crash orphan (03-data-model.md §2.3): two detail rows share the same detection_id
+    session.detail_rows_by_partition[("62", date(2026, 10, 22))] = [
+        SimpleNamespace(
+            detection_id=dup_id,
+            satellite="N20",
+            source_acq_date_utc=date(2026, 10, 22),
+        ),
+        SimpleNamespace(
+            detection_id=dup_id,
+            satellite="N20",
+            source_acq_date_utc=date(2026, 10, 22),
+        ),
+    ]
+    writer = CassandraWriter(session)
+    report = writer.check_source_date_consistency("N20", "2026-10-22")
+    assert report == {
+        "index_count": 1,
+        "detail_count": 2,
+        "missing_in_detail": [],
+        "orphan_in_detail": [],
+        "duplicate_in_detail": [dup_id],
         "consistent": False,
     }
 

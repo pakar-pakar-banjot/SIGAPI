@@ -335,6 +335,55 @@ def test_write_events_2x_is_idempotent_and_handles_key_change(
     assert report_empty["index_count"] == 0
 
 
+def test_check_source_date_consistency_catches_duplicate_orphan_live(
+    cassandra_session: Session,
+) -> None:
+    """Simulate §2.3 crash leaving two detail rows for the same detection_id."""
+    writer = CassandraWriter(cassandra_session)
+    dup_id = "d" * 64
+    ev = _sample_event(dup_id, frp=12.0)
+    ev["source_acq_date_utc"] = "2026-10-23"
+    ev["local_date"] = "2026-10-23"
+    ev["acq_datetime_utc"] = "2026-10-23T06:30:00Z"
+    writer.write_events([ev])
+
+    # Inject a second detail row with same detection_id but different frp (orphan)
+    cassandra_session.execute(
+        """
+        INSERT INTO detections_by_province_date (
+            province_code, local_date, frp, acq_datetime_utc, detection_id,
+            satellite, source_acq_date_utc
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """,
+        (
+            "62",
+            date(2026, 10, 23),
+            99.0,
+            datetime(2026, 10, 23, 6, 30, tzinfo=UTC),
+            dup_id,
+            "N20",
+            date(2026, 10, 23),
+        ),
+    )
+
+    report = writer.check_source_date_consistency("N20", "2026-10-23")
+    assert report["consistent"] is False
+    assert report["index_count"] == 1
+    assert report["detail_count"] == 2
+    assert report["duplicate_in_detail"] == [dup_id]
+
+    # Cleanup injected orphan and index row
+    cassandra_session.execute(
+        """
+        DELETE FROM detections_by_province_date
+        WHERE province_code = %s AND local_date = %s AND frp = %s
+          AND acq_datetime_utc = %s AND detection_id = %s
+        """,
+        ("62", date(2026, 10, 23), 99.0, datetime(2026, 10, 23, 6, 30, tzinfo=UTC), dup_id),
+    )
+    writer.delete_events_for_source_date("N20", "2026-10-23")
+
+
 def test_outside_counts_coverage_run_and_source_status_idempotent(
     cassandra_session: Session,
 ) -> None:
