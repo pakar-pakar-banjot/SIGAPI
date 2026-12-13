@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import FilterBar from '../filters/FilterBar';
 import FilterProvider from '../filters/FilterProvider';
@@ -6,6 +7,55 @@ import FreshnessIndicator from '../features/status/FreshnessIndicator';
 import MetaGate from '../meta/MetaGate';
 import MetaProvider from '../meta/MetaProvider';
 import SiteFooter from './SiteFooter';
+
+const MAIN_ID = 'konten';
+
+/** Judul dokumen per rute (dibacakan pembaca layar saat berpindah halaman). */
+const PAGE_TITLES: Record<string, string> = {
+  '/': 'Dashboard',
+  '/bandingkan': 'Perbandingan periode',
+  '/status': 'Status pipeline',
+};
+
+/**
+ * Aksesibilitas navigasi: judul dokumen mengikuti halaman, dan setelah berpindah halaman fokus
+ * dipindah ke area isi (bukan saat pemuatan pertama) supaya pengguna keyboard dan pembaca layar
+ * tidak tertinggal di tautan navigasi.
+ */
+function useRouteAnnouncement(pathname: string) {
+  const previous = useRef<string | null>(null);
+  useEffect(() => {
+    document.title = `${PAGE_TITLES[pathname] ?? PAGE_TITLES['/']} — SIGAPI`;
+    if (previous.current !== null && previous.current !== pathname) {
+      document.getElementById(MAIN_ID)?.focus({ preventScroll: true });
+    }
+    previous.current = pathname;
+  }, [pathname]);
+}
+
+/** Tautan "lewati navigasi": terlihat hanya saat difokus, pertama di urutan Tab. */
+function SkipLink() {
+  return (
+    <a
+      className="skip-link"
+      href={`#${MAIN_ID}`}
+      onClick={(event) => {
+        event.preventDefault();
+        document.getElementById(MAIN_ID)?.focus();
+      }}
+    >
+      Lewati ke konten
+    </a>
+  );
+}
+
+function Content() {
+  return (
+    <main id={MAIN_ID} className="app__content" tabIndex={-1}>
+      <Outlet />
+    </main>
+  );
+}
 
 /** SH-6: pemberitahuan UI (nilai URL tidak valid). `notices[]` dari API ditambahkan oleh panel. */
 function FilterNotices() {
@@ -25,9 +75,11 @@ export default function Layout() {
   const { pathname } = useLocation();
   const compare = pathname === '/bandingkan';
   const hasFilters = pathname !== '/status';
+  useRouteAnnouncement(pathname);
 
   return (
     <div className="app">
+      <SkipLink />
       <header className="app__header">
         <div className="brand">
           <h1>SIGAPI</h1>
@@ -52,9 +104,7 @@ export default function Layout() {
                 </div>
                 <div className="app__main">
                   <FilterNotices />
-                  <main className="app__content">
-                    <Outlet />
-                  </main>
+                  <Content />
                 </div>
               </div>
             </FilterProvider>
@@ -62,9 +112,7 @@ export default function Layout() {
         ) : (
           <div className="app__body">
             <div className="app__main">
-              <main className="app__content">
-                <Outlet />
-              </main>
+              <Content />
             </div>
           </div>
         )}

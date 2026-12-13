@@ -3,6 +3,7 @@ import { getProvince, getProvinceRanking } from '../../api/client';
 import type { ProvinceDetail, Ranking } from '../../api/types';
 import { useApiQuery } from '../../api/useApiQuery';
 import QueryState from '../../components/QueryState';
+import { EmptyState } from '../../components/StateMessage';
 import { useFilters } from '../../filters/filter-context';
 import { useMeta } from '../../meta/meta-context';
 import { formatNumber } from '../summary/format';
@@ -15,7 +16,7 @@ interface TableProps {
 
 function RankingTable({ data, selected, onSelect }: TableProps) {
   if (data.items.length === 0) {
-    return <p className="state state--empty">Tidak ada deteksi hotspot untuk filter ini.</p>;
+    return <EmptyState>Tidak ada deteksi hotspot untuk filter ini.</EmptyState>;
   }
   return (
     <table className="ranking">
