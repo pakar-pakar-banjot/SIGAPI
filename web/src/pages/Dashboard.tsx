@@ -1,3 +1,4 @@
+import FrpPanel from '../features/frp/FrpPanel';
 import MapSection from '../features/map/MapSection';
 import RankingPanel from '../features/ranking/RankingPanel';
 import SummaryOverview from '../features/summary/SummaryOverview';
@@ -13,6 +14,7 @@ export default function Dashboard() {
         <MapSection />
         <RankingPanel />
       </SummaryOverview>
+      <FrpPanel />
     </section>
   );
 }
