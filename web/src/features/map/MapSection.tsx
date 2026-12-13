@@ -6,6 +6,8 @@ import { addDays, dayCount, isRealDate, toApiFilters } from '../../filters/filte
 import { useFilters } from '../../filters/filter-context';
 import { useMeta } from '../../meta/meta-context';
 import { formatNumber } from '../summary/format';
+import { useBoundaries, type BoundariesState } from './boundaries';
+import BoundaryLayer from './BoundaryLayer';
 import DetectionLayer from './DetectionLayer';
 
 interface Range {
@@ -14,16 +16,54 @@ interface Range {
 }
 
 const NATIONAL_PROMPT = 'Pilih provinsi untuk melihat titik deteksi hotspot.';
+const BOUNDARY_UNAVAILABLE = 'Lapisan batas provinsi tidak tersedia; titik tetap ditampilkan.';
+const BOUNDARY_APPROXIMATE =
+  'Garis batas provinsi hanya perkiraan untuk tampilan; titik di dekat batas bisa tampak di sisi yang berbeda.';
+
+/** Catatan di bawah peta: atribusi batas (FR-G5) dan peringatan perkiraan, atau pemberitahuan tidak tersedia. */
+function BoundaryNotes({
+  boundaries,
+  dataBoundaryVersion,
+}: {
+  boundaries: BoundariesState;
+  dataBoundaryVersion?: string;
+}) {
+  const meta = useMeta();
+  if (boundaries.status === 'loading') return null;
+  if (boundaries.status === 'unavailable') {
+    return <p className="map-note">{BOUNDARY_UNAVAILABLE}</p>;
+  }
+  const { attribution, boundary_version: version } = boundaries.data;
+  // Pembanding: versi dari data titik bila ada; bila tidak (tampilan nasional), versi dari getMeta.
+  const compareWith = dataBoundaryVersion ?? meta.boundary_version;
+  return (
+    <div className="map-note">
+      {attribution && <p>{attribution}</p>}
+      <p>{BOUNDARY_APPROXIMATE}</p>
+      {version && compareWith !== version && (
+        <p>
+          Versi batas pada garis peta ({version}) berbeda dari versi batas data ({compareWith}).
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** DB-6: peta titik deteksi. Tampilan nasional tidak memuat titik (HD-21); titik hanya per provinsi. */
 export default function MapSection() {
   const { filters } = useFilters();
+  const boundaries = useBoundaries();
   if (filters.province_code === null) {
     return (
       <section className="panel" aria-label="Peta deteksi hotspot">
         <h3>Peta</h3>
         <p className="state state--empty">{NATIONAL_PROMPT}</p>
-        <BaseMap />
+        <BaseMap>
+          {boundaries.status === 'ready' && (
+            <BoundaryLayer boundaries={boundaries.data} selected={null} />
+          )}
+        </BaseMap>
+        <BoundaryNotes boundaries={boundaries} />
       </section>
     );
   }
@@ -32,6 +72,7 @@ export default function MapSection() {
     <ProvinceMap
       key={`${filters.province_code}|${filters.date_from}|${filters.date_to}`}
       province={filters.province_code}
+      boundaries={boundaries}
     />
   );
 }
@@ -95,7 +136,7 @@ function RangePicker({
   );
 }
 
-function ProvinceMap({ province }: { province: string }) {
+function ProvinceMap({ province, boundaries }: { province: string; boundaries: BoundariesState }) {
   const meta = useMeta();
   const { filters } = useFilters();
   const maxDays = meta.limits.detections_max_days;
@@ -181,7 +222,23 @@ function ProvinceMap({ province }: { province: string }) {
           )}
         </>
       )}
-      <BaseMap>{result.status === 'success' && <DetectionLayer data={result.data} />}</BaseMap>
+      <BaseMap>
+        {boundaries.status === 'ready' && (
+          <BoundaryLayer
+            boundaries={boundaries.data}
+            selected={province}
+            fitToProvince={
+              result.status === 'error' ||
+              (result.status === 'success' && result.data.features.length === 0)
+            }
+          />
+        )}
+        {result.status === 'success' && <DetectionLayer data={result.data} />}
+      </BaseMap>
+      <BoundaryNotes
+        boundaries={boundaries}
+        dataBoundaryVersion={result.status === 'success' ? result.data.boundary_version : undefined}
+      />
     </section>
   );
 }

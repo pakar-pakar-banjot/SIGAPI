@@ -1,0 +1,5 @@
+# Geometri turunan BIG tidak di-commit sampai lisensi BIG terkonfirmasi (HD-08). Repo ini publik:
+# commit = distribusi. Salin provinces-simplified.geojson (A-P5-009) ke folder ini untuk dev/demo lokal.
+*.geojson
+*.topojson
+*.topo.json
