@@ -1,35 +1,49 @@
 """Verify full backfill row counts vs ETL run log and report top partitions (B-P5-006).
 
-Connects to Cassandra (default 127.0.0.1:9042, keyspace nusafire_dev) and checks:
+Connects to Cassandra (default CASSANDRA_HOSTS=127.0.0.1, port 9042, keyspace nusafire_dev,
+consistency LOCAL_ONE; supports multi-node CASSANDRA_HOSTS and LOCAL_QUORUM for B-P7-003).
+Checks:
 1. Total rows in detections_by_province_date == detections_by_source_date
    == SUM(daily_province_aggregates.detection_count)
    == SUM(timeline_aggregates[NATIONAL, DAILY].detection_count)
    == SUM(timeline_aggregates[NATIONAL, MONTHLY].detection_count)
-   == SUM(daily_frp_histogram.detection_count)
-2. Reconciliation against ETL backfill runs in ingest_runs (unique successful windows).
+   == SUM(daily_frp_histogram.detection_count) > 0
+2. Reconciliation against ETL backfill runs in ingest_runs (unique successful windows)
+   and daily_outside_counts == ETL outside_count total.
 3. Top-5 largest (province_code, local_date) partitions by row count.
+
+Prerequisite: run right after backfill, before incremental polling adds newer rows to
+detections_by_province_date that are not counted in mode == "backfill" runs.
 """
 
 from __future__ import annotations
 
 import os
 from collections import defaultdict
+from datetime import datetime
 
+from cassandra import ConsistencyLevel
 from cassandra.cluster import EXEC_PROFILE_DEFAULT, Cluster, ExecutionProfile
 from cassandra.policies import DCAwareRoundRobinPolicy, TokenAwarePolicy
 
 
 def main() -> None:
-    host = os.environ.get("CASSANDRA_HOST", "127.0.0.1")
+    hosts_env = os.environ.get("CASSANDRA_HOSTS") or os.environ.get("CASSANDRA_HOST", "127.0.0.1")
+    hosts = [h.strip() for h in hosts_env.split(",") if h.strip()]
     port = int(os.environ.get("CASSANDRA_PORT", "9042"))
     keyspace = os.environ.get("CASSANDRA_KEYSPACE", "nusafire_dev")
     local_dc = os.environ.get("CASSANDRA_LOCAL_DC", "dc1")
+    cl_name = os.environ.get("CASSANDRA_CONSISTENCY", "LOCAL_ONE").strip().upper()
+    consistency = getattr(ConsistencyLevel, cl_name, None)
+    if consistency is None:
+        raise SystemExit(f"Invalid CASSANDRA_CONSISTENCY: {cl_name!r}")
 
     profile = ExecutionProfile(
-        load_balancing_policy=TokenAwarePolicy(DCAwareRoundRobinPolicy(local_dc=local_dc))
+        load_balancing_policy=TokenAwarePolicy(DCAwareRoundRobinPolicy(local_dc=local_dc)),
+        consistency_level=consistency,
     )
     cluster = Cluster(
-        [host],
+        hosts,
         port=port,
         protocol_version=5,
         execution_profiles={EXEC_PROFILE_DEFAULT: profile},
@@ -91,16 +105,16 @@ def main() -> None:
         )
 
         # 3. ETL run log totals (latest successful run per (source_id, window_start, window_days))
-        latest_run_by_window: dict[tuple[str, str, int], tuple[str, int, int, int]] = {}
+        latest_run_by_window: dict[tuple[str, str, int], tuple[datetime, int, int, int]] = {}
         for r in session.execute(
             "SELECT run_id, started_at_utc, mode, source_id, window_start, window_days, "
             "status, events_loaded, outside_count, rejected_count FROM ingest_runs"
         ):
             if r.mode == "backfill" and r.status == "SUCCESS":
                 key = (r.source_id, str(r.window_start), int(r.window_days or 0))
-                ts = str(r.started_at_utc)
+                ts = r.started_at_utc
                 prev = latest_run_by_window.get(key)
-                if prev is None or ts > prev[0]:
+                if prev is None or (ts is not None and (prev[0] is None or ts > prev[0])):
                     latest_run_by_window[key] = (
                         ts,
                         int(r.events_loaded or 0),
@@ -133,13 +147,16 @@ def main() -> None:
             print(f"  ({prov}, {ldate}): {cnt} rows")
 
         match = (
-            detail_count
+            detail_count > 0
+            and len(latest_run_by_window) > 0
+            and detail_count
             == index_count
             == daily_prov_sum
             == nat_daily_sum
             == nat_monthly_sum
             == hist_sum
             == etl_events_loaded
+            and outside_sum == etl_outside_total
         )
         print(f"INVARIANT CHECK (Cassandra == ETL == Aggregates): {'PASS' if match else 'FAIL'}")
         if not match:

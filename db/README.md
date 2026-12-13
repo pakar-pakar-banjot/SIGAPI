@@ -61,6 +61,8 @@ Dijalankan 2026-12-13 di Cassandra 5.0.9 single-node dev (`nusafire-cassandra-1`
 
 ### 4.1 Perintah
 
+> **Catatan Windows:** `cassandra-driver` belum mendukung Python 3.13 di Windows (`docs/STATUS.md §6`); jalankan perintah `uv run ... backfill` dan `inspect_backfill.py` di dalam container Linux (lihat `pipeline/README.md`).
+
 ```bash
 docker compose up -d --wait cassandra db-init
 ./db/scripts/migrate.sh
@@ -75,7 +77,7 @@ docker compose exec cassandra nodetool tablehistograms nusafire_dev detections_b
 
 ### 4.2 Insiden saat load (`VERIFIED`)
 
-- Run pertama (`--force`): 555 dari 556 unit `SUCCESS`. Unit `VIIRS_NOAA20_NRT 2026-09-20 5d` (38.651 event INSIDE, puncak musim kebakaran Kalimantan Tengah) gagal di S7 dengan `WRITER_ERROR` (`WriteTimeout`, `LOCAL_ONE`, 0 respons replika).
+- Run pertama (`--force`): 555 dari 556 unit `SUCCESS`. Unit `VIIRS_NOAA20_NRT 2026-09-20 5d` (38.651 event INSIDE, puncak deteksi hotspot Kalimantan Tengah) gagal di S7 dengan `WRITER_ERROR` (`WriteTimeout`, `LOCAL_ONE`, 0 respons replika).
 - Akibatnya baris detail unit itu sudah tertulis, tetapi indeks `detections_by_source_date` dan agregat belum. Rekonsiliasi pertama tidak cocok (detail 2.233.526, indeks 2.207.713, agregat 2.197.392, run log 2.194.875).
 - Pemulihan: backfill dijalankan ulang tanpa `--force` → `units done=1 skipped=555 failed=0`. Karena semua tulisan idempoten (upsert per kunci + rekomputasi agregat absolut), tidak ada baris ganda.
 - Catatan untuk `B-P7-*`: timeout tulis di single-node laptop terjadi pada batch puncak. Pertimbangkan retry/timeout writer atau ukuran batch lebih kecil sebelum uji 3-node.
@@ -127,7 +129,7 @@ Sumber nyata: `nodetool tablestats` dan `nodetool tablehistograms` setelah `node
 | `daily_outside_counts` | 127.453 B | 4 | 61.214 B |
 | `incomplete_days` | 52.411 B | 4 | 35.425 B |
 | `ingest_source_files` | 98.175 B | 556 | 215 B |
-| `metadata_registry` | 11.714 B | 1 | 446 B |
+| `metadata_registry` | 11.714 B | 1 | 446 B *(sebelum seeding 38 baris `PROVINCE` di `B-P5-005`; ukuran penuh `Q-01` ±6 KB)* |
 
 ### 4.5 Temuan untuk tugas berikutnya
 
