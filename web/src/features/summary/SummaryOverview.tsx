@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { getSummary, getTimeline } from '../../api/client';
 import type { Granularity, Notice, Summary, Timeline } from '../../api/types';
 import { useApiQuery } from '../../api/useApiQuery';
 import QueryState from '../../components/QueryState';
+import { EmptyState } from '../../components/StateMessage';
 import { useFilters } from '../../filters/filter-context';
 import { useMeta } from '../../meta/meta-context';
 import { formatDate, formatNumber } from './format';
@@ -93,7 +94,7 @@ function TimelinePanel({
         ))}
       </fieldset>
       {empty ? (
-        <p className="state state--empty">Tidak ada deteksi hotspot untuk filter ini.</p>
+        <EmptyState>Tidak ada deteksi hotspot untuk filter ini.</EmptyState>
       ) : (
         <>
           <TimelineChart points={data.points} granularity={data.granularity} />
@@ -109,8 +110,12 @@ function TimelinePanel({
   );
 }
 
-/** DB-1…DB-4: kartu KPI dan linimasa untuk filter global; `notices[]` API tampil di SH-6. */
-export default function SummaryOverview() {
+/**
+ * DB-1…DB-4: kartu KPI dan linimasa untuk filter global; `notices[]` API tampil di SH-6.
+ * `children` dirender di antara KPI dan linimasa supaya urutan DOM (dan urutan Tab) sama dengan
+ * urutan visual Dashboard: KPI, peta, peringkat, linimasa.
+ */
+export default function SummaryOverview({ children }: { children?: ReactNode }) {
   const { apiFilters } = useFilters();
   const [requested, setRequested] = useState<Granularity | undefined>(undefined);
 
@@ -144,6 +149,7 @@ export default function SummaryOverview() {
       <QueryState title="Ringkasan" result={summary.result} retry={summary.retry}>
         {(data) => <KpiCards data={data} />}
       </QueryState>
+      {children}
       <QueryState title="Linimasa deteksi hotspot" result={timeline.result} retry={timeline.retry}>
         {(data) => <TimelinePanel data={data} onGranularity={setRequested} />}
       </QueryState>

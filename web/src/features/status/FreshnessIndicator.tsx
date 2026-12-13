@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { getPipelineStatus } from '../../api/client';
 import { useApiQuery } from '../../api/useApiQuery';
 import type { PipelineStatus, SourceStatus } from '../../api/types';
+import { ErrorState, LoadingState } from '../../components/StateMessage';
 import { useMetaStatus } from '../../meta/meta-context';
 import { formatAcquired, labelFor, SOURCE_NAMES, sourceForSatellite } from './freshness';
 import { LATENCY_NOTE } from './texts';
@@ -65,14 +66,13 @@ export default function FreshnessIndicator() {
       aria-label="Kesegaran data"
       aria-busy={result.status === 'loading'}
     >
-      {result.status === 'loading' && <p role="status">Memuat kesegaran data…</p>}
+      {result.status === 'loading' && <LoadingState>Memuat kesegaran data…</LoadingState>}
       {result.status === 'error' && (
-        <p role="alert">
-          Kesegaran data tidak dapat dimuat.{' '}
-          <button type="button" onClick={retry}>
-            Coba lagi
-          </button>
-        </p>
+        <ErrorState
+          error={result.error}
+          retry={retry}
+          heading="Kesegaran data tidak dapat dimuat."
+        />
       )}
       {result.status === 'success' && (
         <ul className="freshness__list">

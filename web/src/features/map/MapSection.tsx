@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ApiError, getDetections } from '../../api/client';
+import { getDetections } from '../../api/client';
 import { useApiQuery } from '../../api/useApiQuery';
 import BaseMap from '../../components/BaseMap';
+import { EmptyState, ErrorState, LoadingState } from '../../components/StateMessage';
 import { addDays, dayCount, isRealDate, toApiFilters } from '../../filters/filters';
 import { useFilters } from '../../filters/filter-context';
 import { useMeta } from '../../meta/meta-context';
@@ -57,7 +58,7 @@ export default function MapSection() {
     return (
       <section className="panel" aria-label="Peta deteksi hotspot">
         <h3>Peta</h3>
-        <p className="state state--empty">{NATIONAL_PROMPT}</p>
+        <EmptyState>{NATIONAL_PROMPT}</EmptyState>
         <BaseMap>
           {boundaries.status === 'ready' && (
             <BoundaryLayer boundaries={boundaries.data} selected={null} />
@@ -181,29 +182,18 @@ function ProvinceMap({ province, boundaries }: { province: string; boundaries: B
     >
       <h3>Peta</h3>
       <RangePicker range={range} bounds={bounds} maxDays={maxDays} onApply={setRange} />
-      {result.status === 'loading' && (
-        <p role="status" className="state state--loading">
-          Memuat titik deteksi hotspot…
-        </p>
-      )}
+      {result.status === 'loading' && <LoadingState>Memuat titik deteksi hotspot…</LoadingState>}
       {result.status === 'error' && (
-        <div role="alert" className="state state--error">
-          <p>Titik deteksi hotspot tidak dapat dimuat.</p>
-          <p>{result.error.message}</p>
-          {result.error instanceof ApiError && result.error.requestId && (
-            <p>ID permintaan: {result.error.requestId}</p>
-          )}
-          <button type="button" onClick={retry}>
-            Coba lagi
-          </button>
-        </div>
+        <ErrorState
+          error={result.error}
+          retry={retry}
+          heading="Titik deteksi hotspot tidak dapat dimuat."
+        />
       )}
       {result.status === 'success' && (
         <>
           {result.data.features.length === 0 && (
-            <p className="state state--empty">
-              Tidak ada deteksi hotspot untuk provinsi dan rentang ini.
-            </p>
+            <EmptyState>Tidak ada deteksi hotspot untuk provinsi dan rentang ini.</EmptyState>
           )}
           {result.data.truncated && (
             <p role="status" className="map-truncated">
