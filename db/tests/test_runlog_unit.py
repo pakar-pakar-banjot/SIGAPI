@@ -21,6 +21,10 @@ class _FakeRunLogSession:
         self.executed: list[tuple[str, Any]] = []
         self.runs: dict[tuple[str, datetime, str], SimpleNamespace] = {}
         self.sources: dict[str, dict[str, Any]] = {}
+        self.system_latest: dict[str, Any] = {
+            "latest_acq_n20_utc": None,
+            "latest_acq_n21_utc": None,
+        }
 
     def prepare(self, cql: str) -> _FakePrepared:
         return _FakePrepared(cql)
@@ -121,6 +125,17 @@ class _FakeRunLogSession:
             rec["updated_at_utc"] = upd
             return []
 
+        if "INSERT INTO metadata_registry" in cql and "latest_acq_n20_utc" in cql:
+            n20, n21, _upd = params
+            self.system_latest["latest_acq_n20_utc"] = n20
+            self.system_latest["latest_acq_n21_utc"] = n21
+            return []
+
+        if "INSERT INTO metadata_registry" in cql and (
+            "entry_type, entry_key" in cql and ("'PROVINCE'" in cql or "'SYSTEM'" in cql)
+        ):
+            return []
+
         if "INSERT INTO metadata_registry" in cql:
             source_id, last_poll, last_succ, fails, state, latest_acq, upd = params
             rec = self.sources.setdefault(
@@ -142,6 +157,9 @@ class _FakeRunLogSession:
                 }
             )
             return []
+
+        if "SELECT latest_acq_n20_utc, latest_acq_n21_utc" in cql:
+            return [SimpleNamespace(**self.system_latest)]
 
         if "FROM metadata_registry" in cql and "entry_key = ?" in cql:
             (source_id,) = params

@@ -22,6 +22,74 @@ from nusafire_db.writer import WriterConfig, _parse_date, _parse_datetime_utc
 _MAX_RUN_LIMIT = 100
 _DEFAULT_FILTER_SCAN_LIMIT = 10_000
 
+DEFAULT_BOUNDARY_VERSION = "BIG-2026-06-g0.001-0382eeeeb559"
+
+# Canonical 38 BIG provinces: (province_code, province_name, local_tz)
+PROVINCE_METADATA: tuple[tuple[str, str, str], ...] = (
+    ("11", "Aceh", "WIB"),
+    ("12", "Sumatera Utara", "WIB"),
+    ("13", "Sumatera Barat", "WIB"),
+    ("14", "Riau", "WIB"),
+    ("15", "Jambi", "WIB"),
+    ("16", "Sumatera Selatan", "WIB"),
+    ("17", "Bengkulu", "WIB"),
+    ("18", "Lampung", "WIB"),
+    ("19", "Kepulauan Bangka Belitung", "WIB"),
+    ("21", "Kepulauan Riau", "WIB"),
+    ("31", "Daerah Khusus Ibukota Jakarta", "WIB"),
+    ("32", "Jawa Barat", "WIB"),
+    ("33", "Jawa Tengah", "WIB"),
+    ("34", "Daerah Istimewa Yogyakarta", "WIB"),
+    ("35", "Jawa Timur", "WIB"),
+    ("36", "Banten", "WIB"),
+    ("51", "Bali", "WITA"),
+    ("52", "Nusa Tenggara Barat", "WITA"),
+    ("53", "Nusa Tenggara Timur", "WITA"),
+    ("61", "Kalimantan Barat", "WIB"),
+    ("62", "Kalimantan Tengah", "WIB"),
+    ("63", "Kalimantan Selatan", "WITA"),
+    ("64", "Kalimantan Timur", "WITA"),
+    ("65", "Kalimantan Utara", "WITA"),
+    ("71", "Sulawesi Utara", "WITA"),
+    ("72", "Sulawesi Tengah", "WITA"),
+    ("73", "Sulawesi Selatan", "WITA"),
+    ("74", "Sulawesi Tenggara", "WITA"),
+    ("75", "Gorontalo", "WITA"),
+    ("76", "Sulawesi Barat", "WITA"),
+    ("81", "Maluku", "WIT"),
+    ("82", "Maluku Utara", "WIT"),
+    ("91", "Papua", "WIT"),
+    ("92", "Papua Barat", "WIT"),
+    ("93", "Papua Selatan", "WIT"),
+    ("94", "Papua Tengah", "WIT"),
+    ("95", "Papua Pegunungan", "WIT"),
+    ("96", "Papua Barat Daya", "WIT"),
+)
+
+# Verified FIRMS availability defaults (docs/STATUS.md §4)
+DEFAULT_SOURCE_METADATA: tuple[dict[str, str | None], ...] = (
+    {
+        "source_id": "VIIRS_NOAA20_SP",
+        "available_from": "2023-01-01",
+        "sp_end_date": "2026-07-31",
+    },
+    {
+        "source_id": "VIIRS_NOAA21_SP",
+        "available_from": "2023-03-01",
+        "sp_end_date": "2026-07-31",
+    },
+    {
+        "source_id": "VIIRS_NOAA20_NRT",
+        "available_from": "2026-08-01",
+        "sp_end_date": None,
+    },
+    {
+        "source_id": "VIIRS_NOAA21_NRT",
+        "available_from": "2024-01-17",
+        "sp_end_date": None,
+    },
+)
+
 
 def _previous_month(ym: str) -> str:
     year_str, month_str = ym.split("-")
@@ -203,6 +271,41 @@ class RunLogStore:
             ) VALUES ('GLOBAL', 'SOURCE', ?, ?, ?, ?)
             """,
         )
+        self._prepare(
+            "upsert_province_metadata",
+            """
+            INSERT INTO metadata_registry (
+                registry_scope, entry_type, entry_key,
+                province_name, local_tz, boundary_version, updated_at_utc
+            ) VALUES ('GLOBAL', 'PROVINCE', ?, ?, ?, ?, ?)
+            """,
+        )
+        self._prepare(
+            "select_system_latest_acq",
+            """
+            SELECT latest_acq_n20_utc, latest_acq_n21_utc
+            FROM metadata_registry
+            WHERE registry_scope = 'GLOBAL' AND entry_type = 'SYSTEM' AND entry_key = 'GLOBAL'
+            """,
+        )
+        self._prepare(
+            "upsert_system_boundary",
+            """
+            INSERT INTO metadata_registry (
+                registry_scope, entry_type, entry_key,
+                boundary_version, updated_at_utc
+            ) VALUES ('GLOBAL', 'SYSTEM', 'GLOBAL', ?, ?)
+            """,
+        )
+        self._prepare(
+            "upsert_system_latest_acq",
+            """
+            INSERT INTO metadata_registry (
+                registry_scope, entry_type, entry_key,
+                latest_acq_n20_utc, latest_acq_n21_utc, updated_at_utc
+            ) VALUES ('GLOBAL', 'SYSTEM', 'GLOBAL', ?, ?, ?)
+            """,
+        )
 
     def record_run(self, run: dict[str, Any]) -> str:
         """Idempotently upsert an ingest run record (A-P3-002 §8). Returns run_month."""
@@ -355,6 +458,52 @@ class RunLogStore:
                 now_utc,
             ),
         )
+
+        # Keep SYSTEM/GLOBAL latest_acq_n20_utc & latest_acq_n21_utc monotonically synced
+        if new_latest is not None and ("NOAA20" in source_id or "NOAA21" in source_id):
+            sys_rows = list(self._session.execute(self._prepared["select_system_latest_acq"]))
+            cur_n20 = (
+                _parse_datetime_utc(sys_rows[0].latest_acq_n20_utc)
+                if sys_rows and sys_rows[0].latest_acq_n20_utc is not None
+                else None
+            )
+            cur_n21 = (
+                _parse_datetime_utc(sys_rows[0].latest_acq_n21_utc)
+                if sys_rows and sys_rows[0].latest_acq_n21_utc is not None
+                else None
+            )
+            if "NOAA20" in source_id and (cur_n20 is None or new_latest > cur_n20):
+                cur_n20 = new_latest
+            if "NOAA21" in source_id and (cur_n21 is None or new_latest > cur_n21):
+                cur_n21 = new_latest
+            self._session.execute(
+                self._prepared["upsert_system_latest_acq"],
+                (cur_n20, cur_n21, now_utc),
+            )
+
+    def seed_provinces_and_system(
+        self,
+        boundary_version: str = DEFAULT_BOUNDARY_VERSION,
+        *,
+        provinces: Iterable[tuple[str, str, str]] = PROVINCE_METADATA,
+        sources: Iterable[dict[str, Any]] = DEFAULT_SOURCE_METADATA,
+    ) -> dict[str, int]:
+        """Idempotently seed 38 PROVINCE rows, 4 SOURCE rows, and SYSTEM boundary_version."""
+        now_utc = datetime.now(UTC)
+        prov_count = 0
+        for code, name, tz in provinces:
+            self._session.execute(
+                self._prepared["upsert_province_metadata"],
+                (code, name, tz, boundary_version, now_utc),
+            )
+            prov_count += 1
+
+        src_count = self.seed_source_metadata(sources)
+        self._session.execute(
+            self._prepared["upsert_system_boundary"],
+            (boundary_version, now_utc),
+        )
+        return {"provinces": prov_count, "sources": src_count, "system": 1}
 
     def seed_source_metadata(self, sources: Iterable[dict[str, Any]]) -> int:
         """Seed available_from and sp_end_date on SOURCE entries in metadata_registry."""
