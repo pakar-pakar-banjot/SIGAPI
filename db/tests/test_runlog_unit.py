@@ -21,6 +21,8 @@ class _FakeRunLogSession:
         self.executed: list[tuple[str, Any]] = []
         self.runs: dict[tuple[str, datetime, str], SimpleNamespace] = {}
         self.sources: dict[str, dict[str, Any]] = {}
+        self.provinces: dict[str, dict[str, Any]] = {}
+        self.system_boundary_version: str | None = None
         self.system_latest: dict[str, Any] = {
             "latest_acq_n20_utc": None,
             "latest_acq_n21_utc": None,
@@ -126,14 +128,28 @@ class _FakeRunLogSession:
             return []
 
         if "INSERT INTO metadata_registry" in cql and "latest_acq_n20_utc" in cql:
-            n20, n21, _upd = params
+            n20, _upd = params
             self.system_latest["latest_acq_n20_utc"] = n20
+            return []
+
+        if "INSERT INTO metadata_registry" in cql and "latest_acq_n21_utc" in cql:
+            n21, _upd = params
             self.system_latest["latest_acq_n21_utc"] = n21
             return []
 
-        if "INSERT INTO metadata_registry" in cql and (
-            "entry_type, entry_key" in cql and ("'PROVINCE'" in cql or "'SYSTEM'" in cql)
-        ):
+        if "INSERT INTO metadata_registry" in cql and "'PROVINCE'" in cql:
+            code, name, tz, bver, upd = params
+            self.provinces[code] = {
+                "province_name": name,
+                "local_tz": tz,
+                "boundary_version": bver,
+                "updated_at_utc": upd,
+            }
+            return []
+
+        if "INSERT INTO metadata_registry" in cql and "'SYSTEM'" in cql:
+            bver, _upd = params
+            self.system_boundary_version = bver
             return []
 
         if "INSERT INTO metadata_registry" in cql:
@@ -285,3 +301,70 @@ def test_get_recent_runs_validates_limit() -> None:
     store = RunLogStore(session)
     with pytest.raises(ValueError, match="limit"):
         store.get_recent_runs("2026-12", limit=101)
+
+
+def test_seed_provinces_and_system_writes_all_entries() -> None:
+    session = _FakeRunLogSession()
+    store = RunLogStore(session)
+    result = store.seed_provinces_and_system()
+    assert result == {"provinces": 38, "sources": 4, "system": 1}
+    assert len(session.provinces) == 38
+    assert len(session.sources) == 4
+    assert session.system_boundary_version is not None
+
+    # Passing sources=None skips overwriting SOURCE sp_end_date
+    session.sources.clear()
+    result_no_src = store.seed_provinces_and_system(sources=None)
+    assert result_no_src == {"provinces": 38, "sources": 0, "system": 1}
+    assert len(session.sources) == 0
+
+
+def test_upsert_source_status_syncs_system_latest_monotonically_per_satellite() -> None:
+    session = _FakeRunLogSession()
+    store = RunLogStore(session)
+
+    # First N20 update advances latest_acq_n20_utc without touching latest_acq_n21_utc
+    store.upsert_source_status(
+        {
+            "source_id": "VIIRS_NOAA20_NRT",
+            "last_poll_at_utc": "2026-12-01T10:00:00Z",
+            "last_success_at_utc": "2026-12-01T10:00:00Z",
+            "consecutive_failures": 0,
+            "state": "ok",
+            "latest_acq_datetime_utc": "2026-12-01T06:00:00Z",
+        }
+    )
+    assert session.system_latest["latest_acq_n20_utc"] == datetime(2026, 12, 1, 6, 0, tzinfo=UTC)
+    assert session.system_latest["latest_acq_n21_utc"] is None
+    assert not any("latest_acq_n21_utc" in cql for cql, _ in session.executed if "INSERT" in cql)
+
+    # Older N20 timestamp must not overwrite nor issue a redundant SYSTEM write
+    session.executed.clear()
+    store.upsert_source_status(
+        {
+            "source_id": "VIIRS_NOAA20_SP",
+            "last_poll_at_utc": "2026-12-01T10:05:00Z",
+            "last_success_at_utc": "2026-12-01T10:05:00Z",
+            "consecutive_failures": 0,
+            "state": "ok",
+            "latest_acq_datetime_utc": "2026-07-31T18:00:00Z",
+        }
+    )
+    assert session.system_latest["latest_acq_n20_utc"] == datetime(2026, 12, 1, 6, 0, tzinfo=UTC)
+    assert not any("latest_acq_n20_utc" in cql for cql, _ in session.executed if "INSERT" in cql)
+
+    # N21 update advances latest_acq_n21_utc without touching latest_acq_n20_utc
+    session.executed.clear()
+    store.upsert_source_status(
+        {
+            "source_id": "VIIRS_NOAA21_NRT",
+            "last_poll_at_utc": "2026-12-01T10:10:00Z",
+            "last_success_at_utc": "2026-12-01T10:10:00Z",
+            "consecutive_failures": 0,
+            "state": "ok",
+            "latest_acq_datetime_utc": "2026-12-01T07:30:00Z",
+        }
+    )
+    assert session.system_latest["latest_acq_n20_utc"] == datetime(2026, 12, 1, 6, 0, tzinfo=UTC)
+    assert session.system_latest["latest_acq_n21_utc"] == datetime(2026, 12, 1, 7, 30, tzinfo=UTC)
+    assert not any("latest_acq_n20_utc" in cql for cql, _ in session.executed if "INSERT" in cql)

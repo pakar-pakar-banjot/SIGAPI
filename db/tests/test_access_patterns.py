@@ -9,22 +9,24 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Generator
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
-from cassandra.cluster import EXEC_PROFILE_DEFAULT, Cluster, ExecutionProfile, Session
-from cassandra.policies import DCAwareRoundRobinPolicy, TokenAwarePolicy
 from nusafire_db import AggregateBuilder, CassandraWriter, RunLogStore
 from nusafire_db.runlog import DEFAULT_BOUNDARY_VERSION, DEFAULT_SOURCE_METADATA, PROVINCE_METADATA
+
+if TYPE_CHECKING:
+    from cassandra.cluster import Session
 
 _RUN_INTEGRATION = os.environ.get("CASSANDRA_INTEGRATION") == "1"
 _TEST_KEYSPACE = "nusafire_ap_test"
 _DB_ROOT = Path(__file__).resolve().parents[1]
 _MIGRATION_FILE = _DB_ROOT / "migrations" / "0001_schema_v1.cql"
-_FORBIDDEN_CLAUSE = "ALLOW " + "FILTERING"
+_FORBIDDEN_CLAUSE_RE = re.compile(r"\bALLOW\s+" + r"FILTERING\b", re.IGNORECASE)
 
 
 def _split_cql_statements(cql_text: str) -> list[str]:
@@ -57,7 +59,7 @@ def test_zero_forbidden_filtering_in_db_code_and_migrations() -> None:
         for path in sorted(folder.rglob("*")):
             if path.is_file() and path.suffix in {".py", ".cql"}:
                 content = path.read_text(encoding="utf-8")
-                if _FORBIDDEN_CLAUSE in content.upper():
+                if _FORBIDDEN_CLAUSE_RE.search(content):
                     hits.append(str(path.relative_to(_DB_ROOT)))
     assert hits == []
 
@@ -76,6 +78,7 @@ def _sample_event(
     satellite: str = "N20",
     processing_level: str = "SP",
     frp: float = 12.5,
+    acq_datetime_utc: str | None = None,
     event_type: int | None = 0,
     confidence_raw: str = "n",
     dq_flags: list[str] | None = None,
@@ -87,7 +90,7 @@ def _sample_event(
         "version_raw": "2" if processing_level == "SP" else "2.0NRT",
         "satellite": satellite,
         "instrument": "VIIRS",
-        "acq_datetime_utc": f"{local_date}T06:30:00Z",
+        "acq_datetime_utc": acq_datetime_utc or f"{local_date}T06:30:00Z",
         "source_acq_date_utc": local_date,
         "local_date": local_date,
         "local_tz": "WIB",
@@ -118,6 +121,9 @@ def _sample_event(
 def seeded_session() -> Generator[Session]:
     if not _RUN_INTEGRATION:
         pytest.skip("Set CASSANDRA_INTEGRATION=1 to run access pattern integration tests")
+
+    from cassandra.cluster import EXEC_PROFILE_DEFAULT, Cluster, ExecutionProfile
+    from cassandra.policies import DCAwareRoundRobinPolicy, TokenAwarePolicy
 
     host = os.environ.get("CASSANDRA_HOST", "127.0.0.1")
     port = int(os.environ.get("CASSANDRA_PORT", "9042"))
@@ -150,7 +156,19 @@ def seeded_session() -> Generator[Session]:
     writer.write_events(
         [
             _sample_event(
-                "1" * 64, province_code="62", frp=45.0, event_type=0, dq_flags=["TI4_SATURATED"]
+                "1" * 64,
+                province_code="62",
+                frp=45.0,
+                acq_datetime_utc="2026-07-15T06:30:00Z",
+                event_type=0,
+                dq_flags=["TI4_SATURATED"],
+            ),
+            _sample_event(
+                "0" * 64,
+                province_code="62",
+                frp=45.0,
+                acq_datetime_utc="2026-07-15T07:00:00Z",
+                event_type=0,
             ),
             _sample_event("2" * 64, province_code="62", frp=120.0, event_type=2),
             _sample_event("3" * 64, province_code="61", frp=8.0, event_type=0),
@@ -178,6 +196,11 @@ def seeded_session() -> Generator[Session]:
                 "source_note": "missing_data",
             },
             {
+                "acq_date_utc": "2023-07-20",
+                "satellite": "N20",
+                "status": "COMPLETE",
+            },
+            {
                 "acq_date_utc": "2026-07-15",
                 "satellite": "N20",
                 "status": "COMPLETE",
@@ -196,8 +219,8 @@ def seeded_session() -> Generator[Session]:
             "window_start": "2026-07-15",
             "window_days": 1,
             "status": "SUCCESS",
-            "rows_read": 7,
-            "events_loaded": 3,
+            "rows_read": 8,
+            "events_loaded": 4,
             "outside_count": 4,
         }
     )
@@ -249,8 +272,8 @@ def test_q02_summary_and_outside(seeded_session: Session) -> None:
             "AND local_date <= '2026-07-15'"
         )
     )
-    assert sum(r.detection_count for r in agg_rows) == 3
-    assert sum(r.veg_detection_count for r in agg_rows) == 2
+    assert sum(r.detection_count for r in agg_rows) == 4
+    assert sum(r.veg_detection_count for r in agg_rows) == 3
 
     out_rows = list(
         seeded_session.execute(
@@ -279,8 +302,16 @@ def test_q03_timeline_daily_and_monthly(seeded_session: Session) -> None:
             "AND period_start >= '2026-07-01' AND period_start <= '2026-07-01'"
         )
     )
-    assert sum(r.detection_count for r in daily) == 3
-    assert sum(r.detection_count for r in monthly) == 3
+    prov_daily = list(
+        seeded_session.execute(
+            "SELECT period_start, detection_count FROM timeline_aggregates "
+            "WHERE scope_key = '62' AND granularity = 'DAILY' "
+            "AND period_start >= '2026-07-01' AND period_start <= '2026-07-31'"
+        )
+    )
+    assert sum(r.detection_count for r in daily) == 4
+    assert sum(r.detection_count for r in monthly) == 4
+    assert sum(r.detection_count for r in prov_daily) == 3
 
 
 @pytest.mark.integration
@@ -296,7 +327,7 @@ def test_q04_province_ranking(seeded_session: Session) -> None:
     for r in rows:
         totals[r.province_code] = totals.get(r.province_code, 0) + r.detection_count
     ranked = sorted(totals.items(), key=lambda kv: (-kv[1], kv[0]))
-    assert ranked == [("62", 2), ("61", 1)]
+    assert ranked == [("62", 3), ("61", 1)]
 
 
 @pytest.mark.integration
@@ -307,9 +338,10 @@ def test_q05_detections_map_kep05_order(seeded_session: Session) -> None:
             "WHERE province_code = '62' AND local_date = '2026-07-15'"
         )
     )
-    assert [r.detection_id for r in rows] == ["2" * 64, "1" * 64]
-    assert [r.frp for r in rows] == [120.0, 45.0]
-    assert set(rows[1].dq_flags or []) == {"TI4_SATURATED"}
+    # KEP-05 ordering: frp DESC, then tie-break acq_datetime_utc DESC, detection_id ASC
+    assert [r.detection_id for r in rows] == ["2" * 64, "0" * 64, "1" * 64]
+    assert [r.frp for r in rows] == [120.0, 45.0, 45.0]
+    assert set(rows[2].dq_flags or []) == {"TI4_SATURATED"}
 
 
 @pytest.mark.integration
@@ -322,7 +354,7 @@ def test_q06_frp_histogram(seeded_session: Session) -> None:
         )
     )
     bins = {r.frp_bin: r.detection_count for r in rows}
-    assert bins == {"02_5-10": 1, "04_20-50": 1, "06_100-200": 1}
+    assert bins == {"02_5-10": 1, "04_20-50": 2, "06_100-200": 1}
 
 
 @pytest.mark.integration
@@ -334,6 +366,7 @@ def test_q07_incomplete_days(seeded_session: Session) -> None:
             "AND acq_date_utc <= '2023-12-31'"
         )
     )
+    assert len(rows) == 2
     incomplete = [r for r in rows if r.status == "INCOMPLETE_DAY"]
     assert len(incomplete) == 1
     assert str(incomplete[0].acq_date_utc) == "2023-07-19"
@@ -350,4 +383,4 @@ def test_q08_ingest_runs_single_partition(seeded_session: Session) -> None:
     assert len(rows) == 1
     assert rows[0].run_id == "run-ap-001"
     assert rows[0].status == "SUCCESS"
-    assert rows[0].events_loaded == 3
+    assert rows[0].events_loaded == 4

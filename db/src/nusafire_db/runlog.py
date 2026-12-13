@@ -298,12 +298,21 @@ class RunLogStore:
             """,
         )
         self._prepare(
-            "upsert_system_latest_acq",
+            "upsert_system_latest_n20",
             """
             INSERT INTO metadata_registry (
                 registry_scope, entry_type, entry_key,
-                latest_acq_n20_utc, latest_acq_n21_utc, updated_at_utc
-            ) VALUES ('GLOBAL', 'SYSTEM', 'GLOBAL', ?, ?, ?)
+                latest_acq_n20_utc, updated_at_utc
+            ) VALUES ('GLOBAL', 'SYSTEM', 'GLOBAL', ?, ?)
+            """,
+        )
+        self._prepare(
+            "upsert_system_latest_n21",
+            """
+            INSERT INTO metadata_registry (
+                registry_scope, entry_type, entry_key,
+                latest_acq_n21_utc, updated_at_utc
+            ) VALUES ('GLOBAL', 'SYSTEM', 'GLOBAL', ?, ?)
             """,
         )
 
@@ -460,35 +469,44 @@ class RunLogStore:
         )
 
         # Keep SYSTEM/GLOBAL latest_acq_n20_utc & latest_acq_n21_utc monotonically synced
+        # using single-column upserts only when the target satellite timestamp advances.
         if new_latest is not None and ("NOAA20" in source_id or "NOAA21" in source_id):
             sys_rows = list(self._session.execute(self._prepared["select_system_latest_acq"]))
-            cur_n20 = (
-                _parse_datetime_utc(sys_rows[0].latest_acq_n20_utc)
-                if sys_rows and sys_rows[0].latest_acq_n20_utc is not None
-                else None
-            )
-            cur_n21 = (
-                _parse_datetime_utc(sys_rows[0].latest_acq_n21_utc)
-                if sys_rows and sys_rows[0].latest_acq_n21_utc is not None
-                else None
-            )
-            if "NOAA20" in source_id and (cur_n20 is None or new_latest > cur_n20):
-                cur_n20 = new_latest
-            if "NOAA21" in source_id and (cur_n21 is None or new_latest > cur_n21):
-                cur_n21 = new_latest
-            self._session.execute(
-                self._prepared["upsert_system_latest_acq"],
-                (cur_n20, cur_n21, now_utc),
-            )
+            if "NOAA20" in source_id:
+                cur_n20 = (
+                    _parse_datetime_utc(sys_rows[0].latest_acq_n20_utc)
+                    if sys_rows and sys_rows[0].latest_acq_n20_utc is not None
+                    else None
+                )
+                if cur_n20 is None or new_latest > cur_n20:
+                    self._session.execute(
+                        self._prepared["upsert_system_latest_n20"],
+                        (new_latest, now_utc),
+                    )
+            if "NOAA21" in source_id:
+                cur_n21 = (
+                    _parse_datetime_utc(sys_rows[0].latest_acq_n21_utc)
+                    if sys_rows and sys_rows[0].latest_acq_n21_utc is not None
+                    else None
+                )
+                if cur_n21 is None or new_latest > cur_n21:
+                    self._session.execute(
+                        self._prepared["upsert_system_latest_n21"],
+                        (new_latest, now_utc),
+                    )
 
     def seed_provinces_and_system(
         self,
         boundary_version: str = DEFAULT_BOUNDARY_VERSION,
         *,
         provinces: Iterable[tuple[str, str, str]] = PROVINCE_METADATA,
-        sources: Iterable[dict[str, Any]] = DEFAULT_SOURCE_METADATA,
+        sources: Iterable[dict[str, Any]] | None = DEFAULT_SOURCE_METADATA,
     ) -> dict[str, int]:
-        """Idempotently seed 38 PROVINCE rows, 4 SOURCE rows, and SYSTEM boundary_version."""
+        """Idempotently seed 38 PROVINCE rows, optional SOURCE rows, and SYSTEM boundary_version.
+
+        Intended for initial environment seeding; pass ``sources=None`` if SOURCE
+        ``sp_end_date`` has already been advanced past the default snapshot value.
+        """
         now_utc = datetime.now(UTC)
         prov_count = 0
         for code, name, tz in provinces:
@@ -498,7 +516,7 @@ class RunLogStore:
             )
             prov_count += 1
 
-        src_count = self.seed_source_metadata(sources)
+        src_count = self.seed_source_metadata(sources) if sources is not None else 0
         self._session.execute(
             self._prepared["upsert_system_boundary"],
             (boundary_version, now_utc),
