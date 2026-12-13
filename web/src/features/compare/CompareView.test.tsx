@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -109,6 +109,63 @@ describe('CP-1…CP-4: perbandingan periode (FR-07)', () => {
     });
     expect(within(picker()).getByRole('alert')).toHaveTextContent('Periode B harus ada di');
     expect(calls).toHaveLength(0);
+  });
+
+  it('beda produk SP dan NRT antar periode diberi peringatan; tanpa titik tidak memicu', async () => {
+    const timeline = bodyOf('getTimeline') as { points: Record<string, unknown>[] };
+    const withLevel = (level: string) => ({
+      ...timeline,
+      points: timeline.points.map((point) => ({ ...point, processing_level: level })),
+    });
+    let previous: unknown = withLevel('SP');
+    server.use(
+      http.get('*/api/v1/timeline', ({ request }) =>
+        HttpResponse.json(
+          new URL(request.url).searchParams.get('date_from') === '2026-07-22'
+            ? (previous as object)
+            : withLevel('NRT'),
+        ),
+      ),
+    );
+    renderCompare();
+    await panels();
+    expect(await screen.findByText(/Kedua periode memakai produk berbeda/)).toHaveTextContent(
+      'A: sementara (NRT), B: arsip (SP)',
+    );
+
+    cleanup();
+    previous = { ...timeline, points: [] };
+    renderCompare();
+    const [, b] = await panels();
+    expect(b).toHaveTextContent('Produk: tidak tersedia');
+    expect(screen.queryByText(/Kedua periode memakai produk berbeda/)).not.toBeInTheDocument();
+  });
+
+  it('filter tipe vegetasi tidak dikirim bila salah satu periode memuat NRT', async () => {
+    const calls = record();
+    // Periode A arsip penuh (SP); periode B memuat NRT.
+    renderCompare(
+      '/bandingkan?date_from=2025-08-01&date_to=2025-08-07&b_from=2026-08-01&b_to=2026-08-07&exclude_non_veg=true',
+    );
+    await panels();
+    expect(screen.getByText(/Filter tipe vegetasi tidak dipakai/)).toBeInTheDocument();
+    expect(calls.map((c) => c.query.get('exclude_non_veg')).filter((v) => v === 'true')).toEqual(
+      [],
+    );
+  });
+
+  it('periode B tidak valid di tautan diberi tahu; "Atur ulang" menghapus periode B', async () => {
+    const calls = record();
+    renderCompare('/bandingkan?b_from=2025-13-01&b_to=2025-08-31');
+    await panels();
+    expect(screen.getByText(/Nilai Periode B pada tautan tidak valid/)).toBeInTheDocument();
+
+    cleanup();
+    renderCompare('/bandingkan?b_from=2025-08-01&b_to=2025-08-31');
+    await panels();
+    calls.length = 0;
+    fireEvent.click(screen.getByRole('button', { name: 'Atur ulang' }));
+    await waitFor(() => expect(periodsAsked(calls)).toContain('2026-07-22..2026-08-20'));
   });
 
   it('periode lebih dari 90 hari memakai granularitas bulanan di kedua sisi', async () => {

@@ -882,7 +882,6 @@ button:disabled {
   outline-color: #fff;
 }
 
-/* ---------- layar kecil ---------- */
 /* ---------- Distribusi FRP (DB-8) ---------- */
 .frp {
   width: 100%;
@@ -982,6 +981,7 @@ button:disabled {
   color: var(--accent-deep);
 }
 
+/* ---------- layar kecil ---------- */
 @media (max-width: 40rem) {
   .app__header {
     position: static;

@@ -27,8 +27,9 @@ export function isValidPeriod(period: Period, meta: Meta): boolean {
   return inRange(period.date_from) && inRange(period.date_to) && period.date_from <= period.date_to;
 }
 
-/** Label produk satu periode dari `points[].processing_level` (SEM-06). */
-export function productOf(points: TimelinePoint[]): PeriodProcessingLevel {
+/** Label produk satu periode dari `points[].processing_level` (SEM-06); `null` bila tanpa titik. */
+export function productOf(points: TimelinePoint[]): PeriodProcessingLevel | null {
+  if (points.length === 0) return null;
   const levels = new Set(points.map((point) => point.processing_level));
   return levels.size === 1 ? [...levels][0] : 'MIXED';
 }

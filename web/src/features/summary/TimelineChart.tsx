@@ -31,7 +31,7 @@ export default function TimelineChart({ points, granularity, max: sharedMax }: P
   const label = (p: TimelinePoint) =>
     granularity === 'monthly' ? formatMonth(p.period_start) : formatDate(p.period_start);
   const axisLabels = [0, Math.floor((points.length - 1) / 2), points.length - 1]
-    .filter((index, i, all) => all.indexOf(index) === i && index >= 0)
+    .filter((index, i, all) => all.indexOf(index) === i && index >= 0 && index < points.length)
     .map((index) => ({ index, text: label(points[index]) }));
 
   return (

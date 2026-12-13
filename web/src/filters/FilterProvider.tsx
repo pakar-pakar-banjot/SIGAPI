@@ -41,11 +41,11 @@ export default function FilterProvider({ singleSatellite = false, children }: Pr
   const { filters } = parsed;
 
   const write = useCallback(
-    (next: Filters, replace: boolean) => {
+    (next: Filters, replace: boolean, keepPeriodB = true) => {
       const params = serializeFilters(next, meta);
-      // Periode B halaman Perbandingan ikut bertahan saat filter global diubah.
+      // Periode B halaman Perbandingan ikut bertahan saat filter global diubah, tidak saat diatur ulang.
       for (const key of PERIOD_B_PARAMS) {
-        const value = search.get(key);
+        const value = keepPeriodB ? search.get(key) : null;
         if (value !== null) params.set(key, value);
       }
       setSearch(params, { replace });
@@ -59,7 +59,7 @@ export default function FilterProvider({ singleSatellite = false, children }: Pr
       apiFilters: toApiFilters(filters, meta),
       notices: parsed.notices,
       update: (patch) => write({ ...filters, ...patch }, false),
-      reset: () => write(defaultFilters(meta), false),
+      reset: () => write(defaultFilters(meta), false, false),
       adoptApplied: (applied) => {
         const next = fromApplied(applied);
         if (!sameFilters(next, filters)) write(next, true);

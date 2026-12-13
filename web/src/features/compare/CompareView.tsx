@@ -17,6 +17,9 @@ const PRODUCT_LABELS: Record<PeriodProcessingLevel, string> = {
   MIXED: 'campuran SP dan NRT',
 };
 
+const productLabel = (product: PeriodProcessingLevel | null) =>
+  product ? PRODUCT_LABELS[product] : 'tidak tersedia';
+
 interface PeriodData {
   summary: Summary;
   timeline: Timeline;
@@ -83,7 +86,7 @@ function PeriodPanel({ title, period, result, retry, max }: PeriodPanelProps) {
           <TimelineChart points={timeline.points} granularity={timeline.granularity} max={max} />
           <p className="compare__meta">
             Satelit: {satellite?.name ?? filters.satellite[0]} · Produk:{' '}
-            {PRODUCT_LABELS[productOf(timeline.points)]} · Versi batas: {meta.boundary_version}
+            {productLabel(productOf(timeline.points))} · Versi batas: {meta.boundary_version}
           </p>
         </>
       )}
@@ -237,8 +240,17 @@ export default function CompareView() {
     setSearch(params);
   };
 
+  const badLink =
+    (rawFrom !== null || rawTo !== null) &&
+    !isValidPeriod({ date_from: rawFrom ?? '', date_to: rawTo ?? '' }, meta);
+
   return (
     <>
+      {badLink && (
+        <p role="status" className="compare__warning">
+          Nilai Periode B pada tautan tidak valid; memakai nilai bawaan.
+        </p>
+      )}
       <p>
         Periode A mengikuti <strong>Dari</strong> dan <strong>Sampai</strong> pada filter; provinsi,
         confidence, dan satelit berlaku untuk kedua periode. Perbandingan antar satelit (NOAA-20 vs
