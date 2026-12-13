@@ -21,6 +21,8 @@ python -m nusafire_pipeline replay-poll [--satellite N20|N21|all] [--from <hari 
 
 Aturannya di [03-etl-spec §4](../docs/03-specs/data/03-etl-spec.md#4-mode-backfill). Ringkasnya:
 
+- `backfill` juga menulis `available_from` dan `sp_end_date` keempat sumber ke `metadata_registry`.
+
 - **Lanjutkan yang terputus** dengan menjalankan perintah yang sama: unit yang sudah selesai dilewati
   (`DATA_DIR/state/backfill_done.jsonl`). `--force` memuat ulang semua unit dari raw zone tanpa transaksi API.
   Checkpoint tidak tahu isi database: setelah database diganti atau dikosongkan, pakai `--force`.
@@ -46,6 +48,26 @@ docker run --rm --network nusafire_default -v "$PWD:/repo:ro" -v "$PWD/data:/dat
 ```
 
 Di Git Bash, awali dengan `MSYS_NO_PATHCONV=1`.
+
+## Poller NRT (A-P5-007)
+
+```
+python -m nusafire_pipeline poll [--once]
+```
+
+Aturannya di [03-etl-spec §5](../docs/03-specs/data/03-etl-spec.md#5-mode-incremental-poller). Ringkasnya:
+
+- Satu siklus tiap `POLL_INTERVAL_SECONDS` (default 900; bila tidak diisi dipakai `POLL_INTERVAL_MINUTES`),
+  dihitung dari awal siklus. Hanya NRT NOAA-20 dan NOAA-21. Butuh `FIRMS_MAP_KEY`.
+- Jendela 2 hari; melebar sampai 5 hari setelah poller mati. Celah lebih panjang dicatat sebagai
+  `GAP_EXCEEDS_WINDOW <dari>..<sampai>`: jalankan `backfill` untuk rentang itu.
+- Isi yang sama dengan muatan terakhir dicatat `NO_CHANGE`. Selama backfill berjalan, siklus dicatat `SKIPPED`.
+- Kegagalan tidak menghentikan loop; 3 kegagalan berturut-turut membuat sumber `degraded`.
+- State di `DATA_DIR/state/incremental.json`. Setelah database diganti atau dikosongkan, hapus file itu agar
+  jendela 5 hari dimuat ulang.
+- `--once` menjalankan satu siklus (exit 1 bila ada run `FAILED`). Exit 2: konfigurasi salah.
+- Jalankan **satu** poller per database. Cara menjalankan di container sama dengan backfill di atas, dengan
+  perintah `poll`.
 
 **Test integrasi** (container Cassandra sekali pakai, keyspace `nusafire_pipeline_test`): set
 `CASSANDRA_INTEGRATION=1` dan `CASSANDRA_HOSTS`, lalu `pytest`. Tanpa itu test `integration` dilewati.

@@ -1,7 +1,8 @@
 """Configuration from environment (03-etl-spec §11). FIRMS_MAP_KEY is read here and never logged.
 
 ``FIRMS_MAP_KEY``, ``DATA_DIR``, ``FIRMS_QUOTA_SOFT_LIMIT`` (A-P5-001) and ``SP_END_DATE_N20`` /
-``SP_END_DATE_N21`` (ETL-02, A-P5-006). The poll interval of §11 is added with the poller (A-P5-007).
+``SP_END_DATE_N21`` (ETL-02, A-P5-006), ``POLL_INTERVAL_SECONDS`` (A-P5-007). ``.env.example`` names the
+interval ``POLL_INTERVAL_MINUTES``; that one is read when the seconds variable is not set.
 """
 
 import os
@@ -16,6 +17,7 @@ from nusafire_pipeline.redact import Secret
 DEFAULT_DATA_DIR = "data"
 # Of 5000 transactions / 10 minutes; the rest is left for the poller and the team (03-etl-spec §11).
 DEFAULT_QUOTA_SOFT_LIMIT = 4000
+DEFAULT_POLL_INTERVAL_SECONDS = 900  # NFR-10
 
 
 class ConfigError(ValueError):
@@ -32,6 +34,7 @@ class Config:
     map_key: Secret | None
     # SP up to and including this date, NRT after it, per satellite (ETL-02).
     sp_end: Mapping[str, date] = field(default_factory=lambda: dict(DEFAULT_SP_END))
+    poll_interval_seconds: int = DEFAULT_POLL_INTERVAL_SECONDS
 
 
 def _positive_int(env: Mapping[str, str], name: str, default: int) -> int:
@@ -71,4 +74,9 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
             satellite: _date(env, f"SP_END_DATE_{satellite}", default)
             for satellite, default in DEFAULT_SP_END.items()
         },
+        poll_interval_seconds=_positive_int(
+            env,
+            "POLL_INTERVAL_SECONDS",
+            60 * _positive_int(env, "POLL_INTERVAL_MINUTES", DEFAULT_POLL_INTERVAL_SECONDS // 60),
+        ),
     )
