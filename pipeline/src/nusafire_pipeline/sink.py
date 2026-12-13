@@ -36,6 +36,8 @@ class Sink(Protocol):
 
     def get_source_statuses(self) -> list[dict]: ...
 
+    def seed_source_metadata(self, sources: list[dict]) -> None: ...
+
 
 class CassandraSink:
     """:class:`Sink` over the three R2 classes. Run log and source status go through ``RunLogStore``."""
@@ -67,6 +69,9 @@ class CassandraSink:
 
     def get_source_statuses(self) -> list[dict]:
         return self._run_log.get_source_statuses()
+
+    def seed_source_metadata(self, sources: list[dict]) -> None:
+        self._run_log.seed_source_metadata(sources)
 
 
 @contextmanager

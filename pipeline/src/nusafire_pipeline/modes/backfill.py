@@ -88,6 +88,25 @@ class Summary:
         return f"units done={self.done} skipped={self.skipped} failed={self.failed}"
 
 
+def source_metadata(sp_end: Mapping[str, date]) -> list[dict]:
+    """``available_from`` and ``sp_end_date`` of the four SOURCE rows (03-data-model §2.2). The API derives the
+    SP/NRT label and whether ``exclude_non_veg`` applies from them. Only backfill (and the later SP
+    replacement, A-P5-009) writes them: moving ``sp_end_date`` before the data is replaced would label NRT
+    data as SP."""
+    rows = []
+    for source_id, (satellite, level, _version) in SOURCES.items():
+        is_sp = level == "SP"
+        start = FIRST_DATE[satellite] if is_sp else sp_end[satellite] + timedelta(days=1)
+        rows.append(
+            {
+                "source_id": source_id,
+                "available_from": start.isoformat(),
+                "sp_end_date": sp_end[satellite].isoformat() if is_sp else None,
+            }
+        )
+    return rows
+
+
 def _record(ctx: RunContext, run_log: RunLog, run: dict, summary: Summary) -> bool:
     """S8. True when the run succeeded and reached the database, so a checkpoint may advance."""
     stored = run_log.record(run)
@@ -284,6 +303,8 @@ def run_command(
             log.warning("removed unfinished file %s", leftover.name)
         warnings = lock.warnings
         if args.command == "backfill":
+            # All four sources, also with --satellite: the API reads them together.
+            sink.seed_source_metadata(source_metadata(config.sp_end))
             missing, stale = missing_data.refresh(config.data_dir, transport)
             warnings += stale
         else:
