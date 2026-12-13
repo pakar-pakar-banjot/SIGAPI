@@ -56,7 +56,9 @@ uv run --project pipeline python -m nusafire_pipeline --help
 Contoh ini memuat **1 unit (5 hari)** NOAA-20 SP (`2023-01-01` s.d. `2023-01-05`) ke Cassandra lokal.
 Bila berkas raw unit belum ada di `data/firms/raw/VIIRS_NOAA20_SP/2023-01-01_5d.csv`, pipeline
 mengunduhnya dari NASA FIRMS (biaya **10 transaksi** dari kuota 5.000/10 menit); bila sudah ada,
-pipeline memakainya langsung (`0` transaksi, tanpa jaringan ke FIRMS).
+pipeline memakainya langsung (`0` transaksi Area API, tanpa butuh `FIRMS_MAP_KEY`). Catatan:
+`backfill` tetap mencoba menyegarkan tabel `missing_data` FIRMS di awal (tanpa `MAP_KEY`; bila
+offline/gagal, lanjut memakai snapshot terakhir dengan warning `MISSING_DATA_STALE`).
 
 **Prasyarat sebelum menjalankan perintah di bawah:**
 1. Snapshot BIG sudah ada di `data/boundaries/big_kabkota_2026_06_off0.001/`.
@@ -104,7 +106,9 @@ CASSANDRA_HOSTS=127.0.0.1 uv run --project pipeline python -m nusafire_pipeline 
 **Memeriksa hasil:**
 1. Perintah keluar dengan exit code `0`, dan log diakhiri:
    - `unit VIIRS_NOAA20_SP 2023-01-01 5d: rows_read=... events_loaded=... outside=... rejected=...`
-   - `backfill units done=1 skipped=0 failed=0`
+   - `backfill units done=1 skipped=0 failed=0` *(untuk `DATA_DIR` baru; bila checkpoint unit ini
+     sudah tercatat di `data/state/backfill_done.jsonl`, hasilnya `done=0 skipped=1 failed=0` —
+     tambahkan `--force` untuk memuat ulang)*
 2. Baris run log muncul di `data/runs/runs.jsonl` dan checkpoint di `data/state/backfill_done.jsonl`.
 3. Periksa catatan di Cassandra:
    ```bash
@@ -295,8 +299,9 @@ tidak dimajukan.
 - **Invarian akuntansi (§7):** pada setiap run `SUCCESS`, berlaku:
   `rows_read == events_loaded + outside_count + rejected_count + duplicate_rows`.
   Bila tidak cocok, pipeline membatalkan muat dengan `error_code = ACCOUNTING_MISMATCH`.
-- **Status sumber (`source_status` di Cassandra):** diperbarui setelah setiap run selain `SKIPPED`.
-  Bila `consecutive_failures >= 3` (NFR-18), `state` berubah dari `ok` menjadi `degraded`, dan
+- **Status sumber (`metadata_registry` di Cassandra, `entry_type='SOURCE'`, `entry_key=source_id`):**
+  diperbarui lewat `upsert_source_status` setelah setiap run selain `SKIPPED`. Bila
+  `consecutive_failures >= 3` (NFR-18), `state` berubah dari `ok` menjadi `degraded`, dan
   kembali `ok` setelah run sukses/`NO_CHANGE`.
 
 Melihat 5 run terakhir (atau menyaring run gagal) dari `data/runs/runs.jsonl`:
@@ -373,6 +378,7 @@ Test tambahan yang butuh lingkungan lokal:
 | `CONFIG_ERROR: boundary snapshot not found` atau `checksum mismatch` | Snapshot BIG belum ada di `DATA_DIR/boundaries/big_kabkota_2026_06_off0.001/`, path `DATA_DIR` salah, atau isi berkas berubah | Minta arsip snapshot asli dari Role A (Lanang) dan letakkan di `data/boundaries/big_kabkota_2026_06_off0.001/`. Di container, pastikan `-v "$PWD/data:/data"` dan `-e DATA_DIR=/data`. |
 | `CONFIG_ERROR: FIRMS_MAP_KEY is required` atau `must not contain whitespace` | Variabel belum diteruskan ke proses (`.env` tidak dibaca otomatis oleh Python), kosong, atau ada spasi/kutip | Cek `.env` dengan `python deploy/scripts/check_env.py --require-firms`. Pastikan memakai `--env-file .env` di `docker run` atau `source .env` di shell. |
 | `CONFIG_ERROR: Cassandra not usable at ...` | Cassandra belum healthy, skema belum dimigrasi, salah network Docker, atau `CASSANDRA_HOSTS=127.0.0.1` dipakai di dalam container | Jalankan `docker compose up -d --wait cassandra db-init` lalu `bash db/scripts/migrate.sh`. Di container gunakan `--network nusafire_default -e CASSANDRA_HOSTS=cassandra -e CASSANDRA_PORT=9042`. |
+| `run ... FAILED in S7: WRITER_ERROR` (mis. `WriteTimeout`) dan exit `1` | Timeout atau beban sesaat di Cassandra saat menulis batch atau membangun ulang agregat; checkpoint untuk unit yang gagal tidak dimajukan | Jalankan ulang perintah `backfill` yang sama **tanpa** `--force`: unit yang sudah selesai dilewati checkpoint, dan hanya unit yang gagal yang diproses ulang (idempoten). |
 | `LOCKED: .../backfill.lock was renewed ... ago` (exit `2`) | Proses backfill/replay lain masih berjalan, atau proses sebelumnya mati paksa (`kill -9`) sehingga file kunci tertinggal | Pastikan tidak ada container/proses backfill lain. Bila memang tertinggal, hapus `DATA_DIR/state/backfill.lock` atau tunggu 30 menit hingga kunci dianggap stale. |
 | `BOUNDARY_VERSION_CHANGED` (exit `2`) | Versi snapshot batas berbeda dari `DATA_DIR/state/versions.json` (ETL-09) | Jangan mencampur dua versi batas dalam satu database. Penggantian versi batas memerlukan reload penuh atas keputusan tim. |
 | `backfill` mencetak `skipped=...` padahal database baru saja dikosongkan/diganti | Checkpoint `DATA_DIR/state/backfill_done.jsonl` tidak memeriksa isi Cassandra | Jalankan ulang dengan `--force` (tetap memakai raw zone tanpa kuota API). Untuk `poll`, hapus `DATA_DIR/state/incremental.json` agar jendela 5 hari dimuat ulang. |
