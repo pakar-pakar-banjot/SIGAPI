@@ -98,6 +98,55 @@ Catatan build: `public/mockServiceWorker.js` selalu ikut tersalin ke `dist/` (at
 
 **Peringatan:** jangan set `VITE_USE_MOCK=true` pada build produksi atau cloud. Mock bukan data nyata; angkanya contoh kontrak dan tidak boleh ditampilkan sebagai data deteksi.
 
+## Checklist mock-to-real (D-P6-007)
+
+Dijalankan 2026-12-13 terhadap API demo (Cassandra `nusafire_demo`, `main` termasuk PR #110, lewat tunnel sementara; alamatnya tidak dicatat di repo). Cara menjalankan: jangan set `VITE_USE_MOCK`, set `VITE_API_BASE_URL=<alamat API>`, lalu `npm run dev`. Sumber checklist: [06 §7](../docs/10-execution-plan/06-interface-contracts.md).
+
+| Item 06 §7                                            | Hasil                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `openapi.yaml` = versi yang dipakai mock              | Sama: mock membaca `docs/03-specs/api/openapi.yaml` di `main`, API dibangun dari `main` yang sama.                                                                                                                                                                                                                                                                                    |
+| Contract test terhadap API nyata dengan data nyata    | **Sebagian.** 12 respons API demo (9 sukses termasuk `getMeta`, 2 galat 422, 1 galat 404) lolos validasi `openapi.yaml` (output di bawah). Data demo adalah sampel canonical nyata dalam jumlah kecil, bukan dataset penuh. Suite pytest Role C belum dijalankan terhadap API nyata.                                                                                                  |
+| Fake = Cassandra untuk fixture yang sama              | Ya, di CI Role C (`integration (cassandra)` lulus pada PR #110).                                                                                                                                                                                                                                                                                                                      |
+| Flag mock mati, tidak ada handler mock terpanggil     | Ya: tidak ada service worker mock; semua permintaan `/api/v1/*` menuju API nyata.                                                                                                                                                                                                                                                                                                     |
+| Halaman Must: default, filter ekstrem, rentang kosong | Chrome headless, 8 skenario: default, 2023-01-01..2026-09-19 N20+N21, rentang kosong, 2026-08-01..07, provinsi 93 (peta titik), tipe vegetasi (SP), `/status`, `/bandingkan` (placeholder). Tidak ada galat konsol, HTTP >= 400, atau panel galat. Popup titik peta (provinsi 93) dibuka lewat klik dan menampilkan waktu UTC/lokal, satelit, confidence, FRP, tipe, dan versi batas. |
+| Perbedaan bentuk data dicatat sebagai CR              | Tidak ditemukan. Satu yang kurang (`GET /api/v1/meta` 404) sudah diimplementasikan lewat PR #110.                                                                                                                                                                                                                                                                                     |
+| Waktu respons diukur terhadap NFR                     | **Belum dipenuhi.** Hasil indikatif di bawah; NFR-02…05 mensyaratkan dataset penuh (±2,2 juta baris), yang tidak ada di API demo. Pengukuran resmi ditunda ke Fase 7 (penanggung jawab ditetapkan koordinator).                                                                                                                                                                       |
+| Mock tetap untuk test, tidak aktif di build produksi  | Ya: mock dimuat dinamis hanya bila flag aktif (lihat bagian Mock API).                                                                                                                                                                                                                                                                                                                |
+
+Validasi respons nyata (`npx vitest run` atas berkas sementara yang tidak di-commit karena memanggil jaringan; Ajv 2020-12 + `ajv-formats` terhadap `openapi.yaml`):
+
+```
+✓ getMeta /api/v1/meta -> 200
+✓ getSummary /api/v1/summary?date_from=2026-08-01&date_to=2026-08-07 -> 200
+✓ getSummary /api/v1/summary?date_from=2024-05-01&date_to=2024-05-07 -> 200
+✓ getTimeline /api/v1/timeline?date_from=2026-08-01&date_to=2026-08-07 -> 200
+✓ getProvinceRanking /api/v1/provinces/ranking?date_from=2026-08-01&date_to=2026-08-07 -> 200
+✓ getProvince /api/v1/provinces/93?date_from=2026-08-01&date_to=2026-08-07 -> 200
+✓ getDetections /api/v1/detections?province_code=93&date_from=2026-08-01&date_to=2026-08-07 -> 200
+✓ getFrpDistribution /api/v1/frp/distribution?date_from=2026-08-01&date_to=2026-08-07 -> 200
+✓ getPipelineStatus /api/v1/pipeline/status -> 200
+✓ getSummary /api/v1/summary?date_from=2026-08-07&date_to=2026-08-01 -> 422
+✓ getDetections /api/v1/detections?date_from=2026-08-01&date_to=2026-08-07 -> 422
+✓ getProvince /api/v1/provinces/00?date_from=2026-08-01&date_to=2026-08-07 -> 404
+Tests  12 passed (12)
+```
+
+Waktu respons **indikatif** (dataset demo, lewat tunnel dari laptop pengembang, 20 pemanasan + 200 request berurutan per endpoint, cache tidak dipisah; summary/timeline/ranking/provinsi pada 2023-01-01..2026-09-19):
+
+| Endpoint             | p50    | p95    | p99          | Target p95 / p99                                           |
+| -------------------- | ------ | ------ | ------------ | ---------------------------------------------------------- |
+| `/meta`              | 139 ms | 189 ms | 253 ms       | 300 / 600 ms (NFR-02)                                      |
+| `/provinces/93`      | 225 ms | 285 ms | 343 ms       | 300 / 600 ms (NFR-02)                                      |
+| `/summary`           | 227 ms | 340 ms | 374 ms       | 500 / 1.000 ms (NFR-03)                                    |
+| `/timeline`          | 134 ms | 196 ms | **1.229 ms** | 500 / 1.000 ms (NFR-03)                                    |
+| `/provinces/ranking` | 205 ms | 285 ms | 490 ms       | 500 / 1.000 ms (NFR-03)                                    |
+| `/detections`        | 135 ms | 194 ms | 345 ms       | 800 / 1.500 ms (NFR-04, bukan kasus terburuk 13.217 titik) |
+| `/pipeline/status`   | 109 ms | 156 ms | 240 ms       | 300 / 600 ms (NFR-05)                                      |
+
+Tidak ada request gagal (0 dari 1.400 yang diukur).
+
+Catatan: `index.html` memberi ikon kosong (`data:,`) supaya browser tidak mencatat 404 `favicon.ico` di konsol.
+
 ## Keputusan yang dipakai
 
 - **HD-14:** TypeScript + Vitest; Playwright untuk E2E menyusul di D-P7-001. Library chart dipilih di ADR-001 (belum diputuskan), jadi **belum ada library chart** di sini.

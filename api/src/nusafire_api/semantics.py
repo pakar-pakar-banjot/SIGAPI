@@ -49,6 +49,8 @@ class Context:
     today_utc: dt.date
     provinces: dict[str, RegistryRow] = field(default_factory=dict)  # baris PROVINCE per kode BIG
     boundary_version: str | None = None  # baris SYSTEM
+    min_date: dt.date | None = None  # baris SYSTEM, rentang data (tanggal lokal)
+    max_date: dt.date | None = None
 
     @classmethod
     def load(cls, repo: HotspotRepository, now_utc: dt.datetime) -> Context:
@@ -68,6 +70,8 @@ class Context:
             today_utc=now_utc.astimezone(dt.UTC).date(),
             provinces=provinces,
             boundary_version=system.boundary_version,
+            min_date=system.min_date,
+            max_date=system.max_date,
         )
 
     # --- Batas partisi yang dibaca ------------------------------------------------------------------
