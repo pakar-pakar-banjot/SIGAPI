@@ -223,12 +223,10 @@ def test_setiap_operasi_kontrak_ada_di_aplikasi_dan_sebaliknya(contract, setting
     assert in_contract - set(PENDING) - in_app == set(), "operasi kontrak belum dibuat"
 
 
-@pytest.mark.parametrize("key", sorted(PENDING))
-def test_pending_benar_benar_belum_ada(settings, probe, key):
-    method, path = key
-    assert key not in app_routes(create_app(settings, probe)), (
-        f"{method} {path} sudah dibuat: hapus dari PENDING dan tambahkan kasusnya di CASES"
-    )
+def test_pending_benar_benar_belum_ada(settings, probe):
+    # Loop, bukan parametrize: daftar kosong tidak boleh menjadi test yang di-skip (CI menolak skip).
+    done = sorted(set(PENDING) & app_routes(create_app(settings, probe)))
+    assert done == [], f"sudah dibuat, hapus dari PENDING dan tambahkan kasusnya di CASES: {done}"
 
 
 # --- 2. Setiap status terdokumentasi punya kasus -----------------------------------------------------
