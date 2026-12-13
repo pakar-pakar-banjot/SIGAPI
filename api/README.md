@@ -18,8 +18,9 @@ Backend **read-only** (FastAPI) di atas Cassandra. Kontrak bentuk data: [`docs/0
 | C-P6-008 | Suite kontrak `tests/test_contract.py` + job CI `integration (cassandra)` | ada |
 | C-P6-009 | Dokumentasi API: data demo (`scripts/seed_demo.py`), `curl` per endpoint, kode galat | ada |
 | C-P6-010 | `GET /api/v1/frp/distribution` (Should) | ada |
+| di luar WBS | `GET /api/v1/meta` | ada |
 
-Endpoint data yang belum dibuat (`GET /api/v1/meta`, belum punya tugas WBS) menjawab 404 dengan skema error. Tanpa repository, endpoint data menjawab 503.
+Tanpa repository (atau bila metadata wajib belum dimuat), endpoint data menjawab 503.
 
 ## Struktur
 
@@ -83,7 +84,7 @@ Test membuat keyspace sementara `nusafire_api_it_<acak>` dari `db/migrations/000
 - setiap kasus dijalankan, lalu status, `Content-Type`, skema body, dan header wajib (`Allow`, `X-Request-ID`) diperiksa;
 - galat tidak membocorkan detail internal (NFR-26).
 
-Pengecualian hanya lewat `PENDING` (operasi kontrak yang belum dibuat: `/api/v1/meta`) dan `NOT_TESTABLE` (429 rate limit belum ada; `/health` 500 tidak punya jalur gagal), masing-masing dengan alasan. Endpoint baru wajib menambah kasus di `CASES`, dan `PENDING` wajib dikosongkan begitu endpoint dibuat. Test akan gagal bila keduanya tidak dilakukan.
+Pengecualian hanya lewat `PENDING` (operasi kontrak yang belum dibuat; saat ini kosong) dan `NOT_TESTABLE` (429 rate limit belum ada; `/health` 500 tidak punya jalur gagal), masing-masing dengan alasan. Endpoint baru wajib menambah kasus di `CASES`, dan `PENDING` wajib dikosongkan begitu endpoint dibuat. Test akan gagal bila keduanya tidak dilakukan.
 
 ## Mencoba API dengan data demo (C-P6-009)
 
@@ -161,7 +162,6 @@ curl -s "http://127.0.0.1:8000/api/v1/pipeline/status?limit=2"
 Catatan data demo:
 - `/pipeline/status` menampilkan run dari bulan berjalan dan bulan sebelumnya saja. Run fixture bertanggal 2026-09, jadi `runs` kosong.
 - `freshness` dan `data_age_hours` dihitung dari jam server, sehingga nilainya berbeda dengan contoh kontrak (contoh itu memakai `server_time_utc` 2026-09-19).
-- `GET /api/v1/meta` belum dibuat (404; belum ada tugas WBS).
 
 ### Kode galat
 
