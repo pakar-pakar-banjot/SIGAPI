@@ -9,9 +9,10 @@ export default function Dashboard() {
       <h2 id="page-dashboard" className="visually-hidden">
         Dashboard
       </h2>
-      <SummaryOverview />
-      <RankingPanel />
-      <MapSection />
+      <SummaryOverview>
+        <MapSection />
+        <RankingPanel />
+      </SummaryOverview>
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { getPipelineStatus } from '../../api/client';
 import { useApiQuery } from '../../api/useApiQuery';
 import type { PipelineStatus, Run, RunStatus, SourceStatus } from '../../api/types';
 import QueryState from '../../components/QueryState';
+import { EmptyState } from '../../components/StateMessage';
 import { formatUtc } from '../map/format';
 import { formatNumber } from '../summary/format';
 import { formatAcquired, labelFor, SOURCE_NAMES } from './freshness';
@@ -136,11 +137,11 @@ function RunRow({ run }: { run: Run }) {
 function RunsTable({ data, filtered }: { data: PipelineStatus; filtered: boolean }) {
   if (data.runs.length === 0) {
     return (
-      <p className="state state--empty">
+      <EmptyState>
         {filtered
           ? 'Tidak ada run yang cocok dengan filter ini.'
           : 'Belum ada run pipeline yang tercatat (API membaca run bulan ini dan bulan lalu).'}
-      </p>
+      </EmptyState>
     );
   }
   return (
@@ -228,10 +229,10 @@ export default function StatusPage() {
         <QueryState title="Status sumber dan run" result={result} retry={retry}>
           {(data) =>
             data.sources.length === 0 && data.runs.length === 0 && !filtered ? (
-              <p className="state state--empty">
+              <EmptyState>
                 Belum ada run pipeline yang tercatat (API membaca run bulan ini dan bulan lalu),
                 sehingga status sumber belum tersedia.
-              </p>
+              </EmptyState>
             ) : (
               <>
                 {data.sources.length > 0 && <SourcesTable data={data} />}
