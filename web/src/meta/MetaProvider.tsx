@@ -1,20 +1,15 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ApiError, getMeta } from '../api/client';
-import type { Meta } from '../api/types';
-import { MetaContext } from './meta-context';
-
-type State =
-  | { status: 'loading' }
-  | { status: 'error'; error: ApiError | Error }
-  | { status: 'ready'; meta: Meta };
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { getMeta } from '../api/client';
+import { MetaContext, MetaStatusContext, type MetaState } from './meta-context';
 
 /**
  * Memuat `getMeta` sekali. Isinya (rentang data, provinsi, satelit, default, batas) menentukan
- * nilai bawaan filter dan tidak ditulis ulang di kode UI (spec §2). Selama memuat atau galat, anak
- * tidak dirender; pengguna tidak pernah melihat layar kosong (AC-G8).
+ * nilai bawaan filter dan tidak ditulis ulang di kode UI (spec §2). Provider ini selalu merender
+ * anaknya: bagian yang butuh `Meta` dibungkus `MetaGate`, sedangkan disclaimer, atribusi, kesegaran
+ * dan halaman Status tetap tampil saat `/meta` gagal (SH-3 sampai SH-5, AC-14.2).
  */
 export default function MetaProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State>({ status: 'loading' });
+  const [state, setState] = useState<MetaState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -36,24 +31,13 @@ export default function MetaProvider({ children }: { children: ReactNode }) {
     setAttempt((n) => n + 1);
   }, []);
 
-  if (state.status === 'loading') {
-    return (
-      <p role="status" className="state state--loading">
-        Memuat pengaturan data…
-      </p>
-    );
-  }
-  if (state.status === 'error') {
-    const requestId = state.error instanceof ApiError ? state.error.requestId : null;
-    return (
-      <div role="alert" className="state state--error">
-        <p>{state.error.message}</p>
-        {requestId && <p>ID permintaan: {requestId}</p>}
-        <button type="button" onClick={retry}>
-          Coba lagi
-        </button>
-      </div>
-    );
-  }
-  return <MetaContext.Provider value={state.meta}>{children}</MetaContext.Provider>;
+  const status = useMemo(() => ({ state, retry }), [state, retry]);
+
+  return (
+    <MetaStatusContext.Provider value={status}>
+      <MetaContext.Provider value={state.status === 'ready' ? state.meta : null}>
+        {children}
+      </MetaContext.Provider>
+    </MetaStatusContext.Provider>
+  );
 }

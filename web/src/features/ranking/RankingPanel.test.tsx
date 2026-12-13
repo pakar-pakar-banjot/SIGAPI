@@ -6,6 +6,7 @@ import App from '../../App';
 import type { ProvinceDetail, Ranking } from '../../api/types';
 import { examplesFor, getOperation } from '../../mocks/contract';
 import { server } from '../../mocks/server';
+import { DISCLAIMER } from '../status/texts';
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
@@ -195,6 +196,8 @@ describe('RankingPanel (DB-5)', () => {
   it('tidak memakai kata "kebakaran" (FR-G1)', async () => {
     const { container } = renderDashboard();
     await panel();
-    expect(container.textContent?.toLowerCase()).not.toContain('kebakaran');
+    expect((container.textContent ?? '').replace(DISCLAIMER, '').toLowerCase()).not.toContain(
+      'kebakaran',
+    );
   });
 });

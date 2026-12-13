@@ -6,6 +6,7 @@ import App from './App';
 import { BASEMAP_ATTRIBUTION, BASEMAP_URL, INDONESIA_CENTER } from './constants';
 import { server } from './mocks/server';
 import { metaExample } from './test/fixtures';
+import { ATTRIBUTION_FIRMS, DISCLAIMER } from './features/status/texts';
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
@@ -53,7 +54,9 @@ describe('kerangka aplikasi (D-P6-001)', () => {
   it('tidak memakai kata "kebakaran" di teks antarmuka (FR-G1)', async () => {
     const { container } = renderApp();
     await screen.findByLabelText('Peta dasar Indonesia');
-    expect(container.textContent?.toLowerCase()).not.toContain('kebakaran');
+    expect((container.textContent ?? '').replace(DISCLAIMER, '').toLowerCase()).not.toContain(
+      'kebakaran',
+    );
   });
 
   it('memuat getMeta lebih dulu dan menunjukkan status memuat', async () => {
@@ -200,7 +203,47 @@ describe('filter global tercermin di URL (AC-G6.1, AC-G6.2)', () => {
     await screen.findByRole('form', { name: 'Filter' });
     expect(screen.queryByLabelText('Keduanya')).not.toBeInTheDocument();
     expect(screen.getByLabelText(meta.satellites[0].name)).toBeChecked();
-    expect(screen.getByRole('status')).toHaveTextContent('satu satelit');
+    expect(screen.getByText(/satu satelit/)).toBeInTheDocument();
+  });
+});
+
+describe('/meta gagal: bagian yang tidak bergantung pada Meta tetap tampil (SH-3 sampai SH-5, AC-14.2)', () => {
+  const metaDown = () =>
+    server.use(
+      http.get('*/api/v1/meta', () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: 'SERVICE_UNAVAILABLE',
+              message: 'Database tidak dapat dijangkau.',
+              details: {},
+              request_id: 'abc123',
+            },
+          },
+          { status: 503 },
+        ),
+      ),
+    );
+
+  it('Dashboard: pesan galat, tetapi disclaimer dan atribusi tetap terlihat', async () => {
+    metaDown();
+    renderApp();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Database tidak dapat dijangkau.');
+    const footer = screen.getByLabelText('Disclaimer dan atribusi');
+    expect(footer).toHaveTextContent(DISCLAIMER);
+    expect(footer).toHaveTextContent(ATTRIBUTION_FIRMS);
+    expect(footer).toHaveTextContent('Waktu pembaruan data tidak dapat dimuat saat ini.');
+  });
+
+  it('halaman Status tetap bekerja tanpa Meta, lengkap dengan kesegaran dan footer', async () => {
+    metaDown();
+    renderApp('/status');
+    expect(await screen.findByRole('heading', { name: 'Status pipeline' })).toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: 'Filter' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Disclaimer dan atribusi')).toHaveTextContent(DISCLAIMER);
+    const freshness = await screen.findByRole('region', { name: 'Kesegaran data' });
+    await waitFor(() => expect(freshness).not.toHaveAttribute('aria-busy', 'true'));
+    expect(freshness).toHaveTextContent('NOAA-20');
   });
 });
 

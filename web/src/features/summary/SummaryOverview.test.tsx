@@ -6,6 +6,7 @@ import App from '../../App';
 import type { Summary, Timeline } from '../../api/types';
 import { examplesFor, getOperation } from '../../mocks/contract';
 import { server } from '../../mocks/server';
+import { DISCLAIMER } from '../status/texts';
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
@@ -212,6 +213,8 @@ describe('SummaryOverview (DB-1…DB-4)', () => {
     const { container } = renderDashboard();
     await panel('Linimasa deteksi hotspot');
     await panel('Ringkasan');
-    expect(container.textContent?.toLowerCase()).not.toContain('kebakaran');
+    expect((container.textContent ?? '').replace(DISCLAIMER, '').toLowerCase()).not.toContain(
+      'kebakaran',
+    );
   });
 });
