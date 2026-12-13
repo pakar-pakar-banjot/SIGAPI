@@ -135,7 +135,7 @@ Menunggu persetujuan manusia: B-P5-005, B-P5-006.
 - [x] **B-P5-004** Tabel run log & checkpoint + writer · R2 · bukti: db/src/nusafire_db/runlog.py, db/tests/test_runlog_*.py (18 unit + 1 integration passed, 2026-12-13) · disetujui: Zita (R3), 2026-12-13, approve PR #90 di GitHub (pullrequestreview-6314666309); dicatat Zita (R3); setelah uji ulang integrasi db 28/28 (writer + builder + run log) di Cassandra 5.0.9; MINOR (duplikasi record_run/upsert_source_status dengan writer.py, test rollover Januari & checkpoint saat run terbaru gagal, import Session di TYPE_CHECKING) dibawa ke serah-terima A-P5-006
 - [x] **B-P5-005** Test database per access pattern · R2 · bukti: db/tests/test_access_patterns.py, db/src/nusafire_db/runlog.py (24 unit + 8 Q-01..Q-08 integration passed, 0 ALLOW FILTERING, 2026-12-13) · disetujui: —
 - [x] **B-P5-006** Load backfill penuh + inspeksi ukuran partisi · R2 · bukti: db/README.md §4; backfill 2023-01-01…2026-11-18, 556 unit SUCCESS; `inspect_backfill.py` PASS (detail = indeks = agregat = run log `events_loaded` = 2.233.526); partisi maks 3.379.391 B (±3,2 MiB, 13.217 baris) vs estimasi ±4–5 MB (nodetool tablestats/tablehistograms, 2026-12-13) · disetujui: —
-- [ ] **B-P5-007** Dokumentasi database · R2 · bukti: — · disetujui: —
+- [ ] **B-P5-007** Dokumentasi database · R2 · bukti: sebagian, 2026-12-13, db/README.md (setup, migrasi, ringkasan 10 tabel, contoh query cqlsh Q-01…Q-08, prosedur rebuild agregat A & B); dimulai dengan izin eksplisit Abi Funn (R2, 2026-12-13) saat B-P5-005 menunggu pencatatan `disetujui:`; menunggu uji contoh query oleh anggota lain · disetujui: —
 
 ### P7 — Integration, Testing & Experiments
 
