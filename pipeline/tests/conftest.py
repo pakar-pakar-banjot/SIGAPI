@@ -151,6 +151,7 @@ class MemorySink:
         self.outside: dict[tuple[str, str, str], tuple[int, int]] = {}
         self.runs: dict[str, dict] = {}
         self.statuses: dict[str, dict] = {}
+        self.source_metadata: dict[str, dict] = {}
 
     def upsert_events(self, events) -> None:
         for event in events:
@@ -200,6 +201,10 @@ class MemorySink:
 
     def get_source_statuses(self) -> list[dict]:
         return [dict(status) for status in self.statuses.values()]
+
+    def seed_source_metadata(self, sources) -> None:
+        for source in sources:
+            self.source_metadata[source["source_id"]] = dict(source)
 
 
 @pytest.fixture

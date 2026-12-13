@@ -13,5 +13,14 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Coverage komponen inti (D-P6-009): `npm run test:coverage`. Bukan bagian `npm test` karena lambat.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      // main.tsx hanya merakit aplikasi; mocks/ dan test/ adalah alat bantu test, bukan komponen inti.
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/mocks/**', 'src/main.tsx'],
+      reporter: ['text', 'text-summary'],
+      thresholds: { statements: 90, branches: 85, functions: 90, lines: 90 },
+    },
   },
 });
