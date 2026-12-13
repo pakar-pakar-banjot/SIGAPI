@@ -29,14 +29,14 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 | Bagian | P1 | P2 | P3 | P4 | P5 | P6 | P7 | P8 | Semua |
 |---|---|---|---|---|---|---|---|---|---|
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 9 / 9 / 10 | · | 0 / 0 / 4 | 0 / 0 / 2 | **24 / 24 / 31** |
-| Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 1 / 2 | 4 / 6 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **11 / 13 / 20** |
+| Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 1 / 2 | 4 / 7 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **11 / 14 / 20** |
 | Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 0 / 0 / 5 | 0 / 0 / 2 | **18 / 18 / 25** |
 | Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 0 / 0 / 3 | 0 / 0 / 3 | **17 / 17 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 1 | 0 / 0 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **5 / 5 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 10 / 11 | 13 / 15 / 18 | 19 / 19 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **75 / 77 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 10 / 11 | 13 / 16 / 18 | 19 / 19 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **75 / 78 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4.
-Menunggu persetujuan manusia: B-P5-005, B-P5-006.
+Menunggu persetujuan manusia: B-P5-005, B-P5-006, B-P5-007.
 <!-- progress:summary:end -->
 
 ## Gerbang
@@ -135,7 +135,7 @@ Menunggu persetujuan manusia: B-P5-005, B-P5-006.
 - [x] **B-P5-004** Tabel run log & checkpoint + writer · R2 · bukti: db/src/nusafire_db/runlog.py, db/tests/test_runlog_*.py (18 unit + 1 integration passed, 2026-12-13) · disetujui: Zita (R3), 2026-12-13, approve PR #90 di GitHub (pullrequestreview-6314666309); dicatat Zita (R3); setelah uji ulang integrasi db 28/28 (writer + builder + run log) di Cassandra 5.0.9; MINOR (duplikasi record_run/upsert_source_status dengan writer.py, test rollover Januari & checkpoint saat run terbaru gagal, import Session di TYPE_CHECKING) dibawa ke serah-terima A-P5-006
 - [x] **B-P5-005** Test database per access pattern · R2 · bukti: db/tests/test_access_patterns.py, db/src/nusafire_db/runlog.py (24 unit + 8 Q-01..Q-08 integration passed, 0 ALLOW FILTERING, 2026-12-13) · disetujui: —
 - [x] **B-P5-006** Load backfill penuh + inspeksi ukuran partisi · R2 · bukti: db/README.md §4; backfill 2023-01-01…2026-11-18, 556 unit SUCCESS; `inspect_backfill.py` PASS (detail = indeks = agregat = run log `events_loaded` = 2.233.526); partisi maks 3.379.391 B (±3,2 MiB, 13.217 baris) vs estimasi ±4–5 MB (nodetool tablestats/tablehistograms, 2026-12-13) · disetujui: —
-- [ ] **B-P5-007** Dokumentasi database · R2 · bukti: — · disetujui: —
+- [x] **B-P5-007** Dokumentasi database · R2 · bukti: PR #114: `db/README.md` (setup, migrasi, ringkasan 10 tabel, contoh query cqlsh Q-01…Q-08, prosedur rebuild agregat A & B); 10/10 perintah cqlsh Q-01…Q-08 diuji langsung oleh Role A pada Cassandra 5.0.9 (`exit 0`, 0 error, 2026-12-13); dimulai dengan izin eksplisit Abi Funn (R2, 2026-12-13) · disetujui: —
 
 ### P7 — Integration, Testing & Experiments
 

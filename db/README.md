@@ -1,15 +1,20 @@
-# Database Dev Environment — NusaFire (B-P4-001)
+# db/ — Database Cassandra NusaFire (Role B, R2)
 
-Konfigurasi Cassandra single-node untuk pengembangan lokal dan integrasi awal layanan backend.
+Lapisan database Apache Cassandra untuk NusaFire: konfigurasi single-node dev, migrasi skema CQL v1, writer adapter idempoten (`CassandraWriter`), builder agregat absolut (`AggregateBuilder`), store run log & metadata (`RunLogStore`), dan suite uji akses `Q-01`…`Q-08`.
 
-## 1. Versi & Asumsi Stack
+> **Integritas ilmiah:** hotspot ≠ kebakaran terkonfirmasi. Jangan membandingkan jumlah deteksi antar sensor.
 
-- **Image Cassandra:** `cassandra:5.0.9`
-  - Status: `ASSUMPTION` (menunggu konfirmasi resmi pada `ADR-001` di tugas `C-P3-001` yang belum selesai saat `B-P4-001` dikerjakan).
-  - Dasar pemilihan: tag `5.0.x` tercantum pada [dokumen 07](../docs/00-discovery/07-three-node-laptop-spec.md) (`VERIFIED`), dan image lokal `cassandra:latest` terverifikasi menjalankan `5.0.9` (`VERIFIED`).
-- **Heap JVM:** `MAX_HEAP_SIZE=1G` (`mem_limit: 2g`, `cpus: "2.0"`)
-  - Mekanisme terverifikasi (`VERIFIED`) dengan membaca `/etc/cassandra/cassandra-env.sh` di dalam image `5.0.9`: Cassandra 5.0 memakai G1GC secara default, sehingga hanya `MAX_HEAP_SIZE` yang diset dan `HEAP_NEWSIZE` dibiarkan tidak diset (jika diset pada G1GC, `cassandra-env.sh` mencetak peringatan dan mengabaikannya).
-- **Keyspace dev:** `nusafire_dev` (`SimpleStrategy`, `replication_factor: 1`) dibuat secara idempoten melalui `db/docker/init-dev-keyspace.cql`. **Belum ada skema tabel produksi** pada tahap ini (skema final menunggu `B-P3-002` setelah G3).
+Spesifikasi acuan:
+- Access pattern matrix (`Q-01`…`Q-08`): [02-access-patterns.md](../docs/03-specs/database/02-access-patterns.md)
+- Model data logis & fisik: [03-data-model.md](../docs/03-specs/database/03-data-model.md) · Skema CQL v1: [schema-v1.cql](../docs/03-specs/database/schema-v1.cql)
+- Strategi agregat & rebuild: [04-aggregates.md](../docs/03-specs/database/04-aggregates.md)
+
+## 1. Versi & Stack
+
+- **Image Cassandra:** `cassandra:5.0.9` (`VERIFIED`, terkunci di [ADR-001](../docs/03-specs/architecture/adr/ADR-001-stack-versions.md) yang disetujui G3).
+- **Heap JVM:** `MAX_HEAP_SIZE=1G` (`mem_limit: 2g`, `cpus: "2.0"`). Cassandra 5.0 memakai G1GC secara default, sehingga `HEAP_NEWSIZE` dibiarkan tidak disetel (`VERIFIED`).
+- **Keyspace dev:** `nusafire_dev` (`SimpleStrategy`, `replication_factor: 1`) dibuat otomatis dan idempoten oleh service `db-init` (`db/docker/init-dev-keyspace.cql`). Skema 10 tabel diterapkan lewat `db/scripts/migrate.sh` (`db/migrations/0001_schema_v1.cql`).
+- **Consistency level:** `LOCAL_ONE` untuk single-node dev (`RF=1`); `LOCAL_QUORUM` untuk klaster 3-node (`RF=3`, `B-P7-003`).
 
 ## 2. Struktur File
 
@@ -42,9 +47,19 @@ docker compose up -d --wait cassandra db-init
 # 4. Verifikasi langsung dengan cqlsh
 docker compose exec cassandra cqlsh -e "USE nusafire_dev; DESCRIBE TABLES;"
 
-# 5. Hentikan container. Data TETAP ada di volume.
+# 5. Jalankan unit test & integration test paket nusafire-db (Linux/macOS atau container Linux)
+cd db
+uv sync --locked
+uv run --locked pytest -m "not integration" -v
+CASSANDRA_INTEGRATION=1 uv run --locked pytest -m integration -v
+
+# 6. Hentikan container. Data TETAP ada di volume.
 docker compose down
 ```
+
+> **Catatan Windows:** di PowerShell tanpa Git Bash, migrasi dapat dijalankan langsung dengan:
+> `Get-Content db/migrations/0001_schema_v1.cql -Raw | docker exec -i nusafire-cassandra-1 cqlsh -k nusafire_dev`
+> Untuk test Python yang memakai `cassandra-driver`, jalankan di container Linux (`docs/STATUS.md §6`).
 
 > **Jangan** memakai `docker compose down -v`, `docker volume rm`, atau `docker volume prune` setelah data nyata dimuat: semuanya menghapus volume data Cassandra.
 
@@ -137,7 +152,109 @@ Sumber nyata: `nodetool tablestats` dan `nodetool tablehistograms` setelah `node
 - **Tombstone koleksi**: `tablestats` mencatat rata-rata 2.517 tombstone per *slice* (maks 5.722) pada `detections_by_province_date`, dan rekomputasi agregat memicu peringatan `tombstone_warn_threshold` dengan jumlah tombstone = jumlah baris hidup. Penyebab paling mungkin (`ASSUMPTION`, perlu diverifikasi): `INSERT` kolom `set<text>` non-frozen (`dq_flags`) menulis satu tombstone koleksi per baris. Masukan untuk `B-P5-007`/`B-P7-*`; perubahan skema hanya lewat CR.
 - Angka di atas dari single-node RF=1; ukuran per node pada klaster 3-node RF=3 diukur di `B-P7-003`.
 
-## 5. Integrasi dengan Role C (`C-P4-004`)
+## 5. Ringkasan Skema & Contoh Query (`Q-01`…`Q-08`)
+
+Seluruh 10 tabel di `db/migrations/0001_schema_v1.cql` dirancang *query-first*: tanpa counter table, tanpa filter sisi server, dan seluruh migrasi idempoten (`IF NOT EXISTS`).
+
+| Tabel | Partition Key | Clustering Key | Access Pattern |
+|---|---|---|---|
+| `metadata_registry` | `(registry_scope)` | `(entry_type, entry_key)` | `Q-01` (`/meta`, status sumber) |
+| `daily_province_aggregates` | `(local_month)` | `(local_date, province_code, satellite, confidence_raw)` | `Q-02`, `Q-04` (ringkasan & ranking) |
+| `daily_outside_counts` | `(acq_year)` | `(source_acq_date_utc, satellite, confidence_raw)` | `Q-02` (`outside_count` + `veg_outside_count`) |
+| `timeline_aggregates` | `(scope_key, granularity)` | `(period_start, satellite, confidence_raw)` | `Q-03` (timeline harian & bulanan) |
+| `detections_by_province_date` | `(province_code, local_date)` | `(frp DESC, acq_datetime_utc DESC, detection_id ASC)` | `Q-05` (peta & tabel deteksi, urutan KEP-05) |
+| `detections_by_source_date` | `(satellite, source_acq_date_utc)` | `(detection_id)` | Indeks internal untuk upsert/replace NRT→SP |
+| `daily_frp_histogram` | `(local_month)` | `(local_date, province_code, satellite, confidence_raw, frp_bin)` | `Q-06` (histogram FRP 8 bin tetap) |
+| `incomplete_days` | `(acq_year)` | `(acq_date_utc, satellite)` | `Q-07` (cakupan hari lengkap/kosong/terbuka) |
+| `ingest_runs` | `(run_month)` | `(started_at_utc DESC, run_id ASC)` | `Q-08` (`/pipeline/status`, 1 partisi/bulan) |
+| `ingest_source_files` | `(source_file)` | — | Provenance file raw (CE-04) |
+
+### Contoh query `cqlsh` per access pattern
+
+Jalankan dari root repo setelah Cassandra menyala dan data (atau data demo `api/scripts/seed_demo.py`) dimuat:
+
+```bash
+# Q-01: Metadata provinsi, sumber, dan sistem (1 partisi GLOBAL)
+docker exec nusafire-cassandra-1 cqlsh -k nusafire_dev -e \
+  "SELECT entry_type, entry_key, boundary_version, latest_acq_n20_utc, latest_acq_n21_utc FROM metadata_registry WHERE registry_scope = 'GLOBAL' LIMIT 10;"
+
+# Q-02: Ringkasan harian per provinsi + deteksi OUTSIDE
+docker exec nusafire-cassandra-1 cqlsh -k nusafire_dev -e \
+  "SELECT local_date, province_code, satellite, confidence_raw, detection_count, veg_detection_count FROM daily_province_aggregates WHERE local_month = '2026-10' AND local_date >= '2026-10-20' AND local_date <= '2026-10-22' LIMIT 10;"
+docker exec nusafire-cassandra-1 cqlsh -k nusafire_dev -e \
+  "SELECT source_acq_date_utc, satellite, confidence_raw, outside_count, veg_outside_count FROM daily_outside_counts WHERE acq_year = 2026 AND source_acq_date_utc >= '2026-10-20' AND source_acq_date_utc <= '2026-10-22' LIMIT 10;"
+
+# Q-03: Timeline nasional (DAILY & MONTHLY) dan per provinsi (mis. 62 = Kalimantan Tengah)
+docker exec nusafire-cassandra-1 cqlsh -k nusafire_dev -e \
+  "SELECT period_start, satellite, confidence_raw, detection_count FROM timeline_aggregates WHERE scope_key = 'NATIONAL' AND granularity = 'MONTHLY' AND period_start >= '2026-01-01' AND period_start <= '2026-12-01' LIMIT 10;"
+docker exec nusafire-cassandra-1 cqlsh -k nusafire_dev -e \
+  "SELECT period_start, satellite, confidence_raw, detection_count FROM timeline_aggregates WHERE scope_key = '62' AND granularity = 'DAILY' AND period_start >= '2026-10-20' AND period_start <= '2026-10-22' LIMIT 10;"
+
+# Q-04: Data bahan ranking provinsi dalam 1 partisi bulan
+docker exec nusafire-cassandra-1 cqlsh -k nusafire_dev -e \
+  "SELECT province_code, local_date, detection_count FROM daily_province_aggregates WHERE local_month = '2026-10' AND local_date >= '2026-10-22' AND local_date <= '2026-10-22' LIMIT 10;"
+
+# Q-05: Deteksi peta & tabel (terurut frp DESC, acq_datetime_utc DESC, detection_id ASC)
+docker exec nusafire-cassandra-1 cqlsh -k nusafire_dev -e \
+  "SELECT detection_id, frp, acq_datetime_utc, satellite, confidence_raw, dq_flags FROM detections_by_province_date WHERE province_code = '62' AND local_date = '2026-10-22' LIMIT 10;"
+
+# Q-06: Histogram FRP 8 bin tetap
+docker exec nusafire-cassandra-1 cqlsh -k nusafire_dev -e \
+  "SELECT local_date, province_code, frp_bin, detection_count FROM daily_frp_histogram WHERE local_month = '2026-10' AND local_date >= '2026-10-22' AND local_date <= '2026-10-22' LIMIT 10;"
+
+# Q-07: Hari tidak lengkap (saring status = 'INCOMPLETE_DAY' di aplikasi)
+docker exec nusafire-cassandra-1 cqlsh -k nusafire_dev -e \
+  "SELECT acq_date_utc, satellite, status, reason_code FROM incomplete_days WHERE acq_year = 2023 AND acq_date_utc >= '2023-07-01' AND acq_date_utc <= '2023-07-31' LIMIT 10;"
+
+# Q-08: Log run ETL terbaru (1 partisi bulan)
+docker exec nusafire-cassandra-1 cqlsh -k nusafire_dev -e \
+  "SELECT run_id, started_at_utc, mode, status, events_loaded, outside_count FROM ingest_runs WHERE run_month = '2026-12' LIMIT 10;"
+```
+
+## 6. Prosedur Rebuild Agregat & Pemulihan
+
+Detail spesifikasi ada di [04-aggregates.md](../docs/03-specs/database/04-aggregates.md). Semua tabel agregat menyimpan nilai absolut (bukan counter) sehingga rebuild selalu idempoten.
+
+### 6.1 Prosedur A — Rebuild agregat dari tabel detail
+
+Dipakai bila angka agregat dicurigai tidak sinkron dengan `detections_by_province_date`, atau setelah perbaikan bug agregat. Tidak menyentuh tabel detail dan tidak memerlukan pemanggilan API FIRMS *(di Windows + Python 3.13, jalankan skrip ini di dalam container Linux, lihat `docs/STATUS.md §6`)*:
+
+```bash
+cd db
+uv run --locked python -c "
+from datetime import date
+from cassandra.cluster import EXEC_PROFILE_DEFAULT, Cluster, ExecutionProfile
+from cassandra.policies import DCAwareRoundRobinPolicy, TokenAwarePolicy
+from nusafire_db import AggregateBuilder
+
+profile = ExecutionProfile(
+    load_balancing_policy=TokenAwarePolicy(DCAwareRoundRobinPolicy(local_dc='dc1'))
+)
+cluster = Cluster(
+    ['127.0.0.1'], port=9042, protocol_version=5,
+    execution_profiles={EXEC_PROFILE_DEFAULT: profile},
+)
+session = cluster.connect('nusafire_dev')
+try:
+    builder = AggregateBuilder(session)
+    builder.full_rebuild(date(2023, 1, 1), date(2026, 11, 18))
+    for sat in ('N20', 'N21'):
+        print(sat, builder.verify_consistency(sat, [date(2026, 10, 22)]))
+finally:
+    cluster.shutdown()
+"
+```
+
+### 6.2 Prosedur B — Rebuild penuh dari raw zone (ganti `boundary_version` / skema)
+
+Memerlukan persetujuan manusia sebelum mengosongkan tabel:
+1. Perbarui `DATA_DIR/state/versions.json` sesuai versi batas baru (ETL-09).
+2. Kosongkan tabel layanan & agregat (`detections_by_province_date`, `detections_by_source_date`, `daily_province_aggregates`, `timeline_aggregates`, `daily_frp_histogram`, `daily_outside_counts`, `incomplete_days`, `ingest_source_files`). Pertahankan `ingest_runs` sebagai jejak audit.
+3. Jalankan ulang `python -m nusafire_pipeline backfill --from 2023-01-01 --to <today-2> --force` (dari raw zone offline, `0` transaksi API).
+4. Isi metadata provinsi & sistem (`RunLogStore(session).seed_provinces_and_system()`), lalu verifikasi rekonsiliasi backfill dengan `uv run --locked python scripts/inspect_backfill.py` *(jalankan sebelum `replay-poll` / polling incremental menambahkan baris baru karena `inspect_backfill.py` hanya menjumlahkan run `mode == "backfill"`)*.
+5. Jalankan `python -m nusafire_pipeline replay-poll` untuk memutar ulang berkas poll tersimpan di raw zone.
+
+## 7. Integrasi dengan Role C (`C-P4-004`)
 
 - `docker-compose.yml` di root mewarisi fragmen lewat `extends` dan hanya menimpa port serta profil memori. Perubahan konfigurasi Cassandra dilakukan di fragmen ini (R2); perubahan stack di compose root (R3).
 - Gunakan `service_healthy` pada `depends_on` untuk service backend, atau panggil `db/scripts/wait-for-cassandra.sh` di skrip startup/CI.
