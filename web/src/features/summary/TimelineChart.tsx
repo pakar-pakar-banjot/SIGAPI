@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { Granularity, TimelinePoint } from '../../api/types';
 import { describePoint, formatDate, formatMonth, formatNumber, niceMax } from './format';
 
@@ -10,14 +11,18 @@ const PLOT_H = HEIGHT - MARGIN.top - MARGIN.bottom;
 interface Props {
   points: TimelinePoint[];
   granularity: Granularity;
+  /** Nilai terbesar untuk sumbu; dipakai Perbandingan agar dua grafik berskala sama. */
+  max?: number;
 }
 
 /**
  * DB-4: linimasa deteksi hotspot (SVG, tanpa library). `INCOMPLETE` (count null) digambar arsir penuh,
  * tidak pernah batang 0 (AC-G7.1); `PARTIAL` bergaris putus; `NRT`/`MIXED` diberi penanda "sementara".
  */
-export default function TimelineChart({ points, granularity }: Props) {
-  const max = niceMax(Math.max(0, ...points.map((p) => p.count ?? 0)));
+export default function TimelineChart({ points, granularity, max: sharedMax }: Props) {
+  // ID unik: dua grafik di satu halaman tidak boleh memakai ID pola yang sama.
+  const hatchId = `timeline-hatch-${useId()}`;
+  const max = niceMax(sharedMax ?? Math.max(0, ...points.map((p) => p.count ?? 0)));
   const band = PLOT_W / Math.max(points.length, 1);
   const barWidth = Math.max(band * 0.8, 0.5);
   const x = (index: number) => MARGIN.left + index * band + (band - barWidth) / 2;
@@ -37,7 +42,7 @@ export default function TimelineChart({ points, granularity }: Props) {
       aria-label={`Linimasa deteksi hotspot, ${points.length} periode`}
     >
       <defs>
-        <pattern id="timeline-hatch" width="6" height="6" patternUnits="userSpaceOnUse">
+        <pattern id={hatchId} width="6" height="6" patternUnits="userSpaceOnUse">
           <path d="M0 6 L6 0" className="timeline__hatch" />
         </pattern>
       </defs>
@@ -67,6 +72,7 @@ export default function TimelineChart({ points, granularity }: Props) {
           {point.count === null ? (
             <rect
               className="timeline__incomplete"
+              style={{ fill: `url(#${hatchId})` }}
               x={x(index)}
               y={MARGIN.top}
               width={barWidth}

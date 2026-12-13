@@ -1,5 +1,6 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { PERIOD_B_PARAMS } from '../features/compare/periods';
 import { useMeta } from '../meta/meta-context';
 import { FilterContext, type FilterState } from './filter-context';
 import {
@@ -40,8 +41,16 @@ export default function FilterProvider({ singleSatellite = false, children }: Pr
   const { filters } = parsed;
 
   const write = useCallback(
-    (next: Filters, replace: boolean) => setSearch(serializeFilters(next, meta), { replace }),
-    [meta, setSearch],
+    (next: Filters, replace: boolean) => {
+      const params = serializeFilters(next, meta);
+      // Periode B halaman Perbandingan ikut bertahan saat filter global diubah.
+      for (const key of PERIOD_B_PARAMS) {
+        const value = search.get(key);
+        if (value !== null) params.set(key, value);
+      }
+      setSearch(params, { replace });
+    },
+    [meta, search, setSearch],
   );
 
   const value = useMemo<FilterState>(
