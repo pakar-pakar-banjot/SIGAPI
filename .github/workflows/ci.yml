@@ -67,6 +67,8 @@ jobs:
           for c in deploy pipeline api db; do
             pat="^$c/"
             if [ "$c" = api ]; then pat="$pat|$extra_api"; fi
+            # pipeline/ memakai paket db/ (nusafire-db, path dependency) dan migrasinya di test integrasi.
+            if [ "$c" = pipeline ]; then pat="$pat|^db/"; fi
             if [ "$(hit "$pat|^(pyproject\.toml|ruff\.toml)$|$ci")" = true ]; then
               py=$(echo "$py" | jq -c --arg c "$c" '. + [$c]')
             fi
@@ -202,6 +204,60 @@ jobs:
             fi
           done
 
+  # Test integrasi pipeline terhadap Cassandra nyata (A-P5-006): harness idempotensi I-1…I-5 dan skenario §10
+  # (a)-(d) lewat jalur produksi (CassandraSink). Terpisah dari job di atas karena lama (±10 menit di lokal)
+  # dan butuh timeout sendiri. Test memakai keyspace `nusafire_pipeline_test` dan mengosongkannya; tanpa
+  # secret, tanpa FIRMS. Hanya test bertanda `integration` yang dipilih; skip = konfigurasi salah.
+  integration-pipeline:
+    name: integration (pipeline, cassandra)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.python), 'pipeline')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      cassandra:
+        image: cassandra:5.0.9
+        ports:
+          - 9042:9042
+        env:
+          CASSANDRA_CLUSTER_NAME: nusafire-ci
+          CASSANDRA_DC: dc1
+          CASSANDRA_RACK: rack1
+          CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+          CASSANDRA_BROADCAST_RPC_ADDRESS: "127.0.0.1"
+          MAX_HEAP_SIZE: "1G"
+        options: >-
+          --health-cmd "cqlsh -e 'describe keyspaces'"
+          --health-interval 15s
+          --health-timeout 10s
+          --health-retries 20
+          --health-start-period 60s
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-integration-pipeline-${{ hashFiles('pipeline/uv.lock', 'db/uv.lock') }}
+      - name: Test integrasi pipeline (CASSANDRA_INTEGRATION=1)
+        env:
+          CASSANDRA_INTEGRATION: "1"
+          CASSANDRA_HOSTS: 127.0.0.1
+        run: |
+          set -euo pipefail
+          python -m pip install "uv==${UV_VERSION}"
+          cd pipeline
+          uv sync --locked --python "$PYTHON_VERSION" -q
+          set +e; out=$(uv run --locked pytest -q -rs -m integration 2>&1); rc=$?; set -e
+          echo "$out"
+          if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+          if echo "$out" | tail -1 | grep -q "skipped"; then
+            echo "::error::pipeline: ada test integrasi yang di-skip padahal CASSANDRA_INTEGRATION=1."
+            exit 1
+          fi
+
   web:
     name: web (lint, format, test, build)
     needs: changes
@@ -245,7 +301,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [changes, pre-commit, python, integration, web, compose]
+    needs: [changes, pre-commit, python, integration, integration-pipeline, web, compose]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2

@@ -1,5 +1,5 @@
-"""Local state of the modes under ``DATA_DIR/state/`` (03-etl-spec §6): backfill lock, checkpoint and the
-installed boundary version. All of it may be deleted: the pipeline then repeats work with the same result."""
+"""Local state of the modes under ``DATA_DIR/state/`` (03-etl-spec §6): backfill lock, checkpoint, poller
+watermark and the installed boundary version. All of it may be deleted: the pipeline then repeats work with the same result."""
 
 import json
 import logging
@@ -7,11 +7,12 @@ import os
 import socket
 import threading
 import time
+from datetime import date, datetime
 from pathlib import Path
 
 from nusafire_pipeline.raw_zone import write_atomic
 from nusafire_pipeline.runlog import append_jsonl, read_jsonl
-from nusafire_pipeline.sources.base import FetchRequest
+from nusafire_pipeline.sources.base import FetchRequest, RawFile
 
 LOCK_STALE_SECONDS = 30 * 60  # ETL-01
 LOCK_REFRESH_SECONDS = 60
@@ -26,6 +27,15 @@ def state_dir(data_dir: Path | str) -> Path:
 
 class LockHeld(RuntimeError):
     """Another backfill or replay holds the lock."""
+
+
+def lock_status(data_dir: Path | str, *, stale_seconds: float = LOCK_STALE_SECONDS) -> str | None:
+    """What the poller sees of the backfill lock (ETL-01): ``held``, ``stale`` (orphaned, ignored) or None."""
+    try:
+        age = time.time() - (state_dir(data_dir) / "backfill.lock").stat().st_mtime
+    except FileNotFoundError:
+        return None
+    return "held" if age <= stale_seconds else "stale"
 
 
 class BackfillLock:
@@ -151,3 +161,55 @@ class Versions:
             content = json.dumps({"boundary_version": self.boundary_version}) + "\n"
             write_atomic(self.path, content.encode("ascii"))
             self._saved = True
+
+
+class PollerState:
+    """``state/incremental.json`` (ETL-03, ETL-04), per source: start of the last successful poll, the file
+    loaded last and the number of failures in a row. A lost or damaged file only widens the next window."""
+
+    def __init__(self, data_dir: Path | str) -> None:
+        self.path = state_dir(data_dir) / "incremental.json"
+        self._sources: dict[str, dict] = {}
+        if self.path.exists():
+            try:
+                content = json.loads(self.path.read_bytes())
+                self._sources = {k: dict(v) for k, v in content.items()}
+            except (ValueError, TypeError, AttributeError):
+                log.warning("%s is damaged and ignored", self.path.name)
+
+    def source(self, source_id: str) -> dict:
+        return dict(self._sources.get(source_id, {}))
+
+    def last_success_date(self, source_id: str) -> date | None:
+        try:
+            text = self._sources[source_id]["last_success_started_at_utc"]
+            return datetime.fromisoformat(text).date()
+        except (KeyError, ValueError, TypeError):
+            return None
+
+    def is_loaded(self, source_id: str, raw: RawFile) -> bool:
+        return self.source(source_id).get("last_loaded") == _loaded(raw.request, raw.sha256)
+
+    def forget_loaded(self, source_id: str) -> None:
+        self._update(source_id, last_loaded=None)
+
+    def succeeded(self, source_id: str, request: FetchRequest, run: dict) -> None:
+        self._update(
+            source_id,
+            last_success_started_at_utc=run["started_at_utc"],
+            last_loaded=_loaded(request, run["source_file_sha256"]),
+            consecutive_failures=0,
+        )
+
+    def failed(self, source_id: str) -> None:
+        failures = self.source(source_id).get("consecutive_failures", 0) + 1
+        self._update(source_id, consecutive_failures=failures)
+
+    def _update(self, source_id: str, **values) -> None:
+        self._sources.setdefault(source_id, {}).update(values)
+        content = json.dumps(self._sources, sort_keys=True) + "\n"
+        write_atomic(self.path, content.encode("ascii"))
+
+
+def _loaded(request: FetchRequest, sha256: str) -> dict:
+    return {"DATE": request.start.isoformat(), "N": request.days, "sha256": sha256}
