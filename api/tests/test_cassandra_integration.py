@@ -240,6 +240,8 @@ URLS = [
     ("/api/v1/provinces/93", {"date_from": "2026-08-01", "date_to": "2026-08-07"}),
     ("/api/v1/detections", {"province_code": "93", "date_from": "2026-08-01", "date_to": "2026-08-02", "limit": 3}),
     ("/api/v1/detections", {"province_code": "93", "date_from": "2026-08-01", "date_to": "2026-08-02"}),
+    ("/api/v1/frp/distribution", {"date_from": "2026-08-01", "date_to": "2026-08-07"}),
+    ("/api/v1/frp/distribution", {"date_from": "2023-01-01", "date_to": "2026-09-18", "satellite": "N20,N21", "province_code": "93"}),
     ("/api/v1/pipeline/status", {}),
 ]  # fmt: skip
 

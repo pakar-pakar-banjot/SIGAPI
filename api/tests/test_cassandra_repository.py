@@ -358,6 +358,7 @@ def test_endpoint_dari_repository_cassandra_sama_dengan_fake(settings, probe, ta
             "/api/v1/detections",
             {"province_code": "93", "date_from": "2026-08-01", "date_to": "2026-08-02", "limit": 3},
         ),
+        ("/api/v1/frp/distribution", {"date_from": "2026-08-01", "date_to": "2026-08-07"}),
         ("/api/v1/pipeline/status", {}),
     ]
     now = dt.datetime(2026, 9, 19, 12, 0, tzinfo=dt.UTC)

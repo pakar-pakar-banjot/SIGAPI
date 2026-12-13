@@ -30,10 +30,10 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 |---|---|---|---|---|---|---|---|---|---|
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 7 / 7 / 10 | · | 0 / 0 / 4 | 0 / 0 / 2 | **22 / 22 / 31** |
 | Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 1 / 2 | 4 / 4 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **11 / 11 / 20** |
-| Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 7 / 8 / 10 | 0 / 0 / 5 | 0 / 0 / 2 | **15 / 16 / 25** |
+| Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 8 / 9 / 10 | 0 / 0 / 5 | 0 / 0 / 2 | **16 / 17 / 25** |
 | Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 3 / 3 / 9 | 0 / 0 / 3 | 0 / 0 / 3 | **11 / 11 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 1 | 0 / 0 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **5 / 5 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 10 / 11 | 11 / 11 / 18 | 10 / 11 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **64 / 65 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 10 / 11 | 11 / 11 / 18 | 11 / 12 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **65 / 66 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4.
 Menunggu persetujuan manusia: C-P6-008.
@@ -181,7 +181,7 @@ Menunggu persetujuan manusia: C-P6-008.
 - [x] **C-P6-007** Repository Cassandra nyata · R3 · bukti: PR #88: `api/src/nusafire_api/repositories/cassandra.py` (Q-01…Q-08 persis 03-data-model §3, prepared, LOCAL_ONE dev/LOCAL_QUORUM 3-node, galat koneksi → 503) + service `api` Compose `build: ./api`; fake vs Cassandra sama untuk fixture yang sama (8 metode per partisi + 9 endpoint, `test_cassandra_integration.py`, container + Cassandra 5.0.9 → 317 passed); Windows 308 passed, 9 skipped; dimulai sebelum B-P5-003 selesai atas izin Zita (R3); 2026-12-13 · disetujui: Abi Funn (R2), 2026-12-13, approve PR #88 di GitHub (pullrequestreview-6314570214) lalu merge 5caa309; dicatat Zita (R3)
 - [x] **C-P6-008** Test API (unit, kontrak, integrasi) · R3 · bukti: PR #93: `api/tests/test_contract.py` (operasi openapi.yaml = route aplikasi; setiap status terdokumentasi punya kasus; 8 operasi × sukses + galat, 46 kasus divalidasi skema/media type/header; pengecualian tertulis: `/meta` belum ada tugas, FRP menunggu #92, 429 belum ada, `/health` 500) + job CI `integration (cassandra)` (cassandra:5.0.9, `CASSANDRA_INTEGRATION=1`, gagal bila ada skip); Windows 359 passed, 9 skipped; simulasi job di container: api 368 passed, db 28 passed; 2026-12-13 · disetujui: —
 - [ ] **C-P6-009** Dokumentasi API · R3 · bukti: — · disetujui: —
-- [ ] **C-P6-010** Endpoint distribusi FRP (Should) (Should) · R3 · bukti: — · disetujui: —
+- [x] **C-P6-010** Endpoint distribusi FRP (Should) (Should) · R3 · bukti: PR #92: `GET /api/v1/frp/distribution` (`services.get_frp_distribution`, Q-06 + Q-01, 8 bin tetap, hanya 38 kode BIG); 200 divalidasi skema `FrpDistribution`, galat skema `Error`; contoh `frp-distribution` openapi.yaml keluar persis; `test_frp_distribution.py` 30 test; Windows 338 passed, 9 skipped; container + Cassandra 5.0.9 → 347 passed; 2026-12-13 · disetujui: Abigail (R4) dan Lanang (R1), 2026-12-13, approve PR #92 di GitHub (pullrequestreview-6316127283, pullrequestreview-6316900158); dicatat Zita (R3); Lanang: integrasi Cassandra api 347 + db 28 lulus tanpa skip
 
 ### P7 — Integration, Testing & Experiments
 
