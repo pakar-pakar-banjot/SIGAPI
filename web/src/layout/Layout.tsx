@@ -28,7 +28,10 @@ export default function Layout() {
   return (
     <div className="app">
       <header className="app__header">
-        <h1>NusaFire</h1>
+        <div className="brand">
+          <h1>SIGAPI</h1>
+          <p className="brand__tagline">Sistem Informasi Geospasial Titip API</p>
+        </div>
         <nav aria-label="Halaman">
           <NavLink to="/" end>
             Dashboard
@@ -40,11 +43,19 @@ export default function Layout() {
       <MetaProvider>
         <FreshnessIndicator />
         <FilterProvider singleSatellite={compare}>
-          {hasFilters && <FilterBar singleSatellite={compare} />}
-          <FilterNotices />
-          <main className="app__content">
-            <Outlet />
-          </main>
+          <div className={hasFilters ? 'app__body app__body--with-filters' : 'app__body'}>
+            {hasFilters && (
+              <div className="app__sidebar">
+                <FilterBar singleSatellite={compare} />
+              </div>
+            )}
+            <div className="app__main">
+              <FilterNotices />
+              <main className="app__content">
+                <Outlet />
+              </main>
+            </div>
+          </div>
         </FilterProvider>
         <SiteFooter />
       </MetaProvider>

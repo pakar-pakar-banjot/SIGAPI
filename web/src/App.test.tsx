@@ -33,7 +33,7 @@ const url = () => screen.getByTestId('url').textContent ?? '';
 describe('kerangka aplikasi (D-P6-001)', () => {
   it('menampilkan judul, navigasi 3 halaman, dan peta dasar', async () => {
     renderApp();
-    expect(screen.getByRole('heading', { name: 'NusaFire', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'SIGAPI', level: 1 })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Halaman' });
     expect(
       within(nav)

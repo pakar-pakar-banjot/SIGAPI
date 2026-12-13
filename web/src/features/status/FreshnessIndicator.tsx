@@ -5,6 +5,15 @@ import { useMeta } from '../../meta/meta-context';
 import { formatAcquired, labelFor, sourceForSatellite } from './freshness';
 import { LATENCY_NOTE } from './texts';
 
+/** Ikon label → varian warna lencana (warna hanya tambahan; ikon dan teks tetap ada). */
+const VARIANT: Record<string, string> = {
+  '✔': 'ok',
+  '▲': 'warn',
+  '✖': 'stale',
+  '▣': 'archive',
+  '○': 'none',
+};
+
 /**
  * SH-3: kesegaran data per satelit di setiap halaman. Memakai `getPipelineStatus?limit=1` (G-2);
  * ambang dan status dihitung API, UI hanya menampilkannya.
@@ -38,11 +47,15 @@ export default function FreshnessIndicator() {
             const source = sourceForSatellite(result.data.sources, satellite.satellite);
             const label = labelFor(source, result.data.thresholds);
             return (
-              <li key={satellite.satellite}>
-                <strong>{satellite.name}</strong>: data terbaru{' '}
-                {formatAcquired(source?.latest_acq_datetime_utc ?? null)}.{' '}
-                <span>
+              <li key={satellite.satellite} className="freshness__item">
+                <strong className="freshness__name">{satellite.name}</strong>
+                <span
+                  className={`freshness__badge freshness__badge--${VARIANT[label.icon] ?? 'none'}`}
+                >
                   <span aria-hidden="true">{label.icon}</span> {label.text}
+                </span>
+                <span className="freshness__time">
+                  data terbaru {formatAcquired(source?.latest_acq_datetime_utc ?? null)}
                 </span>
               </li>
             );
