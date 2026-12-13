@@ -17,8 +17,12 @@ FAKE_SECRET = "".join(format(i % 16, "x") for i in range(32))
 
 
 @pytest.fixture(autouse=True)
-def no_network(monkeypatch):
-    """Any attempt to open a connection fails the test (AGENTS.md §7: no network, no FIRMS API in tests)."""
+def no_network(monkeypatch, request):
+    """Any attempt to open a connection fails the test (AGENTS.md §7: no network, no FIRMS API in tests).
+
+    ``integration`` tests connect to a local Cassandra container; FIRMS is replaced there too."""
+    if request.node.get_closest_marker("integration"):
+        return
 
     def blocked(*_args, **_kwargs):
         raise AssertionError("a test tried to use the network")
@@ -132,3 +136,77 @@ def ok():
 @pytest.fixture
 def quota():
     return status_response
+
+
+class MemorySink:
+    """In-memory model of what the R2 writer, aggregate builder and run log store keep (contract B).
+
+    Survives a "crash" of a run. Aggregates are recomputed absolutely from the stored events, like
+    ``AggregateBuilder``: only for the dates a run asks for, so a missing recompute shows up."""
+
+    def __init__(self) -> None:
+        self.events: dict[str, dict] = {}
+        self.aggregates: dict[tuple, tuple] = {}
+        self.coverage: dict[tuple[str, str], tuple] = {}
+        self.outside: dict[tuple[str, str, str], tuple[int, int]] = {}
+        self.runs: dict[str, dict] = {}
+        self.statuses: dict[str, dict] = {}
+
+    def upsert_events(self, events) -> None:
+        for event in events:
+            if event["region_status"] != "INSIDE":
+                raise ValueError("only INSIDE events may be written")
+            self.events[event["detection_id"]] = dict(event)
+
+    def recompute_aggregates(self, satellite, local_dates) -> None:
+        dates = {day.isoformat() for day in local_dates}
+        for key in [k for k in self.aggregates if k[0] == satellite and k[1] in dates]:
+            del self.aggregates[key]
+        for event in self.events.values():
+            if event["satellite"] != satellite or event["local_date"] not in dates:
+                continue
+            frp_bin = sum(event["frp"] >= edge for edge in (5, 10, 20, 50, 100, 200, 500))
+            key = (
+                satellite,
+                event["local_date"],
+                event["province_code"],
+                event["confidence_raw"],
+                frp_bin,
+            )
+            count, veg = self.aggregates.get(key, (0, 0))
+            is_veg = event["processing_level"] == "SP" and event["type"] == 0
+            self.aggregates[key] = (count + 1, veg + is_veg)
+
+    def upsert_coverage(self, records) -> None:
+        for record in records:
+            key = (record["satellite"], record["acq_date_utc"].isoformat())
+            self.coverage[key] = (record["status"], record["reason_code"])
+
+    def upsert_outside_counts(self, records, *, satellite, window_dates) -> None:
+        window = {day.isoformat() for day in window_dates}
+        for key in [k for k in self.outside if k[1] == satellite and k[0] in window]:
+            del self.outside[key]
+        for record in records:
+            if record["satellite"] != satellite or record["source_acq_date_utc"] not in window:
+                raise AssertionError(f"OUTSIDE record outside its file window: {record}")
+            key = (record["source_acq_date_utc"], record["satellite"], record["confidence_raw"])
+            self.outside[key] = (record["outside_count"], record["veg_outside_count"])
+
+    def record_run(self, run) -> None:
+        self.runs[run["run_id"]] = dict(run)
+
+    def upsert_source_status(self, status) -> None:
+        self.statuses[status["source_id"]] = dict(status)
+
+    def get_source_statuses(self) -> list[dict]:
+        return [dict(status) for status in self.statuses.values()]
+
+
+@pytest.fixture
+def memory_sink() -> MemorySink:
+    return MemorySink()
+
+
+@pytest.fixture
+def new_memory_sink() -> type[MemorySink]:
+    return MemorySink
