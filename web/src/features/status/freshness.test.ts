@@ -35,7 +35,7 @@ describe('labelFor', () => {
       source({ source_id: 'VIIRS_NOAA20_SP', processing_level: 'SP', freshness: 'stale' }),
       thresholds,
     );
-    expect(label.text).toBe('arsip (tidak diperbarui lagi)');
+    expect(label.text).toBe('arsip (SP)');
     expect(label.text).not.toMatch(/basi|perhatian/);
   });
 

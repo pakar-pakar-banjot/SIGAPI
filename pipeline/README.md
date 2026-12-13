@@ -12,6 +12,44 @@ uv run --project pipeline pytest pipeline
 Test golden penetapan provinsi (S6) butuh snapshot batas BIG di `DATA_DIR`, yang tidak di-commit. Tanpa snapshot
 test itu dilewati (`SKIPPED`); cara menjalankannya ada di [`tests/fixtures/README.md`](tests/fixtures/README.md).
 
+## Backfill (A-P5-006)
+
+```
+python -m nusafire_pipeline backfill    [--satellite N20|N21|all] [--from 2023-01-01] [--to <hari ini - 2>] [--force]
+python -m nusafire_pipeline replay-poll [--satellite N20|N21|all] [--from <hari ini - 2>] [--to <hari ini>]
+```
+
+Aturannya di [03-etl-spec §4](../docs/03-specs/data/03-etl-spec.md#4-mode-backfill). Ringkasnya:
+
+- **Lanjutkan yang terputus** dengan menjalankan perintah yang sama: unit yang sudah selesai dilewati
+  (`DATA_DIR/state/backfill_done.jsonl`). `--force` memuat ulang semua unit dari raw zone tanpa transaksi API.
+  Checkpoint tidak tahu isi database: setelah database diganti atau dikosongkan, pakai `--force`.
+- **Kunci** `DATA_DIR/state/backfill.lock` menolak backfill kedua. Bila proses dimatikan paksa, kuncinya tertinggal:
+  hapus file itu (setelah memastikan tidak ada backfill lain) atau tunggu 30 menit.
+- **Exit code:** `0` selesai, `1` ada unit gagal (jalankan lagi), `2` tidak ada yang dijalankan (konfigurasi,
+  snapshot batas, versi batas, atau kunci).
+- **Run log:** `DATA_DIR/runs/runs.jsonl` dan tabel `ingest_runs`.
+
+Konfigurasi lewat environment: `DATA_DIR`, `FIRMS_MAP_KEY` (hanya untuk unit yang belum ada di raw zone),
+`FIRMS_QUOTA_SOFT_LIMIT`, `SP_END_DATE_N20`, `SP_END_DATE_N21`, `CASSANDRA_HOSTS` (default `127.0.0.1`),
+`CASSANDRA_PORT`, `CASSANDRA_KEYSPACE` (default `nusafire_dev`). Skema harus sudah dimigrasi
+(`db/scripts/migrate.sh`).
+
+**Windows:** `cassandra-driver` tidak bisa terhubung dengan Python 3.13, jadi jalankan di container Linux dari
+root repo (stack Compose sudah hidup; `-e FIRMS_MAP_KEY` meneruskan variabel dari shell tanpa menuliskannya):
+
+```bash
+docker run --rm --network nusafire_default -v "$PWD:/repo:ro" -v "$PWD/data:/data" \
+  -v nusafire_pipeline_venv:/venv -e UV_PROJECT_ENVIRONMENT=/venv -e DATA_DIR=/data \
+  -e CASSANDRA_HOSTS=cassandra -e FIRMS_MAP_KEY -w /repo/pipeline python:3.13.14-slim \
+  sh -c 'pip install -q uv==0.11.19 && uv sync --locked --no-dev && /venv/bin/python -m nusafire_pipeline backfill'
+```
+
+Di Git Bash, awali dengan `MSYS_NO_PATHCONV=1`.
+
+**Test integrasi** (container Cassandra sekali pakai, keyspace `nusafire_pipeline_test`): set
+`CASSANDRA_INTEGRATION=1` dan `CASSANDRA_HOSTS`, lalu `pytest`. Tanpa itu test `integration` dilewati.
+
 Sisa dokumen ini berisi **panduan tooling Python bersama** (A-P4-002) yang berlaku untuk **semua kode Python di repo**: `pipeline/`, `api/`, `db/`,
 `deploy/`, dan skrip di `docs/`. Konfigurasinya ada di [`ruff.toml`](../ruff.toml) dan
 [`.pre-commit-config.yaml`](../.pre-commit-config.yaml).

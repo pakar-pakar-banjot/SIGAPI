@@ -5,6 +5,7 @@ C-P6-004: `get_province_ranking` (Q-04) dan `get_province_detail` (Q-02 + Q-07).
 C-P6-005: `get_detections` (Q-05 + Q-02). Semuanya juga membaca Q-01 sekali (`Context`) untuk
 `data_updated_at`, `sp_end_date`, acq terbaru, dan data provinsi (CR-10).
 C-P6-006: `get_pipeline_status` (Q-01 baris SOURCE + Q-08), tanpa `Context` (tidak butuh baris SYSTEM).
+C-P6-010: `get_frp_distribution` (Q-06 + Q-01).
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from collections import defaultdict
 
 from .errors import DATE_RANGE_TOO_LONG, SERVICE_UNAVAILABLE, ApiError
 from .filters import CONFIDENCES, PROVINCE_CODES, Filters
-from .repositories import HotspotRepository, IngestRunRow, RegistryRow, local_month
+from .repositories import FRP_BINS, HotspotRepository, IngestRunRow, RegistryRow, local_month
 from .repositories.rows import DAILY, ENTRY_SOURCE, MONTHLY, SCOPE_NATIONAL, DetectionRow
 from .semantics import (
     Context,
@@ -429,6 +430,50 @@ def get_detections(
         "returned_count": len(keep),
         "total_count": total,
         "ordering": list(ORDERING),
+        "notices": notices(f, ctx, [level], False, partial),
+        "data_updated_at": utc_z(ctx.data_updated_at),
+    }
+
+
+# --- /api/v1/frp/distribution ----------------------------------------------------------------------
+
+
+def get_frp_distribution(
+    repo: HotspotRepository, f: Filters, now_utc: dt.datetime
+) -> dict[str, object]:
+    """Histogram FRP 8 bin tetap (FR-11 Should, SEM-12 butir 3, API-10), satuan MW.
+
+    Q-06 = satu partisi `daily_frp_histogram` per bulan lokal dalam jendela data. Selalu 8 bin dengan
+    urutan `FRP_BINS`; bin tanpa deteksi bernilai 0. Seperti Q-02, hanya 38 kode BIG yang dihitung
+    (OUTSIDE tidak punya histogram), jadi `total_detections` sama dengan `/summary` untuk filter yang
+    sama. Tanpa Q-07 (x-query [Q-06, Q-01], skema tanpa `incomplete_dates`): tidak ada notice
+    INCOMPLETE_DAYS, sama dengan `/provinces/ranking`."""
+    ctx = Context.load(repo, now_utc)
+    check_exclude_non_veg(f, ctx)
+    counts = {code: 0 for code, _, _ in FRP_BINS}
+    window = ctx.data_window(f.date_from, f.date_to)
+    if window is not None:
+        for month in months(*window):
+            for row in repo.read_frp_histogram(month, *window):
+                if (
+                    row.frp_bin in counts
+                    and row.province_code in PROVINCE_CODES
+                    and f.province_code in (None, row.province_code)
+                    and row.satellite in f.satellite
+                    and row.confidence_raw in f.confidence
+                ):
+                    counts[row.frp_bin] += _count(row, f)
+
+    partial = bool(partial_local_dates(f, ctx)) or is_future(f.date_to, ctx)
+    level = processing_level(f.date_from, f.date_to, f, ctx)
+    return {
+        "filters": f.echo(),
+        "unit": "MW",
+        "bins": [
+            {"bin": code, "lower_mw": lower, "upper_mw": upper, "count": counts[code]}
+            for code, lower, upper in FRP_BINS
+        ],
+        "total_detections": sum(counts.values()),
         "notices": notices(f, ctx, [level], False, partial),
         "data_updated_at": utc_z(ctx.data_updated_at),
     }

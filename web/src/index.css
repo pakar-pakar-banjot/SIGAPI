@@ -777,6 +777,14 @@ button:disabled {
   color: var(--text-muted);
 }
 
+.table-scroll {
+  overflow-x: auto;
+}
+
+.table-scroll > .status-table {
+  min-width: 38rem;
+}
+
 .status-table {
   width: 100%;
   margin: 0.5rem 0;
@@ -865,20 +873,11 @@ button:disabled {
     padding-block: 0.625rem;
   }
 
-  .filter-bar {
-    margin-inline: 0.5rem;
-  }
-
   .kpi__value {
     font-size: 1.625rem;
   }
 
   .base-map {
     height: 22rem;
-  }
-
-  .status-table {
-    display: block;
-    overflow-x: auto;
   }
 }

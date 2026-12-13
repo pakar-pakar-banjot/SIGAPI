@@ -61,8 +61,13 @@ jobs:
           echo "compose=$(hit "^(docker-compose[^/]*\.ya?ml|db/docker/|deploy/|\.env\.example)|$ci")" >> "$GITHUB_OUTPUT"
           # Komponen Python yang berubah, sebagai array JSON untuk matrix.
           py='[]'
+          # Input test di luar folder komponen: api/ membaca kontrak + sampel canonical (docs/03-specs)
+          # dan migrasi skema db/ (test integrasi). Perubahan di sana juga harus menjalankan test api.
+          extra_api='^docs/03-specs/(api|data/samples|database)/|^db/migrations/'
           for c in deploy pipeline api db; do
-            if [ "$(hit "^$c/|^(pyproject\.toml|ruff\.toml)$|$ci")" = true ]; then
+            pat="^$c/"
+            if [ "$c" = api ]; then pat="$pat|$extra_api"; fi
+            if [ "$(hit "$pat|^(pyproject\.toml|ruff\.toml)$|$ci")" = true ]; then
               py=$(echo "$py" | jq -c --arg c "$c" '. + [$c]')
             fi
           done
@@ -137,6 +142,66 @@ jobs:
             python -I -m unittest discover -s "$d" -p 'test_*.py' -v
           done
 
+  # Test integrasi terhadap Cassandra nyata (C-P6-008): fake vs Cassandra di api/, writer/builder/run log
+  # di db/. Image dan env sama dengan fragmen Compose B-P4-001 (db/docker/docker-compose.cassandra.yml).
+  # Setiap test membuat keyspace sementaranya sendiri dan menghapusnya; tidak ada data/secret.
+  integration:
+    name: integration (cassandra)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.python), 'api') || contains(fromJSON(needs.changes.outputs.python), 'db')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      cassandra:
+        image: cassandra:5.0.9
+        ports:
+          - 9042:9042
+        env:
+          CASSANDRA_CLUSTER_NAME: nusafire-ci
+          CASSANDRA_DC: dc1
+          CASSANDRA_RACK: rack1
+          CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+          CASSANDRA_BROADCAST_RPC_ADDRESS: "127.0.0.1"
+          MAX_HEAP_SIZE: "1G"
+        options: >-
+          --health-cmd "cqlsh -e 'describe keyspaces'"
+          --health-interval 15s
+          --health-timeout 10s
+          --health-retries 20
+          --health-start-period 60s
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-integration-${{ hashFiles('api/uv.lock', 'db/uv.lock') }}
+      - name: Test integrasi (CASSANDRA_INTEGRATION=1)
+        env:
+          COMPONENTS: ${{ needs.changes.outputs.python }}
+          CASSANDRA_INTEGRATION: "1"
+          CASSANDRA_HOSTS: 127.0.0.1
+          CASSANDRA_HOST: 127.0.0.1
+          CASSANDRA_PORT: "9042"
+        run: |
+          set -euo pipefail
+          python -m pip install "uv==${UV_VERSION}"
+          for C in api db; do
+            if ! echo "$COMPONENTS" | jq -e --arg c "$C" 'index($c) != null' > /dev/null; then continue; fi
+            echo "== $C"
+            (cd "$C" && uv sync --locked --python "$PYTHON_VERSION" -q)
+            # -rs: alasan skip dicetak; integrasi yang ter-skip = konfigurasi salah, bukan lulus.
+            set +e; out=$(cd "$C" && uv run --locked pytest -q -rs 2>&1); rc=$?; set -e
+            echo "$out"
+            if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+            if echo "$out" | tail -1 | grep -q "skipped"; then
+              echo "::error::$C: ada test yang di-skip padahal CASSANDRA_INTEGRATION=1."
+              exit 1
+            fi
+          done
+
   web:
     name: web (lint, format, test, build)
     needs: changes
@@ -180,7 +245,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [changes, pre-commit, python, web, compose]
+    needs: [changes, pre-commit, python, integration, web, compose]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
