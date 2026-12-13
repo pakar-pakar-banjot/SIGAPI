@@ -78,6 +78,8 @@ class RunLog:
         append_jsonl(self.path, run)
         try:
             self._sink.record_run(run)
+            if run["status"] == "SKIPPED":  # nothing was polled: the source status stays (ETL-01)
+                return True
             previous = {
                 status["source_id"]: status for status in self._sink.get_source_statuses()
             }.get(run["source_id"])

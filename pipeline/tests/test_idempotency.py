@@ -40,6 +40,7 @@ import sys
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field, fields, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -50,7 +51,9 @@ import nusafire_pipeline.transform as transform
 import pytest
 from nusafire_pipeline import canonical_event as ce
 from nusafire_pipeline import load
+from nusafire_pipeline.config import load_config
 from nusafire_pipeline.modes.backfill import run_units
+from nusafire_pipeline.modes.incremental import Poller
 from nusafire_pipeline.modes.state import Checkpoint, state_dir
 from nusafire_pipeline.raw_zone import RawZone, sha256_hex
 from nusafire_pipeline.run import RunContext
@@ -1064,3 +1067,66 @@ def test_c_killed_process_is_resumed_without_duplicates(tmp_path, cassandra_conn
         clean.outside,
     )
     print(f"killed-process resume: events={len(again.events)} units=7 skipped_on_resume=1")
+
+
+# --- A-P5-007: overlapping polls ---------------------------------------------------------------------------
+
+
+def test_two_overlapping_polls_add_no_row(backend, tmp_path):
+    """Criterion of A-P5-007: the same window polled again, and a wider answer that repeats every row, leave
+    the database as it was."""
+    header = (
+        "latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,"
+        "confidence,version,bright_ti5,frp,daynight"
+    )
+    today = datetime(2026, 12, 10, 8, 0, tzinfo=UTC)
+    answers = {"padding": ""}
+
+    def firms(url: str, _timeout: float):
+        satellite = "N20" if "NOAA20" in url else "N21"
+        rows = [
+            f"-2.88674,116.2264,327.42,0.34,0.56,{day},508,{satellite},VIIRS,n,2.0NRT,271.36,1.66,D"
+            for day in ("2026-12-09", "2026-12-10")
+        ]
+        # A repeated row changes the bytes of the response, not the detections in it.
+        repeated = rows[:1] if answers["padding"] else []
+        return HttpResponse(200, ("\n".join([header, *rows, *repeated]) + "\n").encode())
+
+    sink = backend.fresh()
+
+    @contextmanager
+    def connect():
+        yield sink
+
+    ticks = iter(range(1, 10_000))
+    poller = Poller(
+        load_config({"DATA_DIR": str(tmp_path), "FIRMS_MAP_KEY": "0" * 32}),
+        connect=connect,
+        transport=firms,
+        boundaries=lambda _dir: (
+            lambda _lat, _lon: ("63", "Kalimantan Selatan", 1),
+            region.BOUNDARY_VERSION,
+        ),
+        now=lambda: today + timedelta(seconds=next(ticks)),
+        sleep=lambda _seconds: None,
+    )
+    assert poller.cycle() == 0  # N = 5
+    first = backend.read(sink)
+    assert len(first.events) == 4
+    assert poller.cycle() == 0  # N = 2, the same detections
+    answers["padding"] = "x"
+    assert poller.cycle() == 0  # N = 2, other bytes: loaded again in full
+    again = backend.read(sink)
+    # Load fields (run ID, source file, fetch time) follow the last load (CE-04); everything else is equal.
+    assert _rows_and_content(again.events) == _rows_and_content(first.events)
+    assert (again.aggregates, again.coverage, again.outside) == (
+        first.aggregates,
+        first.coverage,
+        first.outside,
+    )
+
+
+def _rows_and_content(events: list[dict]) -> list[tuple]:
+    return sorted(
+        (e["detection_id"], *(str(e[name]) for name in ce.CONTENT_FIELDS)) for e in events
+    )
