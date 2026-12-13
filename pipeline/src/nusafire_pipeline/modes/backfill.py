@@ -1,7 +1,8 @@
-"""Backfill and offline poll replay (03-etl-spec §4; ETL-01, ETL-02, ETL-09).
+"""Backfill and offline poll replay (03-etl-spec §4; ETL-01, ETL-02, ETL-09), and the command line.
 
     python -m nusafire_pipeline backfill [--satellite N20|N21|all] [--from D] [--to D] [--force]
     python -m nusafire_pipeline replay-poll [--satellite N20|N21|all] [--from D] [--to D]
+    python -m nusafire_pipeline poll [--once]
 
 Backfill works through fixed 5-day units, N20 first. A unit that succeeded is skipped on the next start, so an
 interrupted backfill is continued by running the same command again; ``--force`` ignores the checkpoint.
@@ -24,6 +25,7 @@ from pathlib import Path
 from nusafire_pipeline import dedup, missing_data, region
 from nusafire_pipeline.canonical_event import SOURCES
 from nusafire_pipeline.config import Config, ConfigError, load_config
+from nusafire_pipeline.modes.incremental import Poller
 from nusafire_pipeline.modes.state import (
     BackfillLock,
     BoundaryVersionChanged,
@@ -225,6 +227,8 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--to", dest="last", type=_iso_date, help="last UTC date")
         if name == "backfill":
             command.add_argument("--force", action="store_true", help="ignore the checkpoint")
+    poll = commands.add_parser("poll", help="poll the NRT sources every POLL_INTERVAL_SECONDS")
+    poll.add_argument("--once", action="store_true", help="one cycle, then exit")
     return parser
 
 
@@ -253,8 +257,19 @@ def run_command(
     boundaries: Callable[[Path], tuple[RegionLookup, str]] | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     sleep: Callable[[float], None] = time.sleep,
+    monotonic: Callable[[], float] = time.monotonic,
 ) -> int:
     """One command. Everything that can stop it is checked before the first request."""
+    if args.command == "poll":
+        poller = Poller(
+            config,
+            connect=connect,
+            transport=transport,
+            boundaries=boundaries or _load_boundaries,
+            now=now,
+            sleep=sleep,
+        )
+        return poller.run(once=args.once, monotonic=monotonic)
     satellites = SATELLITES if args.satellite == "all" else (args.satellite,)
     first, last = date_range(args.command, args.first, args.last, now().date())
     if boundaries is None:

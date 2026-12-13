@@ -1,6 +1,6 @@
 """One run = one source file through S2-S7, then its run log record (03-etl-spec §3, §7, §8).
 
-Backfill, replay and (later) the poller share this path; only S1 and the way S2 gets the file differ. The
+Backfill, replay and the poller share this path; only S1 and the way S2 gets the file differ. The
 stages are called through their modules, so a test can replace one.
 """
 
@@ -45,6 +45,7 @@ class RunContext:
     missing_dates: dict[str, frozenset[date]] = field(default_factory=dict)  # by satellite
     warnings: tuple[str, ...] = ()
     before_load: Callable[[], None] = lambda: None
+    today: date | None = None  # poller: one date per cycle (§12)
     _last_started: datetime | None = None
 
     def started(self) -> datetime:
@@ -65,17 +66,11 @@ def run_id_for(mode: str, started: datetime, request: FetchRequest) -> str:
     )
 
 
-def process_file(
-    ctx: RunContext,
-    request: FetchRequest,
-    fetch: Callable[[FetchRequest], RawFile],
-    *,
-    mode: str = "backfill",
-) -> dict:
-    """S2-S7 of one file and its run log record (§8). A failure gives a FAILED record, never an exception."""
+def new_run(ctx: RunContext, request: FetchRequest, mode: str, *, status: str = "FAILED") -> dict:
+    """Run log record (§8) before anything was done: every count 0."""
     satellite, level, _version = SOURCES[request.source_id]
     started = ctx.started()
-    run = {
+    return {
         "run_id": run_id_for(mode, started, request),
         "mode": mode,
         "source_id": request.source_id,
@@ -85,7 +80,7 @@ def process_file(
         "window_days": request.days,
         "started_at_utc": normalize.format_utc(started),
         "finished_at_utc": None,
-        "status": "FAILED",
+        "status": status,
         "failed_stage": None,
         "error_code": None,
         "error_detail": None,
@@ -105,6 +100,21 @@ def process_file(
         "boundary_version": ctx.boundary_version,
         "pipeline_version": PIPELINE_VERSION,
     }
+
+
+def process_file(
+    ctx: RunContext,
+    request: FetchRequest,
+    fetch: Callable[[FetchRequest], RawFile],
+    *,
+    mode: str = "backfill",
+    unchanged: Callable[[RawFile], bool] = lambda _raw: False,
+) -> dict:
+    """S2-S7 of one file and its run log record (§8). A failure gives a FAILED record, never an exception.
+    ``unchanged`` says that exactly this file is already loaded: S3-S7 are skipped (NO_CHANGE, ETL-04)."""
+    satellite = SOURCES[request.source_id][0]
+    run = new_run(ctx, request, mode)
+    started = datetime.fromisoformat(run["started_at_utc"])
     stage = "S2"
     try:
         dedup.check_request(request.source_id, request.start, request.days, ctx.sp_end)
@@ -115,6 +125,9 @@ def process_file(
             source_file=raw.source_file,
             source_file_sha256=raw.sha256,
         )
+        if unchanged(raw):
+            run.update(status="NO_CHANGE", finished_at_utc=normalize.format_utc(ctx.now()))
+            return run
         stage = "S3"
         validated = ctx.adapter.validate(raw)
         stage = "S4"
@@ -162,7 +175,7 @@ def process_file(
             satellite,
             unique.events,
             missing_dates=ctx.missing_dates.get(satellite, frozenset()),
-            today=started.date(),
+            today=ctx.today or started.date(),
             recorded_at=started,
         )
         ctx.before_load()
