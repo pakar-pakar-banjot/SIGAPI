@@ -15,6 +15,15 @@ interface Item {
   source: SourceStatus | undefined;
 }
 
+/** Ikon label → varian warna lencana (warna hanya tambahan; ikon dan teks tetap ada). */
+const VARIANT: Record<string, string> = {
+  '✔': 'ok',
+  '▲': 'warn',
+  '✖': 'stale',
+  '▣': 'archive',
+  '○': 'none',
+};
+
 /**
  * Satu baris per satelit (dari `Meta`). Bila `/meta` belum siap atau gagal, satu baris per sumber
  * yang dilaporkan API, supaya kesegaran tetap terlihat.
@@ -70,11 +79,15 @@ export default function FreshnessIndicator() {
           {itemsFor(result.data, satellites).map(({ key, name, source }) => {
             const label = labelFor(source, result.data.thresholds);
             return (
-              <li key={key}>
-                <strong>{name}</strong>: data terbaru{' '}
-                {formatAcquired(source?.latest_acq_datetime_utc ?? null)}.{' '}
-                <span>
+              <li key={key} className="freshness__item">
+                <strong className="freshness__name">{name}</strong>
+                <span
+                  className={`freshness__badge freshness__badge--${VARIANT[label.icon] ?? 'none'}`}
+                >
                   <span aria-hidden="true">{label.icon}</span> {label.text}
+                </span>
+                <span className="freshness__time">
+                  data terbaru {formatAcquired(source?.latest_acq_datetime_utc ?? null)}
                 </span>
               </li>
             );
