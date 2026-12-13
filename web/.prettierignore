@@ -3,3 +3,5 @@ dist
 coverage
 package-lock.json
 public/mockServiceWorker.js
+# GeoJSON batas (A-P5-009) disimpan lokal, tidak di-commit (HD-08); bukan kode kita
+public/boundaries

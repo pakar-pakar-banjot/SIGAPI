@@ -275,6 +275,16 @@ body {
   font-size: 0.875rem;
 }
 
+.map-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+  color: #57534e;
+}
+
+.map-note p {
+  margin: 0.125rem 0;
+}
+
 .point-popup {
   margin: 0;
   font-size: 0.8125rem;
