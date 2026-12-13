@@ -29,9 +29,7 @@ METHODS = ("get", "put", "post", "delete", "patch", "head", "options", "trace")
 
 # Operasi di kontrak yang belum ada di kode. Hapus barisnya begitu endpoint dibuat; test
 # `test_pending_benar_benar_belum_ada` gagal bila endpoint sudah ada tetapi masih tercantum di sini.
-PENDING: dict[tuple[str, str], str] = {
-    ("GET", "/api/v1/meta"): "belum ada tugas WBS; keputusan koordinator (R2)",
-}
+PENDING: dict[tuple[str, str], str] = {}
 
 # Kode status yang didokumentasikan tetapi tidak bisa dihasilkan aplikasi saat ini: per kode status
 # (semua operasi) atau per (metode, path, status).
@@ -112,8 +110,14 @@ DETECTIONS = "/api/v1/detections"
 PIPELINE = "/api/v1/pipeline/status"
 FRP = "/api/v1/frp/distribution"
 MAP = {"province_code": "93", "date_from": "2026-08-01", "date_to": "2026-08-02"}
+META = "/api/v1/meta"
 
 CASES: list[Case] = [
+    Case("GET", META, "200", META),
+    Case("GET", META, "405", META, send="POST"),
+    Case("GET", META, "500", META, repo="failing"),
+    Case("GET", META, "503", META, repo="none", note="tanpa repository"),
+    Case("GET", META, "503", META, repo="empty", note="tanpa baris SYSTEM"),
     Case("GET", "/health", "200", "/health"),
     Case("GET", "/health", "405", "/health", send="POST"),
     Case("GET", "/ready", "200", "/ready"),
