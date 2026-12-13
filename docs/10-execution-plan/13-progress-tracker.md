@@ -31,12 +31,12 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 9 / 9 / 10 | · | 0 / 0 / 4 | 0 / 0 / 2 | **24 / 24 / 31** |
 | Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 1 / 2 | 4 / 4 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **11 / 11 / 20** |
 | Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 0 / 0 / 5 | 0 / 0 / 2 | **18 / 18 / 25** |
-| Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 6 / 6 / 9 | 0 / 0 / 3 | 0 / 0 / 3 | **14 / 14 / 23** |
+| Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 6 / 7 / 9 | 0 / 0 / 3 | 0 / 0 / 3 | **14 / 15 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 1 | 0 / 0 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **5 / 5 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 10 / 11 | 13 / 13 / 18 | 16 / 16 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **72 / 72 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 10 / 11 | 13 / 13 / 18 | 16 / 17 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **72 / 73 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4.
-Menunggu persetujuan manusia: tidak ada.
+Menunggu persetujuan manusia: D-P6-009.
 <!-- progress:summary:end -->
 
 ## Gerbang
@@ -228,7 +228,7 @@ Menunggu persetujuan manusia: tidak ada.
 - [x] **D-P6-006** State loading/empty/error + aksesibilitas dasar · R4 · bukti: komponen state bersama `web/src/components/StateMessage.tsx` (LoadingState/EmptyState/ErrorState) dipakai semua panel, MetaGate, kesegaran, dan peta; skenario galat mock `web/src/mocks/scenarios.ts` (503/429/500 dari contoh openapi, `VITE_MOCK_SCENARIO`/`VITE_MOCK_FAIL`, README); skip link, judul dokumen per halaman, fokus pindah ke isi saat ganti halaman, urutan DOM = urutan visual; `contrast.test.ts` (35 pasangan WCAG, warna fokus/tepi kolom/subjudul header diperbaiki); `states.test.tsx`, `a11y.test.tsx`, `scenarios.test.ts`; `npx vitest run` 19 berkas/247 tes lulus, tsc/eslint/prettier/build bersih; Bandingkan masih placeholder sampai D-P6-008 · disetujui: Abigail (R4), 2026-12-13, dinyatakan langsung di sesi Claude Code; PR #103
 - [ ] **D-P6-007** Ganti mock → API nyata (lokal) · R4 · bukti: — · disetujui: —
 - [ ] **D-P6-008** Histogram FRP + perbandingan periode (Should) (Should) · R4 · bukti: — · disetujui: —
-- [ ] **D-P6-009** Test frontend (unit/komponen) · R4 · bukti: — · disetujui: —
+- [x] **D-P6-009** Test frontend (unit/komponen) · R4 · bukti: branch `d/D-P6-009-frontend-tests`, 2026-12-13: test filter (`filters.test.ts`), format tanggal/angka (`map/format.test.ts`, `summary/format.test.ts`), dan state (`states.test.tsx`, `a11y.test.tsx`) sudah ada dari D-P6-001..006; tugas ini menambah pengukuran coverage: devDependency `@vitest/coverage-v8` 5.1.2 (disetujui Abigail di sesi Claude Code), `npm run test:coverage`, ambang batas di `vite.config.ts` (statements 90, branch 85, fungsi 90, baris 90). Hasil `npx vitest run --coverage`: 19 berkas/247 tes lulus, exit 0; statements 95,72%, branch 91,59%, fungsi 95,39%, baris 96,6% (tanpa `main.tsx`, `mocks/`, `test/`). Terendah: FilterBar 87,5%, FilterProvider 83,3%, BoundaryLayer 78,6%. Langkah "CI": `npm test` sudah dijalankan CI; langkah coverage belum ada di `.github/workflows/ci.yml` (di luar File tugas, butuh CR/pemilik) · disetujui: —
 
 ### P7 — Integration, Testing & Experiments
 
