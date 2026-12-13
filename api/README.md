@@ -15,7 +15,8 @@ Backend **read-only** (FastAPI) di atas Cassandra. Kontrak bentuk data: [`docs/0
 | C-P6-005 | `GET /api/v1/detections` | ada |
 | C-P6-006 | `GET /api/v1/pipeline/status` | ada (repository fake; run log B-P5-004 belum) |
 | C-P6-007 | Repository Cassandra nyata (Q-01…Q-08), service `api` di Compose | ada |
-| C-P6-008, C-P6-009 | Suite test API di CI, dokumentasi API | belum |
+| C-P6-008 | Suite kontrak `tests/test_contract.py` + job CI `integration (cassandra)` | ada |
+| C-P6-009 | Dokumentasi API (`curl` per endpoint) | belum |
 | C-P6-010 | `GET /api/v1/frp/distribution` (Should) | ada |
 
 Endpoint data yang belum dibuat (`GET /api/v1/meta`, belum punya tugas WBS) menjawab 404 dengan skema error. Tanpa repository, endpoint data menjawab 503.
@@ -81,7 +82,7 @@ Test membuat keyspace sementara `nusafire_api_it_<acak>` dari `db/migrations/000
 - setiap kasus dijalankan, lalu status, `Content-Type`, skema body, dan header wajib (`Allow`, `X-Request-ID`) diperiksa;
 - galat tidak membocorkan detail internal (NFR-26).
 
-Pengecualian hanya lewat `PENDING` (operasi kontrak yang belum dibuat: `/api/v1/meta`, `/api/v1/frp/distribution` sampai PR #92 masuk) dan `NOT_TESTABLE` (429 rate limit belum ada; `/health` 500 tidak punya jalur gagal), masing-masing dengan alasan. Endpoint baru wajib menambah kasus di `CASES`, dan `PENDING` wajib dikosongkan begitu endpoint dibuat. Test akan gagal bila keduanya tidak dilakukan.
+Pengecualian hanya lewat `PENDING` (operasi kontrak yang belum dibuat: `/api/v1/meta`) dan `NOT_TESTABLE` (429 rate limit belum ada; `/health` 500 tidak punya jalur gagal), masing-masing dengan alasan. Endpoint baru wajib menambah kasus di `CASES`, dan `PENDING` wajib dikosongkan begitu endpoint dibuat. Test akan gagal bila keduanya tidak dilakukan.
 
 ## Repository (kontrak C)
 

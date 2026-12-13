@@ -61,8 +61,13 @@ jobs:
           echo "compose=$(hit "^(docker-compose[^/]*\.ya?ml|db/docker/|deploy/|\.env\.example)|$ci")" >> "$GITHUB_OUTPUT"
           # Komponen Python yang berubah, sebagai array JSON untuk matrix.
           py='[]'
+          # Input test di luar folder komponen: api/ membaca kontrak + sampel canonical (docs/03-specs)
+          # dan migrasi skema db/ (test integrasi). Perubahan di sana juga harus menjalankan test api.
+          extra_api='^docs/03-specs/(api|data/samples|database)/|^db/migrations/'
           for c in deploy pipeline api db; do
-            if [ "$(hit "^$c/|^(pyproject\.toml|ruff\.toml)$|$ci")" = true ]; then
+            pat="^$c/"
+            if [ "$c" = api ]; then pat="$pat|$extra_api"; fi
+            if [ "$(hit "$pat|^(pyproject\.toml|ruff\.toml)$|$ci")" = true ]; then
               py=$(echo "$py" | jq -c --arg c "$c" '. + [$c]')
             fi
           done

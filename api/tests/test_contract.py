@@ -31,7 +31,6 @@ METHODS = ("get", "put", "post", "delete", "patch", "head", "options", "trace")
 # `test_pending_benar_benar_belum_ada` gagal bila endpoint sudah ada tetapi masih tercantum di sini.
 PENDING: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/meta"): "belum ada tugas WBS; keputusan koordinator (R2)",
-    ("GET", "/api/v1/frp/distribution"): "C-P6-010 (PR #92) belum di-merge ke main",
 }
 
 # Kode status yang didokumentasikan tetapi tidak bisa dihasilkan aplikasi saat ini: per kode status
@@ -111,6 +110,7 @@ RANKING = "/api/v1/provinces/ranking"
 PROVINCE = "/api/v1/provinces/{code}"
 DETECTIONS = "/api/v1/detections"
 PIPELINE = "/api/v1/pipeline/status"
+FRP = "/api/v1/frp/distribution"
 MAP = {"province_code": "93", "date_from": "2026-08-01", "date_to": "2026-08-02"}
 
 CASES: list[Case] = [
@@ -133,6 +133,9 @@ CASES: list[Case] = [
                 "province_code wajib"),
     Case("GET", DETECTIONS, "422", DETECTIONS, {**MAP, "date_to": "2026-08-09"},
          note="rentang > 7 hari"),
+    *data_cases(FRP, FRP, WEEK, {**WEEK, "confidence": "x"}, "confidence tidak dikenal"),
+    Case("GET", FRP, "422", FRP, {"date_from": "2026-07-01", "date_to": "2026-08-01",
+         "exclude_non_veg": "true"}, note="filter tipe di rentang NRT"),
     Case("GET", PIPELINE, "200", PIPELINE),
     Case("GET", PIPELINE, "200", PIPELINE, repo="empty", note="tanpa run (AC-14.2)"),
     Case("GET", PIPELINE, "405", PIPELINE, send="POST"),
