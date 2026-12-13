@@ -16,7 +16,7 @@ Backend **read-only** (FastAPI) di atas Cassandra. Kontrak bentuk data: [`docs/0
 | C-P6-006 | `GET /api/v1/pipeline/status` | ada (repository fake; run log B-P5-004 belum) |
 | C-P6-007 | Repository Cassandra nyata (Q-01…Q-08), service `api` di Compose | ada |
 | C-P6-008 | Suite kontrak `tests/test_contract.py` + job CI `integration (cassandra)` | ada |
-| C-P6-009 | Dokumentasi API (`curl` per endpoint) | belum |
+| C-P6-009 | Dokumentasi API: data demo (`scripts/seed_demo.py`), `curl` per endpoint, kode galat | ada |
 | C-P6-010 | `GET /api/v1/frp/distribution` (Should) | ada |
 
 Endpoint data yang belum dibuat (`GET /api/v1/meta`, belum punya tugas WBS) menjawab 404 dengan skema error. Tanpa repository, endpoint data menjawab 503.
@@ -42,6 +42,7 @@ api/
 │   ├── routes.py               # router /api/v1
 │   ├── app.py                  # create_app(): CORS, request id, access log, /health, /ready
 │   └── __main__.py             # python -m nusafire_api
+├── scripts/seed_demo.py        # isi keyspace nusafire_demo dengan data contoh (C-P6-009)
 └── tests/                      # pytest + contract test terhadap openapi.yaml
 ```
 
@@ -83,6 +84,99 @@ Test membuat keyspace sementara `nusafire_api_it_<acak>` dari `db/migrations/000
 - galat tidak membocorkan detail internal (NFR-26).
 
 Pengecualian hanya lewat `PENDING` (operasi kontrak yang belum dibuat: `/api/v1/meta`) dan `NOT_TESTABLE` (429 rate limit belum ada; `/health` 500 tidak punya jalur gagal), masing-masing dengan alasan. Endpoint baru wajib menambah kasus di `CASES`, dan `PENDING` wajib dikosongkan begitu endpoint dibuat. Test akan gagal bila keduanya tidak dilakukan.
+
+## Mencoba API dengan data demo (C-P6-009)
+
+Pipeline belum mengisi Cassandra, jadi keyspace dev `nusafire_dev` masih kosong. Di clone bersih `db-init` hanya membuat keyspace tanpa tabel, sehingga endpoint data menjawab 500 `INTERNAL_ERROR` (log: `table metadata_registry does not exist`). Setelah skema dimigrasi (`bash db/scripts/migrate.sh`) jawabannya 503 "Data belum tersedia." sampai pipeline memuat data. Untuk mencoba API, isi keyspace terpisah `nusafire_demo` dengan data contoh, lalu jalankan service `api` terhadap keyspace itu. `nusafire_dev` tidak disentuh.
+
+Data demo: 26 event canonical nyata (`docs/03-specs/data/samples/`), baris SOURCE, dan run ingest fixture test. Ini sumber yang sama dengan contoh respons di `openapi.yaml`. Karena itu respons untuk filter contoh **sama persis** dengan contoh di kontrak (dicek 2026-12-13 untuk `summary`, `summary-province`, `timeline`, `ranking`, `province`, `detections`, `frp-distribution`). Datanya ilustrasi kecil, bukan statistik.
+
+Dari root repo (Git Bash di Windows: awali perintah `docker run` dengan `MSYS_NO_PATHCONV=1`):
+
+```bash
+# 1. Cassandra + keyspace dev
+docker compose up -d --wait cassandra db-init
+
+# 2. Isi keyspace nusafire_demo (idempoten; skrip menolak keyspace selain nusafire_demo*)
+docker run --rm --network nusafire_default -v "$(pwd):/repo:ro" -w /repo/api \
+  -e CASSANDRA_HOSTS=cassandra -e UV_PROJECT_ENVIRONMENT=/tmp/venv -e UV_CACHE_DIR=/tmp/uvcache \
+  python:3.13.14-slim sh -c 'pip install -q "uv==0.11.19" && uv sync --locked -q && uv run --locked --no-sync python scripts/seed_demo.py'
+# → keyspace nusafire_demo terisi: 20 deteksi INSIDE, 43 baris registry
+
+# 3. API terhadap keyspace demo, di http://127.0.0.1:8000
+CASSANDRA_KEYSPACE=nusafire_demo docker compose up -d --wait --build api
+```
+
+Selesai mencoba: `docker compose up -d --wait api` (tanpa variabel) mengembalikan API ke `nusafire_dev`. Keyspace demo boleh dibiarkan; menghapusnya keputusan manual (`DROP KEYSPACE nusafire_demo` lewat cqlsh).
+
+### Contoh request
+
+Semua endpoint hanya `GET`. Respons di bawah adalah keluaran nyata (dipendekkan dengan `…`). Parameter bersama endpoint data:
+
+| Parameter | Isi |
+|---|---|
+| `date_from`, `date_to` | wajib, `YYYY-MM-DD`, tanggal lokal |
+| `province_code` | opsional (wajib di `/detections`), salah satu dari 38 kode BIG |
+| `satellite` | `N20` (default), `N21`, atau `N20,N21` |
+| `confidence` | default `l,n,h` |
+| `exclude_non_veg` | `true`/`false`; hanya bila seluruh rentang SP |
+
+```bash
+curl -s http://127.0.0.1:8000/health
+# {"status":"ok"}
+
+curl -s http://127.0.0.1:8000/ready
+# {"status":"ready","checks":{"cassandra":"ok"}}
+
+curl -s "http://127.0.0.1:8000/api/v1/summary?date_from=2026-08-01&date_to=2026-08-07"
+# {"filters":{…,"satellite":["N20"],"confidence":["l","n","h"],"exclude_non_veg":false},
+#  "total_detections":10,"active_provinces":6,"by_confidence":{"l":3,"n":7,"h":0},"outside_count":2,
+#  "incomplete_dates":[],"partial_dates":[],"notices":[{"code":"PROVISIONAL_NRT",…}],"data_updated_at":"2026-11-19T10:03:13Z"}
+
+curl -s "http://127.0.0.1:8000/api/v1/summary?date_from=2026-08-01&date_to=2026-08-07&province_code=93"
+curl -s "http://127.0.0.1:8000/api/v1/timeline?date_from=2026-08-01&date_to=2026-08-07"
+# points harian; granularity=monthly untuk bulanan (otomatis harian bila ≤ 90 hari)
+
+curl -s "http://127.0.0.1:8000/api/v1/provinces/ranking?date_from=2026-08-01&date_to=2026-08-07&limit=3"
+# {"filters":{…},"items":[{"rank":1,"province_code":"93","province_name":"Papua Selatan","count":5},
+#  {"rank":2,"province_code":"35","province_name":"Jawa Timur","count":1},
+#  {"rank":3,"province_code":"53","province_name":"Nusa Tenggara Timur","count":1}],
+#  "limit":3,"truncated":true,"provinces_with_detections":6,…}
+
+curl -s "http://127.0.0.1:8000/api/v1/provinces/93?date_from=2026-08-01&date_to=2026-08-07"
+curl -s "http://127.0.0.1:8000/api/v1/detections?province_code=93&date_from=2026-08-01&date_to=2026-08-02&limit=3"
+# Content-Type: application/geo+json
+# {"type":"FeatureCollection","features":[{"type":"Feature","id":"2d5cd721…",
+#  "geometry":{"type":"Point","coordinates":[137.93005,-7.94967]},
+#  "properties":{"acq_datetime_utc":"2026-08-01T04:21:00Z","local_date":"2026-08-01","satellite":"N20",
+#  "processing_level":"NRT","confidence_raw":"l","frp":8.66,…}},…],…}
+
+curl -s "http://127.0.0.1:8000/api/v1/frp/distribution?date_from=2026-08-01&date_to=2026-08-07"
+# 8 bin tetap: {"bin":"01_0-5","lower_mw":0,"upper_mw":5,"count":9}, {"bin":"02_5-10",…,"count":1}, …, "total_detections":10
+
+curl -s "http://127.0.0.1:8000/api/v1/pipeline/status?limit=2"
+# {"server_time_utc":"…","thresholds":{"warning_hours":18,"stale_hours":30},"sources":[…4 sumber…],"runs":[],…}
+```
+
+Catatan data demo:
+- `/pipeline/status` menampilkan run dari bulan berjalan dan bulan sebelumnya saja. Run fixture bertanggal 2026-09, jadi `runs` kosong.
+- `freshness` dan `data_age_hours` dihitung dari jam server, sehingga nilainya berbeda dengan contoh kontrak (contoh itu memakai `server_time_utc` 2026-09-19).
+- `GET /api/v1/meta` belum dibuat (404; belum ada tugas WBS).
+
+### Kode galat
+
+Semua galat memakai bentuk `{"error":{"code","message","details","request_id"}}`. `request_id` sama dengan header `X-Request-ID`. Nilai masukan tidak dipantulkan, dan galat 500 tidak memuat detail internal.
+
+| HTTP | `code` | Kapan | Contoh (keluaran nyata) |
+|---|---|---|---|
+| 422 | `VALIDATION_ERROR` | Parameter salah, berulang, atau tidak dikenal | `curl -s "…/summary?date_from=2026-08-01&date_to=2026-08-07&satellite=N19"` → `"details":{"parameter":"satellite","allowed":["N20","N21"]}` |
+| 422 | `FILTER_NOT_APPLICABLE` | `exclude_non_veg=true` untuk rentang yang memuat NRT | `…/summary?date_from=2026-07-01&date_to=2026-08-01&exclude_non_veg=true` → `"details":{"parameter":"exclude_non_veg","sp_end_date":{"N20":"2026-07-31"}}` |
+| 422 | `DATE_RANGE_TOO_LONG` | Rentang melebihi batas (peta 7 hari, timeline harian 1.830 hari, bulanan 60 bulan) | `…/detections?province_code=93&date_from=2026-08-01&date_to=2026-08-09` → `"details":{"max_days":7,"requested_days":9}` |
+| 404 | `NOT_FOUND` | Kode provinsi di path bukan kode BIG, atau path tidak ada | `…/provinces/99?…` → `"details":{"parameter":"code"}` |
+| 405 | `METHOD_NOT_ALLOWED` | Metode selain GET; header `Allow: GET` | `curl -s -X POST …/api/v1/summary` → `"message":"Hanya metode GET yang didukung."` |
+| 500 | `INTERNAL_ERROR` | Galat tak terduga di server | — (diuji di `tests/test_contract.py`) |
+| 503 | `SERVICE_UNAVAILABLE` | Cassandra tidak terjangkau (`/ready`, endpoint data), atau data belum dimuat (tanpa baris SYSTEM: `"Data belum tersedia."`) | API terhadap `nusafire_dev` yang sudah dimigrasi (`bash db/scripts/migrate.sh`) tetapi masih kosong. Sebelum migrasi: 500 (tabel belum ada) |
+| 429 | `RATE_LIMITED` | Ada di kontrak (NFR-25, cloud); belum diimplementasikan | — |
 
 ## Repository (kontrak C)
 
