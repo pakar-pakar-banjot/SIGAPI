@@ -23,7 +23,7 @@ Konfigurasi Cassandra single-node untuk pengembangan lokal dan integrasi awal la
 - `db/src/nusafire_db/aggregates.py` — Builder read model/agregat absolut (`AggregateBuilder`, `B-P5-003`) untuk `daily_province_aggregates`, `daily_frp_histogram`, `timeline_aggregates` (`DAILY` & `MONTHLY`), *zero-row cleanup*, dan `full_rebuild`.
 - `db/src/nusafire_db/runlog.py` — Store baca/tulis run log, checkpoint, dan status poll per sumber (`RunLogStore`, `B-P5-004`) untuk `ingest_runs` (`Q-08`, 1 query partisi) dan `metadata_registry` (`entry_type='SOURCE'`).
 - `db/scripts/inspect_backfill.py` — Skrip rekonsiliasi jumlah baris Cassandra terhadap run log ETL dan inspeksi 5 partisi `(province_code, local_date)` terbesar (`B-P5-006`).
-- `db/tests/` — Unit test (`test_writer_unit.py`, `test_aggregates_unit.py`, `test_runlog_unit.py`) dan integration test container (`test_writer_integration.py`, `test_aggregates_integration.py`, `test_runlog_integration.py`; jalankan dengan `CASSANDRA_INTEGRATION=1`).
+- `db/tests/` — Unit test & integration test container (`test_writer_*`, `test_aggregates_*`, `test_runlog_*`, dan smoke test `Q-01`…`Q-08` di `test_access_patterns.py`; jalankan integrasi dengan `CASSANDRA_INTEGRATION=1`).
 
 ## 3. Cara Menjalankan & Verifikasi
 
