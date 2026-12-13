@@ -1,4 +1,4 @@
-# web — Dashboard NusaFire (React + TypeScript + Leaflet)
+# web — Dashboard SIGAPI (React + TypeScript + Leaflet)
 
 Kerangka frontend (D-P4-001), routing, filter global, dan klien API (D-P6-001), Role D. Saat ini halaman menampilkan **peta dasar statis dengan atribusi**, navigasi, dan bar filter. Panel data dan disclaimer final ditambahkan di tugas Fase 6 berikutnya.
 
