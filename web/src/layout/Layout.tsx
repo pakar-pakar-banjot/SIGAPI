@@ -2,7 +2,10 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import FilterBar from '../filters/FilterBar';
 import FilterProvider from '../filters/FilterProvider';
 import { useFilters } from '../filters/filter-context';
+import FreshnessIndicator from '../features/status/FreshnessIndicator';
+import MetaGate from '../meta/MetaGate';
 import MetaProvider from '../meta/MetaProvider';
+import SiteFooter from './SiteFooter';
 
 /** SH-6: pemberitahuan UI (nilai URL tidak valid). `notices[]` dari API ditambahkan oleh panel. */
 function FilterNotices() {
@@ -36,13 +39,23 @@ export default function Layout() {
         </nav>
       </header>
       <MetaProvider>
-        <FilterProvider singleSatellite={compare}>
-          {hasFilters && <FilterBar singleSatellite={compare} />}
-          <FilterNotices />
+        <FreshnessIndicator />
+        {hasFilters ? (
+          <MetaGate>
+            <FilterProvider singleSatellite={compare}>
+              <FilterBar singleSatellite={compare} />
+              <FilterNotices />
+              <main className="app__content">
+                <Outlet />
+              </main>
+            </FilterProvider>
+          </MetaGate>
+        ) : (
           <main className="app__content">
             <Outlet />
           </main>
-        </FilterProvider>
+        )}
+        <SiteFooter />
       </MetaProvider>
     </div>
   );
