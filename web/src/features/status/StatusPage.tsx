@@ -13,51 +13,59 @@ type StatusFilter = 'all' | RunStatus;
 
 const RUN_STATUSES: RunStatus[] = ['SUCCESS', 'NO_CHANGE', 'SKIPPED', 'FAILED'];
 const MODE_LABELS: Record<Run['mode'], string> = {
-  incremental: 'incremental',
-  backfill: 'backfill',
+  incremental: 'inkremental',
+  backfill: 'pengisian ulang (backfill)',
+};
+const RUN_STATUS_LABELS: Record<RunStatus, string> = {
+  SUCCESS: 'berhasil',
+  NO_CHANGE: 'tanpa perubahan',
+  SKIPPED: 'dilewati',
+  FAILED: 'gagal',
 };
 
 const time = (value: string | null): string => (value === null ? 'belum ada' : formatUtc(value));
 
 function SourcesTable({ data }: { data: PipelineStatus }) {
   return (
-    <table className="status-table">
-      <caption>Kesegaran dan kondisi per sumber</caption>
-      <thead>
-        <tr>
-          <th scope="col">Sumber</th>
-          <th scope="col">Kesegaran</th>
-          <th scope="col">Data terbaru (UTC / WIB)</th>
-          <th scope="col">Poll terakhir berhasil (UTC)</th>
-          <th scope="col">Kondisi</th>
-        </tr>
-      </thead>
-      <tbody>
-        {data.sources.map((source: SourceStatus) => {
-          const label = labelFor(source, data.thresholds);
-          return (
-            <tr key={source.source_id}>
-              <th scope="row">{SOURCE_NAMES[source.source_id]}</th>
-              <td>
-                <span aria-hidden="true">{label.icon}</span> {label.text}
-              </td>
-              <td>
-                {formatAcquired(source.latest_acq_datetime_utc)}
-                {source.data_age_hours !== null && source.processing_level === 'NRT' && (
-                  <> (umur {formatNumber(source.data_age_hours)} jam)</>
-                )}
-              </td>
-              <td>{time(source.last_success_at_utc)}</td>
-              <td>
-                {source.state === 'degraded'
-                  ? `terganggu: ${formatNumber(source.consecutive_failures)} kegagalan berturut-turut`
-                  : 'normal'}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <div className="table-scroll">
+      <table className="status-table">
+        <caption>Kesegaran dan kondisi per sumber</caption>
+        <thead>
+          <tr>
+            <th scope="col">Sumber</th>
+            <th scope="col">Kesegaran</th>
+            <th scope="col">Data terbaru (UTC / WIB)</th>
+            <th scope="col">Poll terakhir berhasil (UTC)</th>
+            <th scope="col">Kondisi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.sources.map((source: SourceStatus) => {
+            const label = labelFor(source, data.thresholds);
+            return (
+              <tr key={source.source_id}>
+                <th scope="row">{SOURCE_NAMES[source.source_id]}</th>
+                <td>
+                  <span aria-hidden="true">{label.icon}</span> {label.text}
+                </td>
+                <td>
+                  {formatAcquired(source.latest_acq_datetime_utc)}
+                  {source.data_age_hours !== null && source.processing_level === 'NRT' && (
+                    <> (umur {formatNumber(source.data_age_hours)} jam)</>
+                  )}
+                </td>
+                <td>{time(source.last_success_at_utc)}</td>
+                <td>
+                  {source.state === 'degraded'
+                    ? `terganggu: ${formatNumber(source.consecutive_failures)} kegagalan berturut-turut`
+                    : 'normal'}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -70,7 +78,7 @@ function RunRow({ run }: { run: Run }) {
       <td>{MODE_LABELS[run.mode]}</td>
       <td>
         {run.status === 'FAILED' && <span aria-hidden="true">✖ </span>}
-        {run.status}
+        {RUN_STATUS_LABELS[run.status]}
       </td>
       <td>
         {run.window_start} ({formatNumber(run.window_days)} hari)
@@ -131,35 +139,37 @@ function RunsTable({ data, filtered }: { data: PipelineStatus; filtered: boolean
       <p className="state state--empty">
         {filtered
           ? 'Tidak ada run yang cocok dengan filter ini.'
-          : 'Belum ada run pipeline yang tercatat.'}
+          : 'Belum ada run pipeline yang tercatat (API membaca run bulan ini dan bulan lalu).'}
       </p>
     );
   }
   return (
     <>
-      <table className="status-table">
-        <caption>Run terbaru</caption>
-        <thead>
-          <tr>
-            <th scope="col">Mulai (UTC)</th>
-            <th scope="col">Sumber</th>
-            <th scope="col">Mode</th>
-            <th scope="col">Status</th>
-            <th scope="col">Jendela</th>
-            <th scope="col">Baris dibaca</th>
-            <th scope="col">Deteksi dimuat</th>
-            <th scope="col">Ditolak</th>
-            <th scope="col">
-              <span className="visually-hidden">Rincian</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.runs.map((run) => (
-            <RunRow key={run.run_id} run={run} />
-          ))}
-        </tbody>
-      </table>
+      <div className="table-scroll">
+        <table className="status-table">
+          <caption>Run terbaru</caption>
+          <thead>
+            <tr>
+              <th scope="col">Mulai (UTC)</th>
+              <th scope="col">Sumber</th>
+              <th scope="col">Mode</th>
+              <th scope="col">Status</th>
+              <th scope="col">Jendela</th>
+              <th scope="col">Baris dibaca</th>
+              <th scope="col">Deteksi dimuat</th>
+              <th scope="col">Ditolak</th>
+              <th scope="col">
+                <span className="visually-hidden">Rincian</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.runs.map((run) => (
+              <RunRow key={run.run_id} run={run} />
+            ))}
+          </tbody>
+        </table>
+      </div>
       {data.truncated && (
         <p role="status" className="status-note">
           Menampilkan {formatNumber(data.runs.length)} run terbaru; ada run lebih lama yang tidak
@@ -199,8 +209,8 @@ export default function StatusPage() {
             Mode
             <select value={mode} onChange={(e) => setMode(e.target.value as ModeFilter)}>
               <option value="all">Semua</option>
-              <option value="incremental">incremental</option>
-              <option value="backfill">backfill</option>
+              <option value="incremental">{MODE_LABELS.incremental}</option>
+              <option value="backfill">{MODE_LABELS.backfill}</option>
             </select>
           </label>
           <label>
@@ -209,7 +219,7 @@ export default function StatusPage() {
               <option value="all">Semua</option>
               {RUN_STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {RUN_STATUS_LABELS[s]}
                 </option>
               ))}
             </select>
@@ -219,7 +229,8 @@ export default function StatusPage() {
           {(data) =>
             data.sources.length === 0 && data.runs.length === 0 && !filtered ? (
               <p className="state state--empty">
-                Belum ada run pipeline yang tercatat, sehingga status sumber belum tersedia.
+                Belum ada run pipeline yang tercatat (API membaca run bulan ini dan bulan lalu),
+                sehingga status sumber belum tersedia.
               </p>
             ) : (
               <>

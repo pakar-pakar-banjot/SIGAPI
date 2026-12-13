@@ -3,6 +3,7 @@ import FilterBar from '../filters/FilterBar';
 import FilterProvider from '../filters/FilterProvider';
 import { useFilters } from '../filters/filter-context';
 import FreshnessIndicator from '../features/status/FreshnessIndicator';
+import MetaGate from '../meta/MetaGate';
 import MetaProvider from '../meta/MetaProvider';
 import SiteFooter from './SiteFooter';
 
@@ -39,13 +40,21 @@ export default function Layout() {
       </header>
       <MetaProvider>
         <FreshnessIndicator />
-        <FilterProvider singleSatellite={compare}>
-          {hasFilters && <FilterBar singleSatellite={compare} />}
-          <FilterNotices />
+        {hasFilters ? (
+          <MetaGate>
+            <FilterProvider singleSatellite={compare}>
+              <FilterBar singleSatellite={compare} />
+              <FilterNotices />
+              <main className="app__content">
+                <Outlet />
+              </main>
+            </FilterProvider>
+          </MetaGate>
+        ) : (
           <main className="app__content">
             <Outlet />
           </main>
-        </FilterProvider>
+        )}
         <SiteFooter />
       </MetaProvider>
     </div>

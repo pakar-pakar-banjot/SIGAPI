@@ -12,7 +12,7 @@ body {
 .app {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  min-height: 100%;
 }
 
 .app__header {
@@ -102,8 +102,13 @@ body {
   white-space: nowrap;
 }
 
-.page--scroll {
-  overflow-y: auto;
+/* Halaman tergulir bersama footer (dokumen yang menggulir), bukan area isi yang menyempit. */
+.table-scroll {
+  overflow-x: auto;
+}
+
+.table-scroll > .status-table {
+  min-width: 38rem;
 }
 
 .page--scroll .base-map {

@@ -81,7 +81,7 @@ describe('halaman Status (ST-1…ST-5)', () => {
     renderApp('/status');
     const region = await statusPanel();
     const row = sourcesTable(region).getByRole('row', { name: /NOAA-20, arsip \(SP\)/ });
-    expect(row).toHaveTextContent('arsip (tidak diperbarui lagi)');
+    expect(row).toHaveTextContent('arsip (SP)');
     expect(row).not.toHaveTextContent(/basi/);
   });
 
@@ -113,7 +113,7 @@ describe('halaman Status (ST-1…ST-5)', () => {
     serve({ runs: [failedRun] });
     renderApp('/status');
     const region = await statusPanel();
-    expect(within(region).getByText('FAILED')).toBeInTheDocument();
+    expect(within(region).getByText('gagal')).toBeInTheDocument();
     for (const text of [
       'FIRMS_HTTP_ERROR',
       'Server FIRMS tidak merespons',

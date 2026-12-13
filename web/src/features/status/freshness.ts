@@ -7,8 +7,8 @@ export interface FreshnessLabel {
 }
 
 /**
- * Label kesegaran (ikon + teks, bukan warna saja). Sumber SP adalah data arsip yang berhenti di
- * `sp_end_date`, jadi umurnya selalu besar dan bukan tanda masalah: hanya sumber NRT yang bisa
+ * Label kesegaran (ikon + teks, bukan warna saja). Sumber SP adalah data arsip yang umurnya
+ * selalu besar (data NRT baru diganti SP dengan jeda berbulan-bulan), jadi bukan tanda masalah: hanya sumber NRT yang bisa
  * "perlu perhatian" atau "basi" (UI tidak menghitung ambang; status tetap dari API).
  */
 export function labelFor(
@@ -16,7 +16,7 @@ export function labelFor(
   thresholds: PipelineStatus['thresholds'],
 ): FreshnessLabel {
   if (!source) return { icon: '○', text: 'belum ada data' };
-  if (source.processing_level === 'SP') return { icon: '▣', text: 'arsip (tidak diperbarui lagi)' };
+  if (source.processing_level === 'SP') return { icon: '▣', text: 'arsip (SP)' };
   switch (source.freshness) {
     case 'ok':
       return { icon: '✔', text: `dalam batas (≤ ${thresholds.warning_hours} jam)` };
