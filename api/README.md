@@ -15,7 +15,8 @@ Backend **read-only** (FastAPI) di atas Cassandra. Kontrak bentuk data: [`docs/0
 | C-P6-005 | `GET /api/v1/detections` | ada |
 | C-P6-006 | `GET /api/v1/pipeline/status` | ada (repository fake; run log B-P5-004 belum) |
 | C-P6-007 | Repository Cassandra nyata (Q-01…Q-08), service `api` di Compose | ada |
-| C-P6-008, C-P6-009 | Suite test API di CI, dokumentasi API | belum |
+| C-P6-008 | Suite kontrak `tests/test_contract.py` + job CI `integration (cassandra)` | ada |
+| C-P6-009 | Dokumentasi API (`curl` per endpoint) | belum |
 | C-P6-010 | `GET /api/v1/frp/distribution` (Should) | ada |
 
 Endpoint data yang belum dibuat (`GET /api/v1/meta`, belum punya tugas WBS) menjawab 404 dengan skema error. Tanpa repository, endpoint data menjawab 503.
@@ -71,7 +72,17 @@ docker run --rm --network nusafire_default -v "$(pwd):/repo:ro" -w /repo/api \
   python:3.13.14-slim sh -c 'pip install -q "uv==0.11.19" && uv sync --locked -q && uv run --locked --no-sync pytest -p no:cacheprovider'
 ```
 
-Test membuat keyspace sementara `nusafire_api_it_<acak>` dari `db/migrations/0001_schema_v1.cql` dan menghapusnya di akhir; keyspace lain tidak disentuh. Tanpa `CASSANDRA_INTEGRATION=1` test itu dilewati (CI, Windows).
+Test membuat keyspace sementara `nusafire_api_it_<acak>` dari `db/migrations/0001_schema_v1.cql` dan menghapusnya di akhir; keyspace lain tidak disentuh. Tanpa `CASSANDRA_INTEGRATION=1` test itu dilewati (Windows, job CI `python (api)`).
+
+**CI (C-P6-008).** Job `python (api)` menjalankan suite tanpa Cassandra. Job `integration (cassandra)` di `.github/workflows/ci.yml` menjalankan suite yang sama (dan suite `db/`) terhadap service `cassandra:5.0.9` dengan `CASSANDRA_INTEGRATION=1`. Job gagal bila ada test yang di-skip, supaya integrasi yang diam-diam tidak jalan tidak terhitung lulus.
+
+**Kontrak (`tests/test_contract.py`).** Test ini menegakkan kriteria "setiap endpoint punya test sukses + error":
+- operasi di `openapi.yaml` sama dengan route aplikasi, dua arah;
+- setiap kode status yang didokumentasikan per operasi punya kasus di `CASES`;
+- setiap kasus dijalankan, lalu status, `Content-Type`, skema body, dan header wajib (`Allow`, `X-Request-ID`) diperiksa;
+- galat tidak membocorkan detail internal (NFR-26).
+
+Pengecualian hanya lewat `PENDING` (operasi kontrak yang belum dibuat: `/api/v1/meta`) dan `NOT_TESTABLE` (429 rate limit belum ada; `/health` 500 tidak punya jalur gagal), masing-masing dengan alasan. Endpoint baru wajib menambah kasus di `CASES`, dan `PENDING` wajib dikosongkan begitu endpoint dibuat. Test akan gagal bila keduanya tidak dilakukan.
 
 ## Repository (kontrak C)
 
