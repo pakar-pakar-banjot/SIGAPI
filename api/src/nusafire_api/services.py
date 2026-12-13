@@ -6,6 +6,7 @@ C-P6-005: `get_detections` (Q-05 + Q-02). Semuanya juga membaca Q-01 sekali (`Co
 `data_updated_at`, `sp_end_date`, acq terbaru, dan data provinsi (CR-10).
 C-P6-006: `get_pipeline_status` (Q-01 baris SOURCE + Q-08), tanpa `Context` (tidak butuh baris SYSTEM).
 C-P6-010: `get_frp_distribution` (Q-06 + Q-01).
+Di luar WBS: `get_meta` (Q-01 + Q-07).
 """
 
 from __future__ import annotations
@@ -15,10 +16,18 @@ import datetime as dt
 from collections import defaultdict
 
 from .errors import DATE_RANGE_TOO_LONG, SERVICE_UNAVAILABLE, ApiError
-from .filters import CONFIDENCES, PROVINCE_CODES, Filters
+from .filters import (
+    CONFIDENCES,
+    DEFAULT_CONFIDENCES,
+    DEFAULT_SATELLITES,
+    PROVINCE_CODES,
+    SATELLITES,
+    Filters,
+)
 from .repositories import FRP_BINS, HotspotRepository, IngestRunRow, RegistryRow, local_month
 from .repositories.rows import DAILY, ENTRY_SOURCE, MONTHLY, SCOPE_NATIONAL, DetectionRow
 from .semantics import (
+    ONE_DAY,
     Context,
     check_exclude_non_veg,
     days,
@@ -42,6 +51,86 @@ def _count(row, f: Filters) -> int:
 
 def _dates(values: set[dt.date]) -> list[str]:
     return [d.isoformat() for d in sorted(values)]
+
+
+# --- /api/v1/meta ----------------------------------------------------------------------------------
+
+SATELLITE_NAMES = {"N20": "NOAA-20", "N21": "NOAA-21"}
+DEFAULT_PERIOD_DAYS = 30  # Q-1: periode default halaman ringkasan
+
+
+def get_meta(repo: HotspotRepository, now_utc: dt.datetime) -> dict[str, object]:
+    """Metadata sistem (FR-G2, FR-G5, FR-09, FR-12, FR-20, FR-24). Q-01 + Q-07.
+
+    Field wajib yang belum ada di `metadata_registry` dijawab 503, tidak diisi nilai karangan."""
+    ctx = Context.load(repo, now_utc)
+    provinces = [_province_row(ctx, code) for code in PROVINCE_CODES]
+    boundary = ctx.boundary_version or next(
+        (p.boundary_version for p in provinces if p.boundary_version), None
+    )
+    if ctx.min_date is None or ctx.max_date is None or boundary is None:
+        raise ApiError(503, SERVICE_UNAVAILABLE, "Data belum tersedia.")
+
+    satellites = []
+    for s in SATELLITES:
+        available_from, sp_end = ctx.available_from[s], ctx.sp_end[s]
+        if available_from is None or sp_end is None:
+            raise ApiError(503, SERVICE_UNAVAILABLE, "Data belum tersedia.")
+        latest = ctx.latest_acq[s]
+        satellites.append(
+            {
+                "satellite": s,
+                "name": SATELLITE_NAMES[s],
+                "available_from": available_from.isoformat(),
+                "sp_end_date": sp_end.isoformat(),
+                "latest_acq_datetime_utc": utc_z(latest) if latest else None,
+            }
+        )
+
+    return {
+        "provinces": [
+            {"code": p.entry_key, "name": p.province_name, "local_tz": p.local_tz}
+            for p in provinces
+        ],
+        "data_range": {
+            "min_date": ctx.min_date.isoformat(),
+            "max_date": ctx.max_date.isoformat(),
+        },
+        "satellites": satellites,
+        "boundary_version": boundary,
+        "defaults": {
+            "satellite": list(DEFAULT_SATELLITES),
+            "confidence": list(DEFAULT_CONFIDENCES),
+            "period_days": DEFAULT_PERIOD_DAYS,
+        },
+        "limits": {
+            "detections_default": DETECTIONS_DEFAULT,
+            "detections_max": DETECTIONS_MAX,
+            "detections_max_days": DETECTIONS_MAX_DAYS,
+            "timeline_daily_max_days": TIMELINE_DAILY_MAX_DAYS,
+            "timeline_monthly_max_months": TIMELINE_MONTHLY_MAX_MONTHS,
+            "ranking_max": RANKING_MAX,
+            "pipeline_runs_max": PIPELINE_RUNS_MAX,
+        },
+        "frp_bins": [
+            {"bin": code, "lower_mw": lower, "upper_mw": upper} for code, lower, upper in FRP_BINS
+        ],
+        "incomplete_dates": _dates(_incomplete_utc_dates(repo, ctx)),
+        "data_updated_at": utc_z(ctx.data_updated_at),
+    }
+
+
+def _incomplete_utc_dates(repo: HotspotRepository, ctx: Context) -> set[dt.date]:
+    """Tanggal UTC INCOMPLETE_DAY (DQ-12) di seluruh rentang data, satu partisi Q-07 per tahun.
+
+    Rentang data berupa tanggal lokal, yang juga mencakup tanggal UTC sehari sebelumnya (SEM-03)."""
+    assert ctx.min_date is not None and ctx.max_date is not None
+    first, last = ctx.min_date - ONE_DAY, ctx.max_date
+    return {
+        row.acq_date_utc
+        for year in range(first.year, last.year + 1)
+        for row in repo.read_incomplete_days(year, first, last)
+    }
 
 
 # --- /api/v1/summary -------------------------------------------------------------------------------

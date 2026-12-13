@@ -437,3 +437,24 @@ def test_replay_applies_poll_files_in_fetch_order_without_any_request(run, data_
 
     assert run("replay-poll", "--satellite", "N20") == 0  # idempotent
     assert [event["frp"] for event in memory_sink.events.values()] == [9.99]
+
+
+# --- SOURCE rows of metadata_registry (review finding of PR #95) -------------------------------------------
+
+
+def test_backfill_writes_the_dates_of_all_four_sources(run, memory_sink):
+    assert run("backfill", "--satellite", "N20", "--from", "2026-07-30", "--to", "2026-07-31") == 0
+    assert {
+        source_id: (row["available_from"], row["sp_end_date"])
+        for source_id, row in memory_sink.source_metadata.items()
+    } == {
+        "VIIRS_NOAA20_SP": ("2023-01-01", "2026-07-31"),
+        "VIIRS_NOAA20_NRT": ("2026-08-01", None),
+        "VIIRS_NOAA21_SP": ("2023-03-01", "2026-07-31"),
+        "VIIRS_NOAA21_NRT": ("2026-08-01", None),
+    }
+
+
+def test_replay_poll_does_not_write_source_dates(run, memory_sink):
+    assert run("replay-poll") == 0
+    assert memory_sink.source_metadata == {}

@@ -1,7 +1,8 @@
-"""Backfill and offline poll replay (03-etl-spec §4; ETL-01, ETL-02, ETL-09).
+"""Backfill and offline poll replay (03-etl-spec §4; ETL-01, ETL-02, ETL-09), and the command line.
 
     python -m nusafire_pipeline backfill [--satellite N20|N21|all] [--from D] [--to D] [--force]
     python -m nusafire_pipeline replay-poll [--satellite N20|N21|all] [--from D] [--to D]
+    python -m nusafire_pipeline poll [--once]
 
 Backfill works through fixed 5-day units, N20 first. A unit that succeeded is skipped on the next start, so an
 interrupted backfill is continued by running the same command again; ``--force`` ignores the checkpoint.
@@ -24,6 +25,7 @@ from pathlib import Path
 from nusafire_pipeline import dedup, missing_data, region
 from nusafire_pipeline.canonical_event import SOURCES
 from nusafire_pipeline.config import Config, ConfigError, load_config
+from nusafire_pipeline.modes.incremental import Poller
 from nusafire_pipeline.modes.state import (
     BackfillLock,
     BoundaryVersionChanged,
@@ -84,6 +86,25 @@ class Summary:
 
     def __str__(self) -> str:
         return f"units done={self.done} skipped={self.skipped} failed={self.failed}"
+
+
+def source_metadata(sp_end: Mapping[str, date]) -> list[dict]:
+    """``available_from`` and ``sp_end_date`` of the four SOURCE rows (03-data-model §2.2). The API derives the
+    SP/NRT label and whether ``exclude_non_veg`` applies from them. Only backfill (and the later SP
+    replacement, A-P5-009) writes them: moving ``sp_end_date`` before the data is replaced would label NRT
+    data as SP."""
+    rows = []
+    for source_id, (satellite, level, _version) in SOURCES.items():
+        is_sp = level == "SP"
+        start = FIRST_DATE[satellite] if is_sp else sp_end[satellite] + timedelta(days=1)
+        rows.append(
+            {
+                "source_id": source_id,
+                "available_from": start.isoformat(),
+                "sp_end_date": sp_end[satellite].isoformat() if is_sp else None,
+            }
+        )
+    return rows
 
 
 def _record(ctx: RunContext, run_log: RunLog, run: dict, summary: Summary) -> bool:
@@ -225,6 +246,8 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--to", dest="last", type=_iso_date, help="last UTC date")
         if name == "backfill":
             command.add_argument("--force", action="store_true", help="ignore the checkpoint")
+    poll = commands.add_parser("poll", help="poll the NRT sources every POLL_INTERVAL_SECONDS")
+    poll.add_argument("--once", action="store_true", help="one cycle, then exit")
     return parser
 
 
@@ -253,8 +276,19 @@ def run_command(
     boundaries: Callable[[Path], tuple[RegionLookup, str]] | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     sleep: Callable[[float], None] = time.sleep,
+    monotonic: Callable[[], float] = time.monotonic,
 ) -> int:
     """One command. Everything that can stop it is checked before the first request."""
+    if args.command == "poll":
+        poller = Poller(
+            config,
+            connect=connect,
+            transport=transport,
+            boundaries=boundaries or _load_boundaries,
+            now=now,
+            sleep=sleep,
+        )
+        return poller.run(once=args.once, monotonic=monotonic)
     satellites = SATELLITES if args.satellite == "all" else (args.satellite,)
     first, last = date_range(args.command, args.first, args.last, now().date())
     if boundaries is None:
@@ -269,6 +303,8 @@ def run_command(
             log.warning("removed unfinished file %s", leftover.name)
         warnings = lock.warnings
         if args.command == "backfill":
+            # All four sources, also with --satellite: the API reads them together.
+            sink.seed_source_metadata(source_metadata(config.sp_end))
             missing, stale = missing_data.refresh(config.data_dir, transport)
             warnings += stale
         else:
