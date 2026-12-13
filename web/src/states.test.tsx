@@ -25,8 +25,15 @@ const DASHBOARD_PANELS = [
   'Linimasa deteksi hotspot',
   'Peringkat provinsi',
   'Peta deteksi hotspot',
+  'Distribusi FRP',
 ];
-const DASHBOARD_OPERATIONS = ['getSummary', 'getTimeline', 'getProvinceRanking', 'getDetections'];
+const DASHBOARD_OPERATIONS = [
+  'getSummary',
+  'getTimeline',
+  'getProvinceRanking',
+  'getDetections',
+  'getFrpDistribution',
+];
 
 describe('state galat: setiap panel berperilaku sama (AC-G8.3)', () => {
   const cases: [Scenario, string, boolean][] = [
