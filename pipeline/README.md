@@ -1,76 +1,389 @@
 # pipeline/ — ETL NusaFire (Role A, R1)
 
-Paket pipeline (A-P4-001): `pyproject.toml` + `uv.lock`, modul `src/nusafire_pipeline/` (satu modul per tahap ETL
-S1–S8, [03-etl-spec §3](../docs/03-specs/data/03-etl-spec.md#3-tahap); implementasi di A-P5), dan test di `tests/`
-dengan fixtures data nyata ([`tests/fixtures/README.md`](tests/fixtures/README.md)). Jalankan test dari root repo:
+Paket ETL `nusafire-pipeline` (Python 3.13, `uv`) untuk menarik deteksi hotspot VIIRS 375 m
+(NOAA-20 dan NOAA-21, produk SP dan NRT) dari NASA FIRMS, memvalidasi dan menormalkan baris,
+menetapkan provinsi dari snapshot batas BIG, melakukan deduplikasi deterministik, dan memuatnya
+secara idempoten ke Cassandra lewat writer milik Role B (`nusafire-db`).
+
+> **Integritas ilmiah:** hotspot ≠ kebakaran terkonfirmasi. Jangan membandingkan jumlah deteksi
+> antar sensor.
+>
+> **Keamanan rahasia:** jangan pernah menuliskan `FIRMS_MAP_KEY` langsung di perintah, kode, atau
+> dokumentasi, dan jangan pernah meng-commit `.env` atau isi `data/`.
+
+Spesifikasi acuan:
+- Alur tahap S1–S8 dan aturan mode: [03-etl-spec.md](../docs/03-specs/data/03-etl-spec.md)
+- Kontrak canonical event: [02-canonical-event-contract.md](../docs/03-specs/data/02-canonical-event-contract.md)
+- Aturan kualitas data (DQ-01…DQ-15): [06-data-quality-rules.md](../docs/01-dataset/06-data-quality-rules.md)
+- Fixtures test: [`tests/fixtures/README.md`](tests/fixtures/README.md) · Batas provinsi web: [`resources/boundaries/README.md`](resources/boundaries/README.md)
+
+Panduan tooling Python bersama (`ruff`, `pre-commit`, aturan gaya) untuk seluruh repo berada di
+bagian bawah dokumen ini ([§1–§7](#1-istilah-singkat)).
+
+## Prasyarat & instalasi
+
+### 1. Prasyarat untuk menjalankan ETL ke Cassandra
+
+| Kebutuhan | Keterangan |
+|---|---|
+| **Docker & Docker Compose ≥ 2.24** | Wajib untuk menjalankan Cassandra (`docker-compose.yml` root). Di **Windows**, pipeline juga **wajib** dijalankan lewat container Linux karena `cassandra-driver` tidak bisa terhubung dengan Python 3.13 di Windows ([ADR-001](../docs/03-specs/architecture/adr/ADR-001-stack-versions.md)). |
+| **Snapshot batas BIG** | Tidak di-commit ke Git (HD-08, lisensi BIG `UNKNOWN`). Minta folder `big_kabkota_2026_06_off0.001/` dari Role A (Lanang) dan letakkan di `data/boundaries/big_kabkota_2026_06_off0.001/` (berisi berkas `part_*.geojson`). SHA-256 yang diverifikasi S1: `0382eeeeb559991a41dbb9ba84d593740c4cea7614703f4c2a93d10495f3e478`. |
+| **File `.env` + `FIRMS_MAP_KEY`** | Salin template: `cp .env.example .env`, lalu isi `FIRMS_MAP_KEY`. Wajib untuk `poll` dan untuk unit `backfill` yang belum ada di raw zone; tidak wajib bila semua berkas unit sudah tersedia di `data/firms/raw/`. Validasi tanpa mencetak nilai: `python deploy/scripts/check_env.py --require-firms`. |
+| **Cassandra + skema v1** | Nyalakan Cassandra dan jalankan migrasi skema (idempoten, aman diulang) dari root repo: lihat langkah di bawah. |
+
+Menyalakan Cassandra dan memigrasi skema dari root repo:
 
 ```bash
-uv sync --project pipeline
-uv run --project pipeline pytest pipeline
+docker compose up -d --wait cassandra db-init
+bash db/scripts/migrate.sh        # di Windows: jalankan dari Git Bash
 ```
 
-Test golden penetapan provinsi (S6) butuh snapshot batas BIG di `DATA_DIR`, yang tidak di-commit. Tanpa snapshot
-test itu dilewati (`SKIPPED`); cara menjalankannya ada di [`tests/fixtures/README.md`](tests/fixtures/README.md).
+> Bila di PowerShell tanpa Git Bash, migrasi dapat dijalankan langsung dengan:
+> `Get-Content db/migrations/0001_schema_v1.cql -Raw | docker exec -i nusafire-cassandra-1 cqlsh -k nusafire_dev`
 
-## Backfill (A-P5-006)
+### 2. Instalasi Python lokal (Linux/macOS, atau Windows untuk unit test)
 
-```
-python -m nusafire_pipeline backfill    [--satellite N20|N21|all] [--from 2023-01-01] [--to <hari ini - 2>] [--force]
-python -m nusafire_pipeline replay-poll [--satellite N20|N21|all] [--from <hari ini - 2>] [--to <hari ini>]
-```
-
-Aturannya di [03-etl-spec §4](../docs/03-specs/data/03-etl-spec.md#4-mode-backfill). Ringkasnya:
-
-- `backfill` juga menulis `available_from` dan `sp_end_date` keempat sumber ke `metadata_registry`.
-
-- **Lanjutkan yang terputus** dengan menjalankan perintah yang sama: unit yang sudah selesai dilewati
-  (`DATA_DIR/state/backfill_done.jsonl`). `--force` memuat ulang semua unit dari raw zone tanpa transaksi API.
-  Checkpoint tidak tahu isi database: setelah database diganti atau dikosongkan, pakai `--force`.
-- **Kunci** `DATA_DIR/state/backfill.lock` menolak backfill kedua. Bila proses dimatikan paksa, kuncinya tertinggal:
-  hapus file itu (setelah memastikan tidak ada backfill lain) atau tunggu 30 menit.
-- **Exit code:** `0` selesai, `1` ada unit gagal (jalankan lagi), `2` tidak ada yang dijalankan (konfigurasi,
-  snapshot batas, versi batas, atau kunci).
-- **Run log:** `DATA_DIR/runs/runs.jsonl` dan tabel `ingest_runs`.
-
-Konfigurasi lewat environment: `DATA_DIR`, `FIRMS_MAP_KEY` (hanya untuk unit yang belum ada di raw zone),
-`FIRMS_QUOTA_SOFT_LIMIT`, `SP_END_DATE_N20`, `SP_END_DATE_N21`, `CASSANDRA_HOSTS` (default `127.0.0.1`),
-`CASSANDRA_PORT`, `CASSANDRA_KEYSPACE` (default `nusafire_dev`). Skema harus sudah dimigrasi
-(`db/scripts/migrate.sh`).
-
-**Windows:** `cassandra-driver` tidak bisa terhubung dengan Python 3.13, jadi jalankan di container Linux dari
-root repo (stack Compose sudah hidup; `-e FIRMS_MAP_KEY` meneruskan variabel dari shell tanpa menuliskannya):
+Membutuhkan Python **3.13** (`>=3.13,<3.14`) dan `uv`. Paket `nusafire-db` terpasang sebagai
+path dependency lokal (`../db`), sehingga folder `db/` di repo harus ada. Dari root repo:
 
 ```bash
-docker run --rm --network nusafire_default -v "$PWD:/repo:ro" -v "$PWD/data:/data" \
-  -v nusafire_pipeline_venv:/venv -e UV_PROJECT_ENVIRONMENT=/venv -e DATA_DIR=/data \
-  -e CASSANDRA_HOSTS=cassandra -e FIRMS_MAP_KEY -w /repo/pipeline python:3.13.14-slim \
-  sh -c 'pip install -q uv==0.11.19 && uv sync --locked --no-dev && /venv/bin/python -m nusafire_pipeline backfill'
+uv sync --project pipeline --locked
+uv run --project pipeline python -m nusafire_pipeline --help
 ```
 
-Di Git Bash, awali dengan `MSYS_NO_PATHCONV=1`.
+## Panduan cepat: menjalankan backfill kecil
 
-## Poller NRT (A-P5-007)
+Contoh ini memuat **1 unit (5 hari)** NOAA-20 SP (`2023-01-01` s.d. `2023-01-05`) ke Cassandra lokal.
+Bila berkas raw unit belum ada di `data/firms/raw/VIIRS_NOAA20_SP/2023-01-01_5d.csv`, pipeline
+mengunduhnya dari NASA FIRMS (biaya **10 transaksi** dari kuota 5.000/10 menit); bila sudah ada,
+pipeline memakainya langsung (`0` transaksi, tanpa jaringan ke FIRMS).
+
+**Prasyarat sebelum menjalankan perintah di bawah:**
+1. Snapshot BIG sudah ada di `data/boundaries/big_kabkota_2026_06_off0.001/`.
+2. `.env` sudah disiapkan di root repo (isi `FIRMS_MAP_KEY` bila unit belum ada di raw zone).
+3. Cassandra aktif dan skema sudah dimigrasi (`docker compose up -d --wait cassandra db-init` lalu `bash db/scripts/migrate.sh`).
+
+**Cara A — Lewat container Docker (WAJIB di Windows; disarankan untuk semua OS):**
+
+Perintah dijalankan dari **root repo**. Run pertama mengunduh paket Python ke volume
+`nusafire_pipeline_venv`; run berikutnya jauh lebih cepat. `--env-file .env` meneruskan
+`FIRMS_MAP_KEY` tanpa mencetaknya ke terminal, dan opsi `-e` sesudahnya memastikan host/port
+jaringan Docker yang dipakai.
+
+```bash
+# Linux / macOS (di Git Bash Windows, awali baris pertama dengan MSYS_NO_PATHCONV=1)
+docker run --rm --network nusafire_default --env-file .env \
+  -v "$PWD:/repo:ro" -v "$PWD/data:/data" -v nusafire_pipeline_venv:/venv \
+  -e UV_PROJECT_ENVIRONMENT=/venv -e DATA_DIR=/data \
+  -e CASSANDRA_HOSTS=cassandra -e CASSANDRA_PORT=9042 \
+  -w /repo/pipeline python:3.13.14-slim \
+  sh -c 'pip install -q uv==0.11.19 && uv sync --locked --no-dev && /venv/bin/python -m nusafire_pipeline backfill --satellite N20 --from 2023-01-01 --to 2023-01-05'
+```
+
+Versi **PowerShell (Windows)**:
+
+```powershell
+docker run --rm --network nusafire_default --env-file .env `
+  -v "${PWD}:/repo:ro" -v "${PWD}/data:/data" -v nusafire_pipeline_venv:/venv `
+  -e UV_PROJECT_ENVIRONMENT=/venv -e DATA_DIR=/data `
+  -e CASSANDRA_HOSTS=cassandra -e CASSANDRA_PORT=9042 `
+  -w /repo/pipeline python:3.13.14-slim `
+  sh -c "pip install -q uv==0.11.19 && uv sync --locked --no-dev && /venv/bin/python -m nusafire_pipeline backfill --satellite N20 --from 2023-01-01 --to 2023-01-05"
+```
+
+> Bila semua unit sudah ada di `data/firms/raw/` dan tidak punya `.env`, hapus `--env-file .env`.
+
+**Cara B — Langsung di host (Linux / macOS saja):**
+
+```bash
+set -a; source .env; set +a
+CASSANDRA_HOSTS=127.0.0.1 uv run --project pipeline python -m nusafire_pipeline backfill \
+  --satellite N20 --from 2023-01-01 --to 2023-01-05
+```
+
+**Memeriksa hasil:**
+1. Perintah keluar dengan exit code `0`, dan log diakhiri:
+   - `unit VIIRS_NOAA20_SP 2023-01-01 5d: rows_read=... events_loaded=... outside=... rejected=...`
+   - `backfill units done=1 skipped=0 failed=0`
+2. Baris run log muncul di `data/runs/runs.jsonl` dan checkpoint di `data/state/backfill_done.jsonl`.
+3. Periksa catatan di Cassandra:
+   ```bash
+   docker exec nusafire-cassandra-1 cqlsh -k nusafire_dev -e \
+     "SELECT run_id, status, rows_read, events_loaded, outside_count, rejected_count FROM ingest_runs LIMIT 5;"
+   ```
+4. Uji resume dan idempotensi:
+   - Jalankan lagi perintah yang sama → `backfill units done=0 skipped=1 failed=0` (dilewati checkpoint).
+   - Tambahkan `--force` → unit diproses ulang dari raw zone (`fetched_from="RAW_ZONE"`, `tx_cost=0`)
+     tanpa menggandakan data di Cassandra.
+
+## Mode pipeline
+
+Semua mode memakai jalur S2–S8 yang sama (`nusafire_pipeline.run`) dan satu perintah CLI:
+
+```
+python -m nusafire_pipeline {backfill,replay-poll,poll} ...
+```
+
+### 1. `backfill` — Muat rentang tanggal UTC (arsip SP & NRT)
+
+```
+python -m nusafire_pipeline backfill [--satellite N20|N21|all] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--force]
+```
+
+| Opsi | Default | Keterangan |
+|---|---|---|
+| `--satellite` | `all` | `N20`, `N21`, atau `all` (N20 diproses lebih dulu, lalu N21). |
+| `--from` | `2023-01-01` | Tanggal UTC awal (inklusif). Untuk `N21`, tanggal sebelum `2023-03-01` otomatis digeser ke `2023-03-01` (HD-09). |
+| `--to` | `<hari ini UTC - 2>` | Tanggal UTC akhir (inklusif); 2 hari terakhir diserahkan ke poller. |
+| `--force` | nonaktif | Mengabaikan checkpoint dan memproses ulang semua unit (tetap membaca dari raw zone bila berkas sudah ada, `0` transaksi API). |
+
+Perilaku penting ([03-etl-spec §4](../docs/03-specs/data/03-etl-spec.md#4-mode-backfill)):
+- **Unit 5 hari & batas SP/NRT (HD-10, ETL-02):** rentang dipotong di `SP_END_DATE_<SAT>` (SP sampai
+  tanggal itu inklusif, NRT sesudahnya) dan dibagi menjadi unit 5 hari berjangkar di awal segmen
+  (`2023-01-01`/`2023-03-01` untuk SP; `SP_END + 1` untuk NRT) agar nama berkas raw selalu sama.
+- **Metadata & missing days:** di awal backfill, pipeline mengisi `available_from` dan `sp_end_date`
+  keempat sumber di `metadata_registry` serta menyegarkan `DATA_DIR/firms/missing_data.json`
+  (bila gagal diunduh, memakai snapshot terakhir dengan warning `MISSING_DATA_STALE`).
+- **Retry & penjaga kuota (ETL-08):** setiap request API dicoba hingga **4×** (jeda 20, 40, 60 detik).
+  Sebelum setiap request, pipeline memeriksa `mapkey_status`; bila `current_transactions + biaya > FIRMS_QUOTA_SOFT_LIMIT`,
+  pipeline menunggu 60 detik berulang hingga maks 15 menit (`QUOTA_WAIT_TIMEOUT`). Bila endpoint
+  `mapkey_status` tidak terbaca, request tetap dikirim dengan warning.
+- **Lanjutkan yang terputus:** jalankan ulang perintah yang sama. Unit yang sudah tercatat di
+  `DATA_DIR/state/backfill_done.jsonl` (dengan `sha256` berkas dan `boundary_version` yang sama)
+  dilewati. Checkpoint tidak mengecek isi database: setelah database diganti atau dikosongkan,
+  jalankan dengan `--force`.
+- **Kunci (`DATA_DIR/state/backfill.lock`):** mencegah dua backfill/replay berjalan bersamaan.
+  Diperbarui tiap 60 detik; kunci yang tidak diperbarui > 30 menit dianggap basi (*stale*) dan
+  diambil alih dengan warning `STALE_BACKFILL_LOCK`.
+
+### 2. `replay-poll` — Proses ulang berkas poll dari raw zone (offline)
+
+```
+python -m nusafire_pipeline replay-poll [--satellite N20|N21|all] [--from YYYY-MM-DD] [--to YYYY-MM-DD]
+```
+
+| Opsi | Default | Keterangan |
+|---|---|---|
+| `--satellite` | `all` | `N20`, `N21`, atau `all` (hanya sumber NRT). |
+| `--from` | `<hari ini UTC - 2>` | Tanggal UTC awal untuk memilih berkas poll yang jendelanya bertumpuk. |
+| `--to` | `<hari ini UTC>` | Tanggal UTC akhir. |
+
+Perilaku penting (CR-06):
+- Memproses ulang berkas tersimpan di `DATA_DIR/firms/raw/<source_id>/poll/` urut waktu unduh,
+  **tanpa** memanggil API FIRMS (`fetched_from="RAW_ZONE"`, `tx_cost=0`).
+- Memegang `backfill.lock`, memakai snapshot `missing_data.json` yang tersimpan (tanpa request),
+  mencatat warning `POLL_REPLAY`, serta tidak menulis checkpoint backfill maupun state poller.
+- Dipakai bersama `backfill --force` saat memulihkan database dari raw zone.
+
+### 3. `poll` — Poller incremental NRT
 
 ```
 python -m nusafire_pipeline poll [--once]
 ```
 
-Aturannya di [03-etl-spec §5](../docs/03-specs/data/03-etl-spec.md#5-mode-incremental-poller). Ringkasnya:
+| Opsi | Default | Keterangan |
+|---|---|---|
+| `--once` | nonaktif | Menjalankan satu siklus (N20 lalu N21), lalu keluar (`0` bila tanpa `FAILED`, `1` bila ada `FAILED`). |
 
-- Satu siklus tiap `POLL_INTERVAL_SECONDS` (default 900; bila tidak diisi dipakai `POLL_INTERVAL_MINUTES`),
-  dihitung dari awal siklus. Hanya NRT NOAA-20 dan NOAA-21. Butuh `FIRMS_MAP_KEY`.
-- Jendela 2 hari; melebar sampai 5 hari setelah poller mati. Celah lebih panjang dicatat sebagai
-  `GAP_EXCEEDS_WINDOW <dari>..<sampai>`: jalankan `backfill` untuk rentang itu.
-- Isi yang sama dengan muatan terakhir dicatat `NO_CHANGE`. Selama backfill berjalan, siklus dicatat `SKIPPED`.
-- Kegagalan tidak menghentikan loop; 3 kegagalan berturut-turut membuat sumber `degraded`.
-- State di `DATA_DIR/state/incremental.json`. Setelah database diganti atau dikosongkan, hapus file itu agar
-  jendela 5 hari dimuat ulang.
-- `--once` menjalankan satu siklus (exit 1 bila ada run `FAILED`). Exit 2: konfigurasi salah.
-- Jalankan **satu** poller per database. Cara menjalankan di container sama dengan backfill di atas, dengan
-  perintah `poll`.
+Perilaku penting ([03-etl-spec §5](../docs/03-specs/data/03-etl-spec.md#5-mode-incremental-poller)):
+- **Hanya NRT** (`VIIRS_NOAA20_NRT` lalu `VIIRS_NOAA21_NRT`). **Wajib `FIRMS_MAP_KEY`.**
+- **Interval (NFR-10):** satu siklus dimulai tiap `POLL_INTERVAL_SECONDS` (default `900` detik = 15 menit)
+  dihitung dari awal siklus sebelumnya; siklus yang berjalan lebih lama langsung diikuti siklus berikutnya.
+- **Jendela dinamis (ETL-03):** `N = min(5, max(2, selisih hari sejak sukses terakhir + 2))`,
+  `DATE = max(hari ini UTC - (N - 1), SP_END + 1)`. Tanpa state awal, `N = 5`. Bila poller sempat
+  berhenti cukup lama hingga celah > 5 hari, run mencatat warning
+  `GAP_EXCEEDS_WINDOW <dari>..<sampai>` — jalankan `backfill --from <dari> --to <sampai>` untuk menutupnya.
+- **`NO_CHANGE` (ETL-04):** bila respons FIRMS punya `sha256` yang sama dengan berkas terakhir yang
+  berhasil dimuat untuk jendela yang sama, tahap S3–S7 dilewati dan run dicatat `NO_CHANGE`.
+- **`SKIPPED` (ETL-01):** bila `backfill.lock` sedang aktif, siklus tidak memanggil API, mencatat
+  run berstatus `SKIPPED` dengan warning `BACKFILL_RUNNING`, serta tidak mengubah watermark maupun
+  hitungan kegagalan sumber.
+- **Retry & ketahanan (NFR-18):** setiap request dicoba hingga **3×** (jeda 30 dan 30 detik), tanpa
+  cek `mapkey_status` sebelumnya (ETL-08). Kegagalan (termasuk Cassandra tak terjangkau saat S1)
+  tidak menghentikan loop; 3 kegagalan berturut-turut mengubah status sumber menjadi `degraded`.
+- **State (`DATA_DIR/state/incremental.json`):** menyimpan watermark dan berkas terakhir yang dimuat.
+  Setelah database diganti atau dikosongkan, hapus file ini agar poller memuat ulang jendela 5 hari.
+- **Jalankan hanya satu poller per database.** Cara menjalankan lewat container Docker sama dengan
+  contoh `backfill` di atas, cukup ganti perintah akhir menjadi `poll` (atau `poll --once`).
 
-**Test integrasi** (container Cassandra sekali pakai, keyspace `nusafire_pipeline_test`): set
-`CASSANDRA_INTEGRATION=1` dan `CASSANDRA_HOSTS`, lalu `pytest`. Tanpa itu test `integration` dilewati.
+### Ringkasan exit code CLI
+
+| Exit code | Arti | Tindakan |
+|---|---|---|
+| `0` | Semua unit / siklus selesai tanpa run `FAILED`. | Selesai. |
+| `1` | Minimal satu unit (`backfill`/`replay-poll`) atau sumber (`poll --once`) berstatus `FAILED`. | Cek log / `DATA_DIR/runs/runs.jsonl`, lalu jalankan ulang perintah yang sama. |
+| `2` | Tidak ada yang dijalankan (error di S1): `CONFIG_ERROR`, snapshot batas tidak ada / checksum salah, `BOUNDARY_VERSION_CHANGED`, atau `backfill.lock` aktif. | Perbaiki penyebabnya (lihat Troubleshooting), lalu jalankan ulang. |
+| `130` | Dihentikan dengan `SIGINT` (Ctrl+C) atau `SIGTERM` (`docker stop`). Kunci dilepas bersih. | Jalankan ulang perintah yang sama untuk melanjutkan. |
+
+## Konfigurasi (variabel environment)
+
+> **Penting:** `nusafire_pipeline` membaca konfigurasi hanya dari environment proses (`os.environ`)
+> dan **tidak** membaca file `.env` secara otomatis. Teruskan `.env` lewat `docker run --env-file .env`
+> atau `set -a; source .env; set +a` di shell.
+
+| Variabel | Default | Dipakai oleh | Format & aturan |
+|---|---|---|---|
+| `FIRMS_MAP_KEY` | *(kosong)* | `backfill` (unit baru), `poll` | Rahasia. Tanpa spasi. Wajib untuk `poll` dan untuk unit `backfill` yang belum ada di raw zone. Tidak pernah dicetak di log, error, maupun rejected store. |
+| `DATA_DIR` | `data` | semua mode | Path direktori data lokal (raw zone, boundaries, state, runs, rejected). Di container dengan `-w /repo/pipeline`, **wajib** disetel ke `/data`. |
+| `FIRMS_QUOTA_SOFT_LIMIT` | `4000` | `backfill` | Bilangan bulat `> 0`. Batas lunak dari kuota FIRMS 5.000 tx/10 menit; sisanya dicadangkan untuk poller dan tim. |
+| `SP_END_DATE_N20` | `2026-07-31` | semua mode | Tanggal UTC `YYYY-MM-DD` (inklusif) terakhir yang dilayani `VIIRS_NOAA20_SP`; sesudahnya dilayani NRT (ETL-02). |
+| `SP_END_DATE_N21` | `2026-07-31` | semua mode | Tanggal UTC `YYYY-MM-DD` (inklusif) terakhir yang dilayani `VIIRS_NOAA21_SP`; sesudahnya dilayani NRT (ETL-02). |
+| `POLL_INTERVAL_SECONDS` | `900` | `poll` | Bilangan bulat `> 0` (detik). Mengalahkan `POLL_INTERVAL_MINUTES` bila keduanya disetel. |
+| `POLL_INTERVAL_MINUTES` | `15` | `poll` | Bilangan bulat `> 0` (menit; nama variabel di `.env.example`). Dipakai (`× 60`) bila `POLL_INTERVAL_SECONDS` kosong/tidak disetel. |
+| `CASSANDRA_HOSTS` | `127.0.0.1` | semua mode | Daftar host dipisah koma. Di jaringan Docker Compose: `cassandra`. |
+| `CASSANDRA_PORT` | `9042` | semua mode | Bilangan bulat port CQL. Di jaringan Docker Compose selalu `9042`. |
+| `CASSANDRA_KEYSPACE` | `nusafire_dev` | semua mode | Keyspace Cassandra yang skemanya sudah dimigrasi (`db/scripts/migrate.sh`). |
+| `CASSANDRA_INTEGRATION` | *(kosong)* | `pytest` saja | Set `1` untuk menjalankan test integrasi Cassandra (memakai keyspace terpisah `nusafire_pipeline_test`, bukan `nusafire_dev`). |
+
+Catatan tambahan:
+- `LOG_LEVEL` di `.env.example` saat ini belum dibaca oleh CLI `nusafire_pipeline` (level log tetap `INFO`).
+- Konstanta kode (bukan variabel env): bounding box ekstraksi `94,-11.5,141.5,6.5`, biaya transaksi
+  `2 tx/hari` (`10 tx` per unit 5 hari), versi batas BIG `BIG-2026-06-g0.001-0382eeeeb559`, dan
+  tanggal awal proyek (`N20`: `2023-01-01`, `N21`: `2023-03-01`).
+
+## Tata letak `DATA_DIR`
+
+```text
+DATA_DIR/
+├── boundaries/
+│   └── big_kabkota_2026_06_off0.001/      # snapshot BIG (wajib, tidak di-commit; SHA-256 dicek di S1)
+│       └── part_*.geojson
+├── firms/
+│   ├── manifest.csv                       # append-only: 1 baris per berkas raw (+ SHA-256)
+│   ├── missing_data.json                  # snapshot tabel missing days FIRMS (DQ-12)
+│   └── raw/
+│       └── <source_id>/
+│           ├── <DATE>_<N>d.csv            # unit backfill (immutable; tidak pernah ditimpa)
+│           └── poll/
+│               └── <DATE>_<N>d_<YYYYMMDDTHHMMSSZ>.csv  # berkas poll (immutable)
+├── state/                                 # state lokal mode (aman dihapus bila DB di-reset)
+│   ├── backfill.lock                      # kunci eksklusif saat backfill/replay berjalan
+│   ├── backfill_done.jsonl                # checkpoint unit backfill yang sudah selesai
+│   ├── incremental.json                   # watermark, berkas terakhir, dan consecutive_failures poller
+│   └── versions.json                      # boundary_version yang termuat di DB (penjaga ETL-09)
+├── runs/
+│   └── runs.jsonl                         # run log lokal (append-only, ditulis sebelum Cassandra)
+└── rejected/
+    └── <run_id>.jsonl                     # baris ditolak S4 (hanya dibuat bila rejected_count > 0)
+```
+
+> **Jangan menghapus** `firms/raw/`, `firms/manifest.csv`, dan `boundaries/` setelah terisi:
+> berkas raw bersifat immutable agar pemulihan database (`backfill --force` + `replay-poll`)
+> dapat berjalan ulang tanpa menghabiskan kuota API.
+
+## Run log & status sumber
+
+Setiap berkas yang diproses (S2–S8) menghasilkan **satu baris JSON** di `DATA_DIR/runs/runs.jsonl`
+(selalu ditulis lebih dulu dengan `fsync`) dan satu baris di tabel Cassandra `ingest_runs`.
+Bila Cassandra gagal dihubungi saat S8, catatan tetap ada di `runs.jsonl` dan checkpoint/watermark
+tidak dimajukan.
+
+- **Format `run_id` (ETL-05):** `<YYYYMMDDTHHMMSSZ>-<b|i>-<source_id>-<YYYYMMDD>-<N>d`
+  (`b` = backfill/replay, `i` = incremental poll). Contoh:
+  `20261213T050000Z-b-VIIRS_NOAA20_SP-20230101-5d`.
+- **Status run:**
+  - `SUCCESS` — file selesai dimuat ke Cassandra (S2–S7) dan invarian akuntansi terpenuhi.
+  - `NO_CHANGE` — hanya di `poll`: konten identik dengan muatan terakhir; S3–S7 dilewati.
+  - `SKIPPED` — hanya di `poll`: dilewati karena `backfill.lock` sedang aktif (`BACKFILL_RUNNING`).
+  - `FAILED` — gagal di tahap `failed_stage` (`S1`…`S7`) dengan `error_code` dan `error_detail` (maks 500 karakter, sudah diredaksi).
+- **Field utama run log:** `run_id`, `mode`, `source_id`, `processing_level`, `satellite`,
+  `window_start`, `window_days`, `started_at_utc`, `finished_at_utc`, `status`, `failed_stage`,
+  `error_code`, `error_detail`, `warnings`, `fetched_from` (`API` | `RAW_ZONE`), `tx_cost`,
+  `source_file`, `source_file_sha256`, `rows_read`, `events_loaded`, `outside_count`,
+  `rejected_count`, `rejected_by_reason`, `duplicate_rows`, `duplicate_conflicts`,
+  `latest_acq_datetime_utc`, `boundary_version`, `pipeline_version`.
+- **Invarian akuntansi (§7):** pada setiap run `SUCCESS`, berlaku:
+  `rows_read == events_loaded + outside_count + rejected_count + duplicate_rows`.
+  Bila tidak cocok, pipeline membatalkan muat dengan `error_code = ACCOUNTING_MISMATCH`.
+- **Status sumber (`source_status` di Cassandra):** diperbarui setelah setiap run selain `SKIPPED`.
+  Bila `consecutive_failures >= 3` (NFR-18), `state` berubah dari `ok` menjadi `degraded`, dan
+  kembali `ok` setelah run sukses/`NO_CHANGE`.
+
+Melihat 5 run terakhir (atau menyaring run gagal) dari `data/runs/runs.jsonl`:
+
+```bash
+python -c "import json, pathlib; lines = pathlib.Path('data/runs/runs.jsonl').read_text().splitlines()[-5:]; [print(r['run_id'], r['status'], r['rows_read'], r['events_loaded'], r['rejected_count'], r['error_code']) for r in map(json.loads, lines)]"
+```
+
+## Rejected records
+
+Penolakan dibagi menjadi dua tingkat agar tidak ada baris yang hilang diam-diam ([03-etl-spec §7, §9](../docs/03-specs/data/03-etl-spec.md)):
+
+1. **Penolakan per baris (tahap S4) → `DATA_DIR/rejected/<run_id>.jsonl`.**
+   Run tetap lanjut memuat baris yang sah. Berkas JSONL **hanya dibuat bila `rejected_count > 0`**.
+   Setiap baris JSON berisi:
+   - `run_id` — ID run yang menolak baris ini
+   - `source_file` — path berkas raw relatif terhadap `DATA_DIR/firms/raw/`
+   - `line_no` — nomor baris fisik di berkas CSV (header = baris `1`, baris data mulai dari `2`)
+   - `reason_code` — satu kode penolakan pertama yang gagal (lihat tabel di bawah)
+   - `detail` — keterangan singkat (maks 500 karakter)
+   - `raw_line` — teks mentah baris CSV persis seperti aslinya (hanya isi baris, tidak pernah URL/MAP_KEY)
+
+   | `reason_code` | Aturan | Arti |
+   |---|---|---|
+   | `MISSING_FIELD` | DQ-02 | Jumlah kolom tidak cocok atau kolom wajib kosong |
+   | `NON_NUMERIC` | DQ-03 | Kolom numerik (`latitude`, `longitude`, `bright_ti4`, `bright_ti5`, `scan`, `track`, `frp`) bukan angka/tidak berhingga |
+   | `COORD_OUT_OF_RANGE` | DQ-04 | Koordinat di luar bounding box ekstraksi (`94,-11.5,141.5,6.5`) |
+   | `INVALID_TIME` | DQ-05 | `acq_date` bukan tanggal sah atau `acq_time` bukan HHMM 0000–2359 |
+   | `OUT_OF_WINDOW` | DQ-06 | `acq_date` berada di luar jendela request `[DATE, DATE + N - 1]` |
+   | `INVALID_CONFIDENCE` | DQ-13 | Nilai `confidence` bukan `l`, `n`, atau `h` |
+   | `CONTRACT_VIOLATION` | CE-08 | Melanggar nilai enumerasi/batas kontrak canonical event (mis. `daynight`, `type`, `frp < 0`) |
+
+2. **Penolakan seluruh berkas (tahap S3) → tidak disalin ke `rejected/`.**
+   Seluruh run berstatus `FAILED` dan tidak ada baris yang dimuat; berkas asli tetap tersimpan di
+   raw zone sebagai bukti dengan `source_file` dan `error_code` di run log:
+   - `SCHEMA_MISMATCH` (DQ-01): baris header tidak persis sama dengan skema terdaftar (SP 15 kolom, NRT 14 kolom).
+   - `VERSION_MISMATCH` (DQ-14): ada baris dengan versi berbeda dari `source_id`.
+   - `SATELLITE_MISMATCH` (DQ-15): ada baris dengan kode satelit berbeda dari `source_id`.
+
+> **Catatan `OUTSIDE` (OQ-11):** deteksi yang sah tetapi jatuh di luar poligon 38 provinsi BIG
+> **bukan** rejected record dan tidak masuk `DATA_DIR/rejected/`. Event tersebut tidak dimuat ke
+> tabel detail, melainkan dihitung ke tabel `daily_outside_counts` dan kolom `outside_count` di run log.
+
+## Test
+
+Seluruh unit test bersifat deterministik dan **memblokir jaringan** (`conftest.py` fixture `no_network`;
+API FIRMS tidak pernah dipanggil dari test maupun CI):
+
+```bash
+# Unit test + harness idempotensi in-memory (sama dengan CI)
+uv sync --project pipeline --locked
+uv run --project pipeline pytest pipeline
+```
+
+Test tambahan yang butuh lingkungan lokal:
+- **Test golden snapshot BIG (S6):** arahkan `DATA_DIR` ke folder `data/` yang berisi snapshot BIG;
+  tanpa snapshot, test `test_real_snapshot_*` dilewati (`SKIPPED`). Detail di [`tests/fixtures/README.md`](tests/fixtures/README.md).
+  ```bash
+  DATA_DIR=/path/ke/data uv run --project pipeline pytest pipeline
+  ```
+- **Test integrasi Cassandra (harness idempotensi I-1…I-5 pada Cassandra nyata):** jalankan di Linux
+  atau container dengan `CASSANDRA_INTEGRATION=1` dan `CASSANDRA_HOSTS`. Test memakai keyspace
+  khusus `nusafire_pipeline_test` (dibuat & di-truncate otomatis, tidak menyentuh `nusafire_dev`):
+  ```bash
+  CASSANDRA_INTEGRATION=1 CASSANDRA_HOSTS=cassandra uv run --project pipeline pytest pipeline -m integration
+  ```
+- **Batas provinsi tersederhanakan untuk web (A-P5-009):** lihat [`resources/boundaries/README.md`](resources/boundaries/README.md).
+
+## Troubleshooting
+
+| Gejala / pesan | Penyebab | Solusi |
+|---|---|---|
+| `cassandra-driver` gagal di Windows (`DependencyException` / tidak ada event loop) | `cassandra-driver` tidak bisa terhubung dengan Python 3.13 di Windows (ADR-001) | Jalankan pipeline lewat container Linux (`docker run ... python:3.13.14-slim`, lihat Panduan cepat di atas). |
+| `CONFIG_ERROR: boundary snapshot not found` atau `checksum mismatch` | Snapshot BIG belum ada di `DATA_DIR/boundaries/big_kabkota_2026_06_off0.001/`, path `DATA_DIR` salah, atau isi berkas berubah | Minta arsip snapshot asli dari Role A (Lanang) dan letakkan di `data/boundaries/big_kabkota_2026_06_off0.001/`. Di container, pastikan `-v "$PWD/data:/data"` dan `-e DATA_DIR=/data`. |
+| `CONFIG_ERROR: FIRMS_MAP_KEY is required` atau `must not contain whitespace` | Variabel belum diteruskan ke proses (`.env` tidak dibaca otomatis oleh Python), kosong, atau ada spasi/kutip | Cek `.env` dengan `python deploy/scripts/check_env.py --require-firms`. Pastikan memakai `--env-file .env` di `docker run` atau `source .env` di shell. |
+| `CONFIG_ERROR: Cassandra not usable at ...` | Cassandra belum healthy, skema belum dimigrasi, salah network Docker, atau `CASSANDRA_HOSTS=127.0.0.1` dipakai di dalam container | Jalankan `docker compose up -d --wait cassandra db-init` lalu `bash db/scripts/migrate.sh`. Di container gunakan `--network nusafire_default -e CASSANDRA_HOSTS=cassandra -e CASSANDRA_PORT=9042`. |
+| `LOCKED: .../backfill.lock was renewed ... ago` (exit `2`) | Proses backfill/replay lain masih berjalan, atau proses sebelumnya mati paksa (`kill -9`) sehingga file kunci tertinggal | Pastikan tidak ada container/proses backfill lain. Bila memang tertinggal, hapus `DATA_DIR/state/backfill.lock` atau tunggu 30 menit hingga kunci dianggap stale. |
+| `BOUNDARY_VERSION_CHANGED` (exit `2`) | Versi snapshot batas berbeda dari `DATA_DIR/state/versions.json` (ETL-09) | Jangan mencampur dua versi batas dalam satu database. Penggantian versi batas memerlukan reload penuh atas keputusan tim. |
+| `backfill` mencetak `skipped=...` padahal database baru saja dikosongkan/diganti | Checkpoint `DATA_DIR/state/backfill_done.jsonl` tidak memeriksa isi Cassandra | Jalankan ulang dengan `--force` (tetap memakai raw zone tanpa kuota API). Untuk `poll`, hapus `DATA_DIR/state/incremental.json` agar jendela 5 hari dimuat ulang. |
+| `QUOTA_WAIT_TIMEOUT` atau jeda kuota 60 detik berulang | Kuota FIRMS 5.000 transaksi/10 menit sedang mendekati/melewati `FIRMS_QUOTA_SOFT_LIMIT` (4.000) | Tunggu 10 menit hingga jendela kuota pulih atau perkecil rentang `--from`/`--to`, lalu jalankan ulang perintah yang sama (unit selesai dilewati otomatis). |
+| Warning `GAP_EXCEEDS_WINDOW <dari>..<sampai>` pada `poll` | Poller sempat mati > 3 hari sehingga jendela maks 5 hari tidak menutup celah | Jalankan `backfill --from <dari> --to <sampai>` untuk mengisi celah tanggal tersebut. |
+| `RawZoneError: raw file differs from its manifest sha256` | Berkas di `DATA_DIR/firms/raw/` berubah atau korup (raw zone immutable) | Kembalikan berkas asli yang sesuai SHA-256 di `data/firms/manifest.csv`; jangan mengedit berkas raw secara manual. |
+| Path volume rusak di Git Bash Windows (mis. `C:/Program Files/Git/repo`) | Git Bash otomatis mengonversi argumen yang diawali `/` menjadi path Windows | Awali perintah `docker run` dengan `MSYS_NO_PATHCONV=1`, atau jalankan dari PowerShell. |
+| `CONFIG_ERROR: SP_END_DATE_<SAT> is not before today` pada `poll` | Nilai `SP_END_DATE_N20`/`N21` ≥ tanggal UTC hari ini sehingga tidak ada tanggal NRT | Periksa nilai `SP_END_DATE_N20`/`SP_END_DATE_N21` di env dan jam sistem. |
+| Warning `MISSING_DATA_STALE` di run log `backfill` | Endpoint `missing_data` FIRMS gagal diakses saat awal backfill | Tidak menghambat backfill; pipeline memakai snapshot terakhir di `data/firms/missing_data.json` (atau aturan 0-row bila belum ada snapshot). |
+
+---
 
 Sisa dokumen ini berisi **panduan tooling Python bersama** (A-P4-002) yang berlaku untuk **semua kode Python di repo**: `pipeline/`, `api/`, `db/`,
 `deploy/`, dan skrip di `docs/`. Konfigurasinya ada di [`ruff.toml`](../ruff.toml) dan
@@ -185,5 +498,5 @@ Jangan menambah `per-file-ignores` atau `extend-exclude` di `ruff.toml` untuk ko
 | Lapisan | Status | Catatan |
 |---|---|---|
 | Hook pre-commit lokal | Aktif setelah `pre-commit install` di tiap clone | Hook **tidak** otomatis terpasang dari repo; setiap anggota wajib menjalankannya. `git commit --no-verify` (melewati hook) dilarang tanpa izin manusia |
-| CI GitHub Actions | Belum ada; dibuat di C-P4-005 (R3) | Setelah itu PR yang gagal lint/format/test tidak boleh di-merge |
-| Agen AI | Prompt peran A sudah mewajibkan `pre-commit run --all-files` sebelum melapor; peran lain belum | Standar per bahasa untuk semua agen ditulis di `AGENTS.md` (D-P4-003, R4) |
+| CI GitHub Actions | Aktif ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) | Check `ci-ok` wajib hijau sebelum PR di-merge |
+| Agen AI | Aktif untuk semua peran ([`AGENTS.md`](../AGENTS.md) §7–§8) | Semua agen wajib menjalankan `pre-commit run --all-files` dan perintah verifikasi komponen sebelum melapor |
