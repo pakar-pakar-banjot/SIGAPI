@@ -29,14 +29,14 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 | Bagian | P1 | P2 | P3 | P4 | P5 | P6 | P7 | P8 | Semua |
 |---|---|---|---|---|---|---|---|---|---|
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 9 / 9 / 10 | · | 0 / 0 / 4 | 0 / 0 / 2 | **24 / 24 / 31** |
-| Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 1 / 2 | 4 / 4 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **11 / 11 / 20** |
+| Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 1 / 2 | 4 / 5 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **11 / 12 / 20** |
 | Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 0 / 0 / 5 | 0 / 0 / 2 | **18 / 18 / 25** |
 | Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 8 / 8 / 9 | 0 / 0 / 3 | 0 / 0 / 3 | **16 / 16 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 1 | 0 / 0 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **5 / 5 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 10 / 11 | 13 / 13 / 18 | 18 / 18 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **74 / 74 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 10 / 11 | 13 / 14 / 18 | 18 / 18 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **74 / 75 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4.
-Menunggu persetujuan manusia: tidak ada.
+Menunggu persetujuan manusia: B-P5-005.
 <!-- progress:summary:end -->
 
 ## Gerbang
@@ -133,7 +133,7 @@ Menunggu persetujuan manusia: tidak ada.
 - [x] **B-P5-002** Writer adapter Cassandra (idempoten) · R2 · bukti: branch `b/B-P5-002-cassandra-writer` (2026-12-12): `db/src/nusafire_db/writer.py`, unit 13/13 + integrasi Cassandra 5.0.9 16/16 lulus (termasuk 26 sampel kanonis & tulis 2× idempoten), `ruff==0.17.6` lulus, 0 ALLOW FILTERING · disetujui: Zita (R3), 2026-12-13, approve PR #87 di GitHub; dicatat Zita (R3); setelah uji ulang integrasi 18/18 + probe orphan; MINOR (row_count, window_dates, test perubahan kunci, catatan Windows) dibawa ke serah-terima A-P5-006/B-P5-003
 - [x] **B-P5-003** Builder read model/agregat · R2 · bukti: db/src/nusafire_db/aggregates.py, db/tests/test_aggregates_*.py (18 unit + 1 integration passed, ruff 0.17.6 OK, 2026-12-13) · disetujui: Zita (R3), 2026-12-13, approve PR #89 di GitHub (pullrequestreview-6314666107); dicatat Zita (R3); setelah uji ulang integrasi 23/23 + uji silang writer→builder→repository API (26 sampel identik dengan fake); MINOR (test syarat SP pada veg, import Session di TYPE_CHECKING) dan temuan lintas tugas baris PROVINCE/SYSTEM metadata_registry dibawa ke koordinator
 - [x] **B-P5-004** Tabel run log & checkpoint + writer · R2 · bukti: db/src/nusafire_db/runlog.py, db/tests/test_runlog_*.py (18 unit + 1 integration passed, 2026-12-13) · disetujui: Zita (R3), 2026-12-13, approve PR #90 di GitHub (pullrequestreview-6314666309); dicatat Zita (R3); setelah uji ulang integrasi db 28/28 (writer + builder + run log) di Cassandra 5.0.9; MINOR (duplikasi record_run/upsert_source_status dengan writer.py, test rollover Januari & checkpoint saat run terbaru gagal, import Session di TYPE_CHECKING) dibawa ke serah-terima A-P5-006
-- [ ] **B-P5-005** Test database per access pattern · R2 · bukti: — · disetujui: —
+- [x] **B-P5-005** Test database per access pattern · R2 · bukti: db/tests/test_access_patterns.py, db/src/nusafire_db/runlog.py (24 unit + 8 Q-01..Q-08 integration passed, 0 ALLOW FILTERING, 2026-12-13) · disetujui: —
 - [ ] **B-P5-006** Load backfill penuh + inspeksi ukuran partisi · R2 · bukti: — · disetujui: —
 - [ ] **B-P5-007** Dokumentasi database · R2 · bukti: — · disetujui: —
 
