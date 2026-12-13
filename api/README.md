@@ -87,7 +87,7 @@ Pengecualian hanya lewat `PENDING` (operasi kontrak yang belum dibuat: `/api/v1/
 
 ## Mencoba API dengan data demo (C-P6-009)
 
-Pipeline belum mengisi Cassandra, jadi keyspace dev `nusafire_dev` masih kosong dan endpoint data menjawab 503 "Data belum tersedia.". Untuk mencoba API, isi keyspace terpisah `nusafire_demo` dengan data contoh, lalu jalankan service `api` terhadap keyspace itu. `nusafire_dev` tidak disentuh.
+Pipeline belum mengisi Cassandra, jadi keyspace dev `nusafire_dev` masih kosong. Di clone bersih `db-init` hanya membuat keyspace tanpa tabel, sehingga endpoint data menjawab 500 `INTERNAL_ERROR` (log: `table metadata_registry does not exist`). Setelah skema dimigrasi (`bash db/scripts/migrate.sh`) jawabannya 503 "Data belum tersedia." sampai pipeline memuat data. Untuk mencoba API, isi keyspace terpisah `nusafire_demo` dengan data contoh, lalu jalankan service `api` terhadap keyspace itu. `nusafire_dev` tidak disentuh.
 
 Data demo: 26 event canonical nyata (`docs/03-specs/data/samples/`), baris SOURCE, dan run ingest fixture test. Ini sumber yang sama dengan contoh respons di `openapi.yaml`. Karena itu respons untuk filter contoh **sama persis** dengan contoh di kontrak (dicek 2026-12-13 untuk `summary`, `summary-province`, `timeline`, `ranking`, `province`, `detections`, `frp-distribution`). Datanya ilustrasi kecil, bukan statistik.
 
@@ -175,7 +175,7 @@ Semua galat memakai bentuk `{"error":{"code","message","details","request_id"}}`
 | 404 | `NOT_FOUND` | Kode provinsi di path bukan kode BIG, atau path tidak ada | `…/provinces/99?…` → `"details":{"parameter":"code"}` |
 | 405 | `METHOD_NOT_ALLOWED` | Metode selain GET; header `Allow: GET` | `curl -s -X POST …/api/v1/summary` → `"message":"Hanya metode GET yang didukung."` |
 | 500 | `INTERNAL_ERROR` | Galat tak terduga di server | — (diuji di `tests/test_contract.py`) |
-| 503 | `SERVICE_UNAVAILABLE` | Cassandra tidak terjangkau (`/ready`, endpoint data), atau data belum dimuat (tanpa baris SYSTEM: `"Data belum tersedia."`) | API terhadap `nusafire_dev` yang masih kosong |
+| 503 | `SERVICE_UNAVAILABLE` | Cassandra tidak terjangkau (`/ready`, endpoint data), atau data belum dimuat (tanpa baris SYSTEM: `"Data belum tersedia."`) | API terhadap `nusafire_dev` yang sudah dimigrasi (`bash db/scripts/migrate.sh`) tetapi masih kosong. Sebelum migrasi: 500 (tabel belum ada) |
 | 429 | `RATE_LIMITED` | Ada di kontrak (NFR-25, cloud); belum diimplementasikan | — |
 
 ## Repository (kontrak C)
