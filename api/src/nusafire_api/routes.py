@@ -34,6 +34,7 @@ from .services import (
     RUN_STATUSES,
     get_detections,
     get_frp_distribution,
+    get_meta,
     get_pipeline_status,
     get_province_detail,
     get_province_ranking,
@@ -46,6 +47,12 @@ router = APIRouter(prefix="/api/v1")
 GRANULARITIES = ("daily", "monthly")
 # Ranking dan detail provinsi tidak menerima `province_code` di query (provinsi detail ada di path).
 NATIONAL_PARAMS = tuple(p for p in COMMON_PARAMS if p != "province_code")
+
+
+# Kontrak getMeta tidak punya parameter maupun respons 422, jadi query diabaikan.
+@router.get("/meta")
+def meta(repo: Repository, now: Now) -> dict[str, object]:
+    return get_meta(repo, now)
 
 
 @router.get("/summary")
