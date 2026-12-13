@@ -166,7 +166,7 @@ Seluruh 10 tabel di `db/migrations/0001_schema_v1.cql` dirancang *query-first*: 
 | `detections_by_source_date` | `(satellite, source_acq_date_utc)` | `(detection_id)` | Indeks internal untuk upsert/replace NRT→SP |
 | `daily_frp_histogram` | `(local_month)` | `(local_date, province_code, satellite, confidence_raw, frp_bin)` | `Q-06` (histogram FRP 8 bin tetap) |
 | `incomplete_days` | `(acq_year)` | `(acq_date_utc, satellite)` | `Q-07` (cakupan hari lengkap/kosong/terbuka) |
-| `ingest_runs` | `(run_month)` | `(started_at_utc DESC, run_id DESC)` | `Q-08` (`/pipeline/status`, 1 partisi/bulan) |
+| `ingest_runs` | `(run_month)` | `(started_at_utc DESC, run_id ASC)` | `Q-08` (`/pipeline/status`, 1 partisi/bulan) |
 | `ingest_source_files` | `(source_file)` | — | Provenance file raw (CE-04) |
 
 ### Contoh query `cqlsh` per access pattern
@@ -217,21 +217,29 @@ Detail spesifikasi ada di [04-aggregates.md](../docs/03-specs/database/04-aggreg
 
 ### 6.1 Prosedur A — Rebuild agregat dari tabel detail
 
-Dipakai bila angka agregat dicurigai tidak sinkron dengan `detections_by_province_date`, atau setelah perbaikan bug agregat. Tidak menyentuh tabel detail dan tidak memerlukan pemanggilan API FIRMS:
+Dipakai bila angka agregat dicurigai tidak sinkron dengan `detections_by_province_date`, atau setelah perbaikan bug agregat. Tidak menyentuh tabel detail dan tidak memerlukan pemanggilan API FIRMS *(di Windows + Python 3.13, jalankan skrip ini di dalam container Linux, lihat `docs/STATUS.md §6`)*:
 
 ```bash
 cd db
 uv run --locked python -c "
 from datetime import date
-from cassandra.cluster import Cluster
+from cassandra.cluster import EXEC_PROFILE_DEFAULT, Cluster, ExecutionProfile
+from cassandra.policies import DCAwareRoundRobinPolicy, TokenAwarePolicy
 from nusafire_db import AggregateBuilder
 
-cluster = Cluster(['127.0.0.1'], port=9042, protocol_version=5)
+profile = ExecutionProfile(
+    load_balancing_policy=TokenAwarePolicy(DCAwareRoundRobinPolicy(local_dc='dc1'))
+)
+cluster = Cluster(
+    ['127.0.0.1'], port=9042, protocol_version=5,
+    execution_profiles={EXEC_PROFILE_DEFAULT: profile},
+)
 session = cluster.connect('nusafire_dev')
 try:
     builder = AggregateBuilder(session)
     builder.full_rebuild(date(2023, 1, 1), date(2026, 11, 18))
-    print(builder.verify_consistency(date(2026, 10, 22), date(2026, 10, 22)))
+    for sat in ('N20', 'N21'):
+        print(sat, builder.verify_consistency(sat, [date(2026, 10, 22)]))
 finally:
     cluster.shutdown()
 "
@@ -242,8 +250,9 @@ finally:
 Memerlukan persetujuan manusia sebelum mengosongkan tabel:
 1. Perbarui `DATA_DIR/state/versions.json` sesuai versi batas baru (ETL-09).
 2. Kosongkan tabel layanan & agregat (`detections_by_province_date`, `detections_by_source_date`, `daily_province_aggregates`, `timeline_aggregates`, `daily_frp_histogram`, `daily_outside_counts`, `incomplete_days`, `ingest_source_files`). Pertahankan `ingest_runs` sebagai jejak audit.
-3. Jalankan ulang `backfill --from 2023-01-01 --to <today-2> --force` lalu `replay-poll` (dari raw zone offline, `0` transaksi API).
-4. Pastikan metadata provinsi & sistem terisi (`RunLogStore(session).seed_provinces_and_system()`), lalu verifikasi rekonsiliasi dengan `uv run --locked python scripts/inspect_backfill.py`.
+3. Jalankan ulang `python -m nusafire_pipeline backfill --from 2023-01-01 --to <today-2> --force` (dari raw zone offline, `0` transaksi API).
+4. Isi metadata provinsi & sistem (`RunLogStore(session).seed_provinces_and_system()`), lalu verifikasi rekonsiliasi backfill dengan `uv run --locked python scripts/inspect_backfill.py` *(jalankan sebelum `replay-poll` / polling incremental menambahkan baris baru karena `inspect_backfill.py` hanya menjumlahkan run `mode == "backfill"`)*.
+5. Jalankan `python -m nusafire_pipeline replay-poll` untuk memutar ulang berkas poll tersimpan di raw zone.
 
 ## 7. Integrasi dengan Role C (`C-P4-004`)
 
