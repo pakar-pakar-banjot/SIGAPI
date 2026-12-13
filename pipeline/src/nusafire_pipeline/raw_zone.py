@@ -289,6 +289,19 @@ class RawZone:
                 found.append((datetime.strptime(match[3], _POLL_STAMP).replace(tzinfo=UTC), path))
         return sorted(found)
 
+    def all_poll_files(self, source_id: str) -> list[tuple[datetime, date, int, Path]]:
+        """Every stored poll file of a source as ``(fetched_at, DATE, N, path)``, oldest fetch first."""
+        folder = self._source_dir(source_id) / POLL_DIR
+        if not folder.is_dir():
+            return []
+        found = []
+        for path in folder.iterdir():
+            match = _POLL_NAME.fullmatch(path.name)
+            if match:
+                fetched_at = datetime.strptime(match[3], _POLL_STAMP).replace(tzinfo=UTC)
+                found.append((fetched_at, date.fromisoformat(match[1]), int(match[2]), path))
+        return sorted(found)
+
     def latest_poll(self, source_id: str, start: date, days: int) -> ManifestRow | None:
         """Manifest row of the newest stored poll file of the window; files without a row are adopted first
         with the fetch time of their name (mtime changes when a raw zone is copied, the name does not)."""

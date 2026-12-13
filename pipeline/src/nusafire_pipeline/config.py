@@ -1,15 +1,16 @@
 """Configuration from environment (03-etl-spec §11). FIRMS_MAP_KEY is read here and never logged.
 
-Only the variables the extractor needs are read here (A-P5-001): ``FIRMS_MAP_KEY``, ``DATA_DIR`` and
-``FIRMS_QUOTA_SOFT_LIMIT``. The mode settings of §11 (poll interval, SP end dates) are added with the modes
-that use them (A-P5-006/007).
+``FIRMS_MAP_KEY``, ``DATA_DIR``, ``FIRMS_QUOTA_SOFT_LIMIT`` (A-P5-001) and ``SP_END_DATE_N20`` /
+``SP_END_DATE_N21`` (ETL-02, A-P5-006). The poll interval of §11 is added with the poller (A-P5-007).
 """
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
+from nusafire_pipeline.dedup.precedence import DEFAULT_SP_END
 from nusafire_pipeline.redact import Secret
 
 DEFAULT_DATA_DIR = "data"
@@ -29,6 +30,8 @@ class Config:
     quota_soft_limit: int
     # None: only raw-zone work is possible (replay, backfill of files already fetched).
     map_key: Secret | None
+    # SP up to and including this date, NRT after it, per satellite (ETL-02).
+    sp_end: Mapping[str, date] = field(default_factory=lambda: dict(DEFAULT_SP_END))
 
 
 def _positive_int(env: Mapping[str, str], name: str, default: int) -> int:
@@ -44,6 +47,16 @@ def _positive_int(env: Mapping[str, str], name: str, default: int) -> int:
     return value
 
 
+def _date(env: Mapping[str, str], name: str, default: date) -> date:
+    text = env.get(name, "").strip()
+    if not text:
+        return default
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise ConfigError(f"{name} must be a date (YYYY-MM-DD)") from None
+
+
 def load_config(env: Mapping[str, str] | None = None) -> Config:
     """Builds the configuration from ``env`` (default: the process environment). Never reads ``.env`` itself."""
     env = os.environ if env is None else env
@@ -54,4 +67,8 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         data_dir=Path(env.get("DATA_DIR", "").strip() or DEFAULT_DATA_DIR),
         quota_soft_limit=_positive_int(env, "FIRMS_QUOTA_SOFT_LIMIT", DEFAULT_QUOTA_SOFT_LIMIT),
         map_key=Secret(key) if key else None,
+        sp_end={
+            satellite: _date(env, f"SP_END_DATE_{satellite}", default)
+            for satellite, default in DEFAULT_SP_END.items()
+        },
     )
