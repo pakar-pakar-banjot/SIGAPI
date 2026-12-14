@@ -3,6 +3,7 @@
     python -m sigapi_pipeline backfill [--satellite N20|N21|all] [--from D] [--to D] [--force]
     python -m sigapi_pipeline replay-poll [--satellite N20|N21|all] [--from D] [--to D]
     python -m sigapi_pipeline poll [--once]
+    python -m sigapi_pipeline dq-report [--data-dir DIR] [--run-id ID] [--last N] [--output PATH|-]
 
 Backfill works through fixed 5-day units, N20 first. A unit that succeeded is skipped on the next start, so an
 interrupted backfill is continued by running the same command again; ``--force`` ignores the checkpoint.
@@ -35,6 +36,7 @@ from sigapi_pipeline.modes.state import (
 )
 from sigapi_pipeline.raw_zone import RawZone, RawZoneError
 from sigapi_pipeline.redact import RedactingFilter, Redactor
+from sigapi_pipeline.reports import add_report_arguments, run_report_cli
 from sigapi_pipeline.run import RunContext, process_file
 from sigapi_pipeline.runlog import RunLog
 from sigapi_pipeline.sink import Sink, connect_cassandra
@@ -248,6 +250,11 @@ def build_parser() -> argparse.ArgumentParser:
             command.add_argument("--force", action="store_true", help="ignore the checkpoint")
     poll = commands.add_parser("poll", help="poll the NRT sources every POLL_INTERVAL_SECONDS")
     poll.add_argument("--once", action="store_true", help="one cycle, then exit")
+    dq_report = commands.add_parser(
+        "dq-report",
+        help="generate a Markdown data quality report from run log and rejected records",
+    )
+    add_report_arguments(dq_report)
     return parser
 
 
@@ -290,7 +297,7 @@ def run_command(
         )
         return poller.run(once=args.once, monotonic=monotonic)
     satellites = SATELLITES if args.satellite == "all" else (args.satellite,)
-    first, last = date_range(args.command, args.first, args.last, now().date())
+    first, last = date_range(args.command, args.first, args.last, now().astimezone(UTC).date())
     if boundaries is None:
         boundaries = _load_boundaries
     locate, boundary_version = boundaries(config.data_dir)  # wrong snapshot: CONFIG_ERROR
@@ -360,6 +367,8 @@ def _stop(_signum, _frame) -> None:
 
 def main(argv: Sequence[str] | None = None, **dependencies) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "dq-report":
+        return run_report_cli(args)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     try:
         config = load_config()

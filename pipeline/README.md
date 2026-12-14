@@ -345,6 +345,29 @@ Penolakan dibagi menjadi dua tingkat agar tidak ada baris yang hilang diam-diam 
 > **bukan** rejected record dan tidak masuk `DATA_DIR/rejected/`. Event tersebut tidak dimuat ke
 > tabel detail, melainkan dihitung ke tabel `daily_outside_counts` dan kolom `outside_count` di run log.
 
+## Laporan kualitas data per run (`dq-report`, A-P7-002)
+
+Modul [`src/sigapi_pipeline/reports/`](src/sigapi_pipeline/reports/) menghasilkan laporan kualitas
+data (DQ) dalam format Markdown secara offline dari `DATA_DIR/runs/runs.jsonl` dan
+`DATA_DIR/rejected/<run_id>.jsonl` (tanpa koneksi Cassandra maupun API FIRMS). Secara bawaan
+laporan dibuat untuk **run terakhir** dan disimpan ke `DATA_DIR/reports/dq-<run_id>.md`:
+
+```bash
+# Laporan DQ untuk run terakhir (menulis ke DATA_DIR/reports/dq-<run_id>.md)
+uv run --project pipeline python -m sigapi_pipeline dq-report --data-dir data
+
+# Alternatif modul langsung, cetak ke stdout atau pilih run_id / N run terakhir
+uv run --project pipeline python -m sigapi_pipeline.reports --data-dir data --output -
+uv run --project pipeline python -m sigapi_pipeline dq-report --data-dir data --run-id <RUN_ID>
+uv run --project pipeline python -m sigapi_pipeline dq-report --data-dir data --last 5
+```
+
+Isi laporan mencakup:
+1. Metadata run (`run_id`, `status`, `mode`, `source_id`, jendela tanggal, `source_file`, versi batas & pipeline).
+2. Ringkasan volume (`rows_read`, `events_loaded`, `outside_count`, `rejected_count`, `duplicate_rows`) dan pengecekan rekonsiliasi akuntansi tahap S7.
+3. Rincian penolakan tingkat berkas (S3: `DQ-01`, `DQ-14`, `DQ-15`) bila run gagal pada tahap S3.
+4. Ringkasan penolakan baris per `reason_code` (`DQ-02`…`DQ-13`, `CE-08`) yang direkonsiliasi antara `runs.jsonl` dan `rejected/<run_id>.jsonl`, disertai contoh baris ditolak (maks `--max-samples` per `reason_code`, default `5`).
+
 ## Test
 
 Seluruh unit test bersifat deterministik dan **memblokir jaringan** (`conftest.py` fixture `no_network`;
