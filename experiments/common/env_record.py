@@ -82,6 +82,10 @@ def collect_host_info() -> dict[str, Any]:
         if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(mem)):
             ram_total_bytes = int(mem.ullTotalPhys)
             ram_available_bytes = int(mem.ullAvailPhys)
+    elif platform.system() == "Darwin":
+        rc_mem, mem_out, _ = _run_cmd(["sysctl", "-n", "hw.memsize"])
+        if rc_mem == 0 and mem_out.isdigit():
+            ram_total_bytes = int(mem_out)
     else:
         meminfo = Path("/proc/meminfo")
         if meminfo.exists():
@@ -152,14 +156,34 @@ def collect_cassandra_local_info(session: Any, hosts: list[str], port: int) -> d
     row = session.execute(
         "SELECT release_version, cluster_name, data_center, rack, cql_version FROM system.local"
     ).one()
+    if row is None:
+        values: tuple[Any, ...] = (None, None, None, None, None)
+    elif isinstance(row, dict):
+        values = (
+            row.get("release_version"),
+            row.get("cluster_name"),
+            row.get("data_center"),
+            row.get("rack"),
+            row.get("cql_version"),
+        )
+    elif isinstance(row, tuple | list) and not hasattr(row, "release_version"):
+        values = tuple(row[i] if i < len(row) else None for i in range(5))
+    else:
+        values = (
+            getattr(row, "release_version", None),
+            getattr(row, "cluster_name", None),
+            getattr(row, "data_center", None),
+            getattr(row, "rack", None),
+            getattr(row, "cql_version", None),
+        )
     return {
         "contact_points": hosts,
         "port": port,
-        "release_version": getattr(row, "release_version", None),
-        "cluster_name": getattr(row, "cluster_name", None),
-        "data_center": getattr(row, "data_center", None),
-        "rack": getattr(row, "rack", None),
-        "cql_version": getattr(row, "cql_version", None),
+        "release_version": values[0],
+        "cluster_name": values[1],
+        "data_center": values[2],
+        "rack": values[3],
+        "cql_version": values[4],
     }
 
 

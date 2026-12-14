@@ -11,6 +11,7 @@ _EXP_ROOT = Path(__file__).resolve().parents[1]
 if str(_EXP_ROOT) not in sys.path:
     sys.path.insert(0, str(_EXP_ROOT))
 
+from common.env_record import collect_cassandra_local_info  # noqa: E402
 from common.stats import (  # noqa: E402
     aggregate_repetitions,
     compute_bucket,
@@ -152,6 +153,32 @@ Max                     0.00              0.00              0.00          541234
         self.assertEqual(parsed_stat["sstable_count"], 1)
         self.assertEqual(parsed_stat["estimated_partitions"], 2)
         self.assertEqual(parsed_stat["partition_max_bytes"], 54123456)
+
+    def test_collect_cassandra_local_info_handles_tuple_factory_rows(self) -> None:
+        class _Result:
+            def __init__(self, row: object) -> None:
+                self._row = row
+
+            def one(self) -> object:
+                return self._row
+
+        class _FakeSession:
+            def __init__(self, row: object) -> None:
+                self._row = row
+
+            def execute(self, _cql: str) -> _Result:
+                return _Result(self._row)
+
+        info_tuple = collect_cassandra_local_info(
+            _FakeSession(("5.0.9", "nusafire-dev", "dc1", "rack1", "3.4.7")),
+            ["127.0.0.1"],
+            9042,
+        )
+        self.assertEqual(info_tuple["release_version"], "5.0.9")
+        self.assertEqual(info_tuple["cluster_name"], "nusafire-dev")
+        self.assertEqual(info_tuple["data_center"], "dc1")
+        self.assertEqual(info_tuple["rack"], "rack1")
+        self.assertEqual(info_tuple["cql_version"], "3.4.7")
 
 
 if __name__ == "__main__":
