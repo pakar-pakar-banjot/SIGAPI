@@ -139,7 +139,7 @@ Menunggu persetujuan manusia: B-P4-002, C-P7-001.
 
 ### P7 — Integration, Testing & Experiments
 
-- [ ] **B-P7-001** Eksekusi eksperimen bucketing (Must) · R2 · bukti: branch `b/B-P7-001-bucketing-experiment` (2026-12-14, sebagian — harness, skema V1/V2/V3, ekstraktor offline, runner & 10/10 unit test disiapkan Lanang/R1 atas izin Abi Funn/R2; eksekusi penuh & penyimpanan `experiments/results/exp_a/<timestamp>/` dilanjutkan Abi Funn/R2 di branch yang sama) · disetujui: —
+- [ ] **B-P7-001** Eksekusi eksperimen bucketing (Must) · R2 · bukti: PR #130 (Draft, 2026-12-14, sebagian — harness, skema V1/V2/V3, ekstraktor offline, runner & 10/10 unit test disiapkan Lanang/R1 atas izin Abi Funn/R2; eksekusi penuh & penyimpanan `experiments/results/exp_a/<timestamp>/` dilanjutkan Abi Funn/R2 di branch yang sama) · disetujui: —
 - [ ] **B-P7-002** Laporan eksperimen · R2 · bukti: — · disetujui: —
 - [ ] **B-P7-003** Eksperimen replikasi/konsistensi/failure 3 node (Should) (Should) · R2 · bukti: — · disetujui: —
 - [ ] **B-P7-004** Hardening & perbaikan bug DB (time-box) · R2 · bukti: — · disetujui: —
