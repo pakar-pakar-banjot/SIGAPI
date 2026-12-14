@@ -70,13 +70,28 @@ test.describe('dashboard', () => {
 
     const ranking = page.getByRole('region', { name: 'Peringkat provinsi' });
     const first = ranking.getByRole('button').first();
+    const detectionsResponse = page.waitForResponse(
+      (res) => res.url().includes('/api/v1/detections') && res.request().method() === 'GET',
+    );
     await first.click();
 
     await expect(page).toHaveURL(/province_code=\d+/);
+    const res = await detectionsResponse;
+    expect(res.status()).toBe(200);
+    const payload = (await res.json()) as { features?: unknown[] };
+    expect(Array.isArray(payload.features) && payload.features.length > 0).toBe(true);
+
     const map = page.getByRole('region', { name: 'Peta deteksi hotspot' });
+    await expect(map).toHaveAttribute('aria-busy', 'false');
     await expect(map.getByText(/Pilih provinsi/)).toBeHidden();
+    await expect(map.getByText(/Tidak ada deteksi hotspot/)).toBeHidden();
+    await expect(map.getByRole('alert')).toHaveCount(0);
     await expect(map.locator('.leaflet-container')).toBeVisible();
-    await expect(map.getByText(/deteksi hotspot\./).first()).toBeVisible();
+    await expect(
+      map.locator('.leaflet-overlay-pane canvas, .leaflet-overlay-pane svg').first(),
+    ).toBeVisible();
+    // Contoh openapi.yaml (mock) memakai truncated=true; stack nyata bisa tidak terpotong.
+    if (MOCK) await expect(map.getByText(/deteksi hotspot\./).first()).toBeVisible();
     await expect(ranking.locator('[aria-current="true"]')).toHaveCount(1);
 
     await ranking.getByRole('button', { name: 'Kembali ke nasional' }).click();
