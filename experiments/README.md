@@ -108,7 +108,7 @@ python -I -m unittest discover -s experiments/exp_b_replication -p "test_*.py" -
 docker compose -f experiments/env-3node/docker-compose.3node.yml up -d --wait
 docker compose -f experiments/env-3node/docker-compose.3node.yml exec -T cassandra-1 nodetool status
 
-# 3. Jalankan eksperimen (±10-20 menit); runner sendiri menghentikan/menyalakan cassandra-3
+# 3. Jalankan eksperimen (±1-3 menit; beban ukur ±20 detik); runner sendiri menghentikan/menyalakan cassandra-3
 uv --directory db run --locked python ../experiments/exp_b_replication/run_exp_b.py \
   --host 127.0.0.1 --port 9142 --reps 3
 

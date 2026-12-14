@@ -14,6 +14,7 @@ from exp_b_replication.run_exp_b import (  # noqa: E402
     GROUPS,
     Config,
     Record,
+    classify_error,
     count_states,
     evaluate_hypotheses,
     make_row,
@@ -130,6 +131,24 @@ class TestPureHelpers(unittest.TestCase):
         res = evaluate_hypotheses({}, {})
         assert res["H4_availability_2_of_3_nodes"]["all_100_pct"] is None
         assert res["H6_all_fails_with_one_node_down"]["all_attempts_failed"] is False
+
+
+class NoHostAvailable(Exception):  # driver wrapper: errors = {host: underlying exception}
+    def __init__(self, errors: dict[str, Exception]) -> None:
+        super().__init__("no host")
+        self.errors = errors
+
+
+class TestClassifyError(unittest.TestCase):
+    def test_plain_exception_uses_class_name(self) -> None:
+        assert classify_error(Unavailable("x")) == "Unavailable"
+
+    def test_wrapper_keeps_underlying_causes_sorted_and_unique(self) -> None:
+        exc = NoHostAvailable({"a": Unavailable("x"), "b": Unavailable("y"), "c": ValueError()})
+        assert classify_error(exc) == "NoHostAvailable(Unavailable|ValueError)"
+
+    def test_wrapper_without_errors_falls_back_to_name(self) -> None:
+        assert classify_error(NoHostAvailable({})) == "NoHostAvailable"
 
 
 class TestRunExperiment(unittest.TestCase):

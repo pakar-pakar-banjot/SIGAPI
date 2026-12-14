@@ -90,8 +90,16 @@ def count_states(nodes: Sequence[dict[str, str]]) -> dict[str, int]:
 
 
 def classify_error(exc: BaseException) -> str:
-    """Stable error label from the exception class name (no driver import needed)."""
-    return type(exc).__name__
+    """Stable error label from the exception class name (no driver import needed).
+
+    The driver wraps per-host failures in `NoHostAvailable(errors={host: exc})`; the wrapped
+    causes are kept (e.g. `NoHostAvailable(Unavailable)`) so H6 can be checked from the data.
+    """
+    name = type(exc).__name__
+    causes = getattr(exc, "errors", None)
+    if isinstance(causes, dict) and causes:
+        return f"{name}({'|'.join(sorted({type(e).__name__ for e in causes.values()}))})"
+    return name
 
 
 @dataclass
