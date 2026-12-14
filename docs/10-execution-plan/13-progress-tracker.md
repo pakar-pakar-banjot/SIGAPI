@@ -31,9 +31,9 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 10 / 10 / 10 | · | 4 / 4 / 4 | 0 / 0 / 2 | **29 / 29 / 31** |
 | Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 2 / 2 | 7 / 7 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **14 / 15 / 20** |
 | Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 3 / 3 / 5 | 0 / 0 / 2 | **21 / 21 / 25** |
-| Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 1 / 1 / 3 | 0 / 0 / 3 | **18 / 18 / 23** |
+| Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 2 / 2 / 3 | 0 / 0 / 3 | **19 / 19 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **7 / 7 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 8 / 8 / 18 | 0 / 0 / 10 | **89 / 90 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 9 / 9 / 18 | 0 / 0 / 10 | **90 / 91 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4, GATE-G5, GATE-G6.
 Menunggu persetujuan manusia: B-P4-002.
@@ -233,7 +233,7 @@ Menunggu persetujuan manusia: B-P4-002.
 ### P7 — Integration, Testing & Experiments
 
 - [x] **D-P7-001** E2E smoke test UI · R4 · bukti: PR #125, branch `d/D-P7-001-e2e-smoke-test`, 2026-12-14 (takeover finalisasi oleh Lanang atas izin Abigail/R4): `web/e2e/smoke.spec.ts` (6 tes) dan `web/playwright.config.ts` (dependensi dev `@playwright/test` 1.66.0, HD-14); perbaikan assertion peta tes #2 agar tidak bergantung pada banner `truncated: true` dan memverifikasi respons `GET /api/v1/detections` (HTTP 200, `features.length > 0`) + overlay Leaflet; `npm run e2e` di Chrome lulus di mode mock (6 passed, 17.5s) dan pada stack lokal nyata `http://127.0.0.1:8000` keyspace `nusafire_demo` via Vite `http://127.0.0.1:4173` (6 passed, 11.9s); `npm run lint`, `npm run format:check`, `npm test` (21 berkas/264 tes), `npm run build` semua lulus; `web/e2e/` diserahkan ke R2 untuk X-P7-901 · disetujui: tim 4/4 (Lanang (R1), Abi Funn (R2), Zita (R3), Abigail (R4)), 2026-12-14, offline di Stulo 17.00 WIB; dicatat Lanang (R1)
-- [ ] **D-P7-002** Review terminologi ilmiah, disclaimer, aksesibilitas · R4 · bukti: — · disetujui: —
+- [x] **D-P7-002** Review terminologi ilmiah, disclaimer, aksesibilitas · R4 · bukti: PR #133 (branch `d/D-P7-002-terminology-disclaimer-a11y`), 2026-12-14 (takeover oleh Lanang atas izin Abigail/R4): audit seluruh teks UI `web/` terhadap Charter §3, FR-G1/G2/G5, AC-08.2, AC-09.2, HD-08, HD-25; grep string UI 0 temuan kata "kebakaran"/"real-time" di luar `DISCLAIMER`/`LATENCY_NOTE`; perbaikan di `web/src/` (bantuan filter confidence & satelit, keterangan UTC `outside_count` per spek §9 G-5, konsistensi istilah "deteksi hotspot" pada label KPI/FRP/ranking/perbandingan/status, `rel="noopener noreferrer"` + teks aksesibel tab baru pada tautan FIRMS, komentar HD-25, test regresi 3 rute); `npm run lint`, `npm run format:check`, `npm test` (21 berkas/270 tes), `npm run build`, `npm run e2e` (6 passed), `pre-commit`, `task.py scope D-P7-002` semua lulus; daftar perbaikan + perbaikan diserahkan ke R2 untuk X-P7-902 · disetujui: Abigail (R4), 2026-12-14, via chat sesi Claude Code; menyetujui hasil PR #133 (merge 60e1ea7)
 - [ ] **D-P7-003** Hardening & perbaikan bug UI (time-box) · R4 · bukti: — · disetujui: —
 
 ### P8 — Documentation & Final Delivery

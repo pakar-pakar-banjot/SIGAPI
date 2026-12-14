@@ -71,7 +71,7 @@ function PeriodPanel({ title, period, result, retry, max }: PeriodPanelProps) {
             </div>
             {filters.province_code === null && (
               <div>
-                <dt>Provinsi aktif</dt>
+                <dt>Provinsi dengan deteksi hotspot</dt>
                 <dd>{formatNumber(summary.active_provinces)}</dd>
               </div>
             )}
