@@ -16,15 +16,19 @@ Cassandra edge-case notes (02-canonical-event-contract.md §13):
 
 from __future__ import annotations
 
+import time
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from cassandra import ConsistencyLevel
-from cassandra.cluster import Session
-from cassandra.query import BatchStatement, BatchType, PreparedStatement
+from cassandra import ConsistencyLevel, OperationTimedOut, WriteTimeout
+from cassandra.query import BatchStatement, BatchType
+
+if TYPE_CHECKING:
+    from cassandra.cluster import Session
+    from cassandra.query import PreparedStatement
 
 _MAX_PARTITION_BATCH_SIZE = 50
 _VALID_COVERAGE_STATUSES = frozenset({"COMPLETE", "INCOMPLETE_DAY", "OPEN"})
@@ -57,14 +61,20 @@ def _parse_datetime_utc(value: datetime | str) -> datetime:
 
 @dataclass(frozen=True)
 class WriterConfig:
-    """Configuration for CassandraWriter consistency and batching."""
+    """Configuration for CassandraWriter consistency, batching, and transient retries."""
 
     consistency_level: int = ConsistencyLevel.LOCAL_ONE
     batch_size: int = _MAX_PARTITION_BATCH_SIZE
+    max_write_retries: int = 3
+    retry_backoff_s: float = 0.5
 
     def __post_init__(self) -> None:
         if self.batch_size < 1:
             raise ValueError(f"batch_size must be >= 1 (got {self.batch_size})")
+        if self.max_write_retries < 0:
+            raise ValueError(f"max_write_retries must be >= 0 (got {self.max_write_retries})")
+        if self.retry_backoff_s < 0:
+            raise ValueError(f"retry_backoff_s must be >= 0 (got {self.retry_backoff_s})")
 
 
 class CassandraWriter:
@@ -236,6 +246,21 @@ class CassandraWriter:
             """,
         )
 
+    def _execute_write_with_retry(self, query: Any, params: Any = None) -> Any:
+        """Execute an idempotent write with bounded backoff on transient write timeouts."""
+        attempts = self._config.max_write_retries + 1
+        for attempt in range(attempts):
+            try:
+                if params is None:
+                    return self._session.execute(query)
+                return self._session.execute(query, params)
+            except (WriteTimeout, OperationTimedOut):
+                if attempt + 1 >= attempts:
+                    raise
+                delay = self._config.retry_backoff_s * (2**attempt)
+                if delay > 0:
+                    time.sleep(delay)
+
     def _execute_partition_batch(
         self, stmt: PreparedStatement, params_list: list[tuple[Any, ...]]
     ) -> None:
@@ -243,13 +268,13 @@ class CassandraWriter:
         if not params_list:
             return
         if len(params_list) == 1:
-            self._session.execute(stmt, params_list[0])
+            self._execute_write_with_retry(stmt, params_list[0])
             return
         chunk_size = self._config.batch_size
         for i in range(0, len(params_list), chunk_size):
             chunk = params_list[i : i + chunk_size]
             if len(chunk) == 1:
-                self._session.execute(stmt, chunk[0])
+                self._execute_write_with_retry(stmt, chunk[0])
                 continue
             batch = BatchStatement(
                 batch_type=BatchType.UNLOGGED,
@@ -257,7 +282,7 @@ class CassandraWriter:
             )
             for params in chunk:
                 batch.add(stmt, params)
-            self._session.execute(batch)
+            self._execute_write_with_retry(batch)
 
     def write_events(self, events: Iterable[dict[str, Any]]) -> dict[str, int]:
         """Alias for upsert_events matching task card interface."""

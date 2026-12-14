@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from cassandra import ConsistencyLevel
+from cassandra import ConsistencyLevel, WriteTimeout, WriteType
 from cassandra.query import BatchStatement, BatchType, PreparedStatement
 from sigapi_db import CassandraWriter, WriterConfig
 
@@ -41,6 +41,7 @@ class _FakeSession:
         self.detail_rows_by_partition: dict[tuple[str, date], list[Any]] = {}
         self.outside_rows: list[Any] = []
         self.source_status_rows: list[Any] = []
+        self.fail_next_writes: list[BaseException] = []
 
     def prepare(self, cql: str) -> _FakePrepared:
         qid = f"q{len(self.prepared)}".encode()
@@ -50,6 +51,11 @@ class _FakeSession:
         return stmt
 
     def execute(self, query: Any, params: Any = None) -> list[Any]:
+        if self.fail_next_writes and (
+            isinstance(query, BatchStatement)
+            or (isinstance(query, _FakePrepared) and "INSERT INTO" in query.cql)
+        ):
+            raise self.fail_next_writes.pop(0)
         self.executed.append((query, params))
         if isinstance(query, _FakePrepared):
             if "FROM detections_by_source_date" in query.cql:
@@ -433,3 +439,32 @@ def test_upsert_source_status_keeps_latest_acq_monotonic() -> None:
     assert len(upsert_calls) == 1
     assert upsert_calls[0][4] == "ok"
     assert upsert_calls[0][5] == datetime(2026, 10, 22, 12, 0, tzinfo=UTC)
+
+
+def _timeout() -> WriteTimeout:
+    return WriteTimeout("timeout", write_type=WriteType.SIMPLE)
+
+
+def test_execute_write_retries_transient_timeout_then_succeeds() -> None:
+    session = _FakeSession()
+    session.fail_next_writes = [_timeout(), _timeout()]
+    writer = CassandraWriter(session, config=WriterConfig(retry_backoff_s=0))
+    writer._execute_write_with_retry(writer._prepared["upsert_source_status"], ("a",))
+    assert session.fail_next_writes == []
+    assert len(session.executed) >= 1
+
+
+def test_execute_write_raises_after_retries_exhausted() -> None:
+    session = _FakeSession()
+    session.fail_next_writes = [_timeout() for _ in range(4)]
+    writer = CassandraWriter(session, config=WriterConfig(max_write_retries=2, retry_backoff_s=0))
+    with pytest.raises(WriteTimeout):
+        writer._execute_write_with_retry(writer._prepared["upsert_source_status"], ("a",))
+    assert len(session.fail_next_writes) == 1  # 3 attempts consumed
+
+
+def test_writer_config_rejects_negative_retry_settings() -> None:
+    with pytest.raises(ValueError, match="max_write_retries"):
+        WriterConfig(max_write_retries=-1)
+    with pytest.raises(ValueError, match="retry_backoff_s"):
+        WriterConfig(retry_backoff_s=-0.1)
