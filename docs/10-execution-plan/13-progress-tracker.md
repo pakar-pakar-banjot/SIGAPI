@@ -29,14 +29,14 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 | Bagian | P1 | P2 | P3 | P4 | P5 | P6 | P7 | P8 | Semua |
 |---|---|---|---|---|---|---|---|---|---|
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 10 / 10 / 10 | · | 0 / 0 / 4 | 0 / 0 / 2 | **25 / 25 / 31** |
-| Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 1 / 2 | 7 / 7 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **14 / 14 / 20** |
+| Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 2 / 2 | 7 / 7 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **14 / 15 / 20** |
 | Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 0 / 0 / 5 | 0 / 0 / 2 | **18 / 18 / 25** |
 | Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 0 / 0 / 3 | 0 / 0 / 3 | **17 / 17 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **7 / 7 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 10 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **81 / 81 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **81 / 82 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4, GATE-G5, GATE-G6.
-Menunggu persetujuan manusia: tidak ada.
+Menunggu persetujuan manusia: B-P4-002.
 <!-- progress:summary:end -->
 
 ## Gerbang
@@ -125,7 +125,7 @@ Menunggu persetujuan manusia: tidak ada.
 ### P4 — Development Harness
 
 - [x] **B-P4-001** Konfigurasi Cassandra single-node untuk dev · R2 · bukti: db/docker/, db/scripts/, db/README.md; wait-for-cassandra.sh exit 0 (63s), Heap 1024.00 MB, cqlsh describe keyspaces OK (2026-11-26) · disetujui: Zita (R3), 2026-11-29, approve PR #21 di GitHub
-- [ ] **B-P4-002** Smoke test 3 node di laptop (dokumen 07 §4) (Should) · R2 · bukti: — · disetujui: —
+- [x] **B-P4-002** Smoke test 3 node di laptop (dokumen 07 §4) (Should) · R2 · bukti: branch `b/B-P4-002-three-node-smoke-test` (2026-12-14, dikerjakan Lanang/R1 atas delegasi Abi Funn/R2): `experiments/env-3node/docker-compose.3node.yml` + `SMOKE.md`; WSL2 8,73 GiB / 6 CPU; startup berurutan 3 node `cassandra:5.0.9` 288,5s → 3/3 `UN`; beban tulis sampel 610s (>10 mnt, 3.040 baris, RF=3 `LOCAL_QUORUM`), puncak memori 4,51 GiB (sisa 4,22 GiB ≥ 1 GB), `RestartCount=0`, `OOMKilled=false`; stop `cassandra-3` (`DN`) → start pulih 3/3 `UN` dalam 29,8s; 4 `WriteTimeout` sementara dicatat untuk `B-P7-003` · disetujui: —
 
 ### P5 — ETL & Cassandra Implementation
 
