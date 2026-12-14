@@ -1,0 +1,227 @@
+{
+  "cells": {
+    "S1|LOCAL_ONE|read": {
+      "errors": {},
+      "failed": 0,
+      "latency_ms": {
+        "mean": 3.235,
+        "p50": 3.141,
+        "p95": 4.736,
+        "p99": 5.745
+      },
+      "n": 600,
+      "ok": 600,
+      "success_rate_pct": 100.0
+    },
+    "S1|LOCAL_ONE|write": {
+      "errors": {},
+      "failed": 0,
+      "latency_ms": {
+        "mean": 1.43,
+        "p50": 1.077,
+        "p95": 2.651,
+        "p99": 3.085
+      },
+      "n": 300,
+      "ok": 300,
+      "success_rate_pct": 100.0
+    },
+    "S1|LOCAL_QUORUM|read": {
+      "errors": {},
+      "failed": 0,
+      "latency_ms": {
+        "mean": 5.085,
+        "p50": 4.539,
+        "p95": 7.688,
+        "p99": 11.975
+      },
+      "n": 600,
+      "ok": 600,
+      "success_rate_pct": 100.0
+    },
+    "S1|LOCAL_QUORUM|write": {
+      "errors": {},
+      "failed": 0,
+      "latency_ms": {
+        "mean": 3.464,
+        "p50": 3.186,
+        "p95": 5.082,
+        "p99": 7.263
+      },
+      "n": 300,
+      "ok": 300,
+      "success_rate_pct": 100.0
+    },
+    "S2|ALL|read": {
+      "errors": {
+        "NoHostAvailable": 20
+      },
+      "failed": 20,
+      "n": 20,
+      "ok": 0,
+      "success_rate_pct": 0.0
+    },
+    "S2|ALL|write": {
+      "errors": {
+        "NoHostAvailable": 20
+      },
+      "failed": 20,
+      "n": 20,
+      "ok": 0,
+      "success_rate_pct": 0.0
+    },
+    "S2|LOCAL_ONE|read": {
+      "errors": {},
+      "failed": 0,
+      "latency_ms": {
+        "mean": 4.758,
+        "p50": 4.602,
+        "p95": 6.287,
+        "p99": 10.001
+      },
+      "n": 600,
+      "ok": 600,
+      "success_rate_pct": 100.0
+    },
+    "S2|LOCAL_ONE|write": {
+      "errors": {},
+      "failed": 0,
+      "latency_ms": {
+        "mean": 1.572,
+        "p50": 1.378,
+        "p95": 2.767,
+        "p99": 4.88
+      },
+      "n": 300,
+      "ok": 300,
+      "success_rate_pct": 100.0
+    },
+    "S2|LOCAL_QUORUM|read": {
+      "errors": {},
+      "failed": 0,
+      "latency_ms": {
+        "mean": 5.876,
+        "p50": 4.935,
+        "p95": 9.016,
+        "p99": 20.961
+      },
+      "n": 600,
+      "ok": 600,
+      "success_rate_pct": 100.0
+    },
+    "S2|LOCAL_QUORUM|write": {
+      "errors": {},
+      "failed": 0,
+      "latency_ms": {
+        "mean": 4.652,
+        "p50": 3.888,
+        "p95": 7.38,
+        "p99": 26.729
+      },
+      "n": 300,
+      "ok": 300,
+      "success_rate_pct": 100.0
+    }
+  },
+  "config": {
+    "all_attempts": 20,
+    "reads_per_rep": 200,
+    "reps": 3,
+    "seed_rows": 10000,
+    "warmup": 100,
+    "writes_per_rep": 100
+  },
+  "hypotheses": {
+    "H4_availability_2_of_3_nodes": {
+      "all_100_pct": true,
+      "success_rates_pct": [
+        100.0,
+        100.0,
+        100.0,
+        100.0
+      ]
+    },
+    "H5_latency_quorum_vs_one": {
+      "read": {
+        "p95_local_one_ms": 4.736,
+        "p95_local_quorum_ms": 7.688,
+        "quorum_higher": true
+      },
+      "write": {
+        "p95_local_one_ms": 2.651,
+        "p95_local_quorum_ms": 5.082,
+        "quorum_higher": true
+      }
+    },
+    "H5_read_after_write": {
+      "by_write_cl": {
+        "LOCAL_ONE": {
+          "errors_at_ALL": 0,
+          "errors_at_LOCAL_QUORUM": 0,
+          "found_at_ALL": 300,
+          "found_at_LOCAL_QUORUM": 300,
+          "missing_at_ALL": 0,
+          "missing_at_LOCAL_QUORUM": 0,
+          "rows_written": 300
+        },
+        "LOCAL_QUORUM": {
+          "errors_at_ALL": 0,
+          "errors_at_LOCAL_QUORUM": 0,
+          "found_at_ALL": 300,
+          "found_at_LOCAL_QUORUM": 300,
+          "missing_at_ALL": 0,
+          "missing_at_LOCAL_QUORUM": 0,
+          "rows_written": 300
+        }
+      },
+      "recovered_3_of_3": true
+    },
+    "H6_all_fails_with_one_node_down": {
+      "all_attempts_failed": true,
+      "error_types": [
+        "NoHostAvailable"
+      ]
+    }
+  },
+  "memory_snapshots": {
+    "S1": {
+      "sigapi-exp-3node-cassandra-1-1": "1.727GiB / 2GiB",
+      "sigapi-exp-3node-cassandra-2-1": "1.625GiB / 2GiB",
+      "sigapi-exp-3node-cassandra-3-1": "1.633GiB / 2GiB"
+    },
+    "S2": {
+      "sigapi-exp-3node-cassandra-1-1": "1.737GiB / 2GiB",
+      "sigapi-exp-3node-cassandra-2-1": "1.62GiB / 2GiB"
+    },
+    "S3": {
+      "sigapi-exp-3node-cassandra-1-1": "1.742GiB / 2GiB",
+      "sigapi-exp-3node-cassandra-2-1": "1.626GiB / 2GiB",
+      "sigapi-exp-3node-cassandra-3-1": "1.618GiB / 2GiB"
+    }
+  },
+  "recovery_seconds": 9.8,
+  "rows_in_table_after": 11300,
+  "verification": {
+    "by_write_cl": {
+      "LOCAL_ONE": {
+        "errors_at_ALL": 0,
+        "errors_at_LOCAL_QUORUM": 0,
+        "found_at_ALL": 300,
+        "found_at_LOCAL_QUORUM": 300,
+        "missing_at_ALL": 0,
+        "missing_at_LOCAL_QUORUM": 0,
+        "rows_written": 300
+      },
+      "LOCAL_QUORUM": {
+        "errors_at_ALL": 0,
+        "errors_at_LOCAL_QUORUM": 0,
+        "found_at_ALL": 300,
+        "found_at_LOCAL_QUORUM": 300,
+        "missing_at_ALL": 0,
+        "missing_at_LOCAL_QUORUM": 0,
+        "rows_written": 300
+      }
+    },
+    "recovered_3_of_3": true
+  }
+}
