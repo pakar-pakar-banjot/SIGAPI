@@ -22,6 +22,14 @@ class Sink(Protocol):
 
     def upsert_events(self, events: list[dict]) -> None: ...
 
+    def delete_events_for_source_date(
+        self,
+        satellite: str,
+        source_acq_date_utc: date,
+        *,
+        processing_level: str | None = None,
+    ) -> int: ...
+
     def recompute_aggregates(self, satellite: str, local_dates: Iterable[date]) -> None: ...
 
     def upsert_coverage(self, records: list[dict]) -> None: ...
@@ -49,6 +57,17 @@ class CassandraSink:
 
     def upsert_events(self, events: list[dict]) -> None:
         self._writer.upsert_events(events)
+
+    def delete_events_for_source_date(
+        self,
+        satellite: str,
+        source_acq_date_utc: date,
+        *,
+        processing_level: str | None = None,
+    ) -> int:
+        return self._writer.delete_events_for_source_date(
+            satellite, source_acq_date_utc, processing_level=processing_level
+        )
 
     def recompute_aggregates(self, satellite: str, local_dates: Iterable[date]) -> None:
         self._aggregates.recompute_aggregates(satellite, local_dates)

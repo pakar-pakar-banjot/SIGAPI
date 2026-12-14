@@ -125,7 +125,7 @@ CASSANDRA_HOSTS=127.0.0.1 uv run --project pipeline python -m sigapi_pipeline ba
 Semua mode memakai jalur S2–S8 yang sama (`sigapi_pipeline.run`) dan satu perintah CLI:
 
 ```
-python -m sigapi_pipeline {backfill,replay-poll,poll} ...
+python -m sigapi_pipeline {backfill,replay-poll,poll,reconcile,dq-report} ...
 ```
 
 ### 1. `backfill` — Muat rentang tanggal UTC (arsip SP & NRT)
@@ -209,6 +209,40 @@ Perilaku penting ([03-etl-spec §5](../docs/03-specs/data/03-etl-spec.md#5-mode-
   Setelah database diganti atau dikosongkan, hapus file ini agar poller memuat ulang jendela 5 hari.
 - **Jalankan hanya satu poller per database.** Cara menjalankan lewat container Docker sama dengan
   contoh `backfill` di atas, cukup ganti perintah akhir menjadi `poll` (atau `poll --once`).
+
+### 4. `reconcile` — Rekonsiliasi NRT→SP manual (HD-10, HD-27)
+
+```
+python -m sigapi_pipeline reconcile --satellite N20|N21 --from YYYY-MM-DD --to YYYY-MM-DD [--new-sp-end YYYY-MM-DD] [--confirm-delete-nrt]
+```
+
+Digunakan secara manual ketika arsip **Standard Processing (SP)** NASA FIRMS terbit untuk tanggal
+UTC yang sebelumnya sudah berisi data **NRT** ([04-nrt-vs-sp-and-latency §2](../docs/01-dataset/04-nrt-vs-sp-and-latency.md#2-aturan-tumpang-tindih-nrtsp-yang-diusulkan-keputusan-hd-10),
+[03-etl-spec §13](../docs/03-specs/data/03-etl-spec.md#13-source-adapter-oq-28-dan-masukan-untuk-tugas-lain)).
+
+| Opsi | Default | Keterangan |
+|---|---|---|
+| `--satellite` | *(wajib)* | `N20` atau `N21` (satu satelit per perintah agar penghapusan eksplisit). |
+| `--from` | *(wajib)* | Tanggal UTC awal rentang yang diganti dari NRT ke SP. |
+| `--to` | *(wajib)* | Tanggal UTC akhir (inklusif; wajib `< hari ini UTC`). |
+| `--new-sp-end` | `max(SP_END saat ini, --to)` | Nilai baru `SP_END_DATE_<SAT>` yang dicatat ke `metadata_registry` hanya setelah seluruh unit SP berhasil. |
+| `--confirm-delete-nrt` | nonaktif (**dry-run**) | Penjaga operasi destruktif (**HD-27**): tanpa flag ini, perintah hanya memvalidasi rentang/batas/versi dan mencetak rencana tanpa memanggil API, tanpa menghapus NRT, dan tanpa menulis ke Cassandra. |
+
+Perilaku penting:
+- **Aman saat gagal S2–S6:** setiap unit 5 hari SP (`[from, to]`, tidak menyentuh tanggal di luar
+  rentang) diunduh/dipakai dari raw zone, divalidasi (S3), ditransformasi (S4), dideduplikasi (S5),
+  dipisahkan wilayahnya (S6), dan dicek invarian akuntansinya **sebelum** satu pun baris NRT dihapus.
+- **Penggantian per tanggal UTC (HD-10):** pada tahap S7, pipeline menghapus baris
+  `processing_level='NRT'` untuk tiap tanggal UTC di unit lewat `delete_events_for_source_date`
+  (tidak pernah menghapus baris SP atau tanggal di luar unit), memuat event SP, menghitung ulang
+  agregat untuk tanggal lokal `[start, end + 1]` (mencakup deteksi malam lintas tengah malam lokal
+  dengan pembersihan baris nol), memperbarui `incomplete_days`, dan mengganti `daily_outside_counts`
+  dari file SP (termasuk `veg_outside_count` untuk `type=0`).
+- **Idempoten & eksklusif:** memegang `backfill.lock` (ETL-01), mencatat warning `NRT_TO_SP_RECONCILE`
+  di run log, dan aman diulang bila terputus (run ulang membaca file SP dari raw zone dengan `0`
+  transaksi API dan `0` baris NRT tersisa).
+- **Setelah selesai:** perbarui `SP_END_DATE_N20` / `SP_END_DATE_N21` di `.env` (dan konfigurasi
+  deploy) agar `backfill` dan `poll` berikutnya mengikuti batas SP baru (ETL-02).
 
 ### Ringkasan exit code CLI
 
