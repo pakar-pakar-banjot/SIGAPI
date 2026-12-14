@@ -1,0 +1,152 @@
+=== v1_daily (sigapi_exp_partition.exp_v1_daily) ===
+Total number of tables: 1
+----------------
+Keyspace: sigapi_exp_partition
+	Read Count: 0
+	Read Latency: NaN ms
+	Write Count: 426099
+	Write Latency: 0.058222234738875236 ms
+	Pending Flushes: 0
+		Table: exp_v1_daily
+		SSTable count: 1
+		Old SSTable count: 0
+		Max SSTable size: 17.961MiB
+		Space used (live): 18833504
+		Space used (total): 18833504
+		Space used by snapshots (total): 0
+		Off heap memory used (total): 25552
+		SSTable Compression Ratio: 0.35796
+		Number of partitions (estimate): 47
+		Memtable cell count: 0
+		Memtable data size: 0
+		Memtable off heap memory used: 0
+		Memtable switch count: 6
+		Speculative retries: 0
+		Local read count: 0
+		Local read latency: NaN ms
+		Local write count: 142033
+		Local write latency: 0.071 ms
+		Local read/write ratio: 0.00000
+		Pending flushes: 0
+		Percent repaired: 0.0
+		Bytes repaired: 0B
+		Bytes unrepaired: 49.710MiB
+		Bytes pending repair: 0B
+		Bloom filter false positives: 0
+		Bloom filter false ratio: 0.00000
+		Bloom filter space used: 72
+		Bloom filter off heap memory used: 64
+		Index summary off heap memory used: 24
+		Compression metadata off heap memory used: 25464
+		Compacted partition minimum bytes: 373
+		Compacted partition maximum bytes: 4866323
+		Compacted partition mean bytes: 1203966
+		Average live cells per slice (last five minutes): NaN
+		Maximum live cells per slice (last five minutes): 0
+		Average tombstones per slice (last five minutes): NaN
+		Maximum tombstones per slice (last five minutes): 0
+		Droppable tombstone ratio: 0.00000
+
+----------------
+
+=== v2_monthly (sigapi_exp_partition.exp_v2_monthly) ===
+Total number of tables: 1
+----------------
+Keyspace: sigapi_exp_partition
+	Read Count: 0
+	Read Latency: NaN ms
+	Write Count: 426099
+	Write Latency: 0.058222234738875236 ms
+	Pending Flushes: 0
+		Table: exp_v2_monthly
+		SSTable count: 1
+		Old SSTable count: 0
+		Max SSTable size: 18.022MiB
+		Space used (live): 18897428
+		Space used (total): 18897428
+		Space used by snapshots (total): 0
+		Off heap memory used (total): 25851
+		SSTable Compression Ratio: 0.35418
+		Number of partitions (estimate): 2
+		Memtable cell count: 0
+		Memtable data size: 0
+		Memtable off heap memory used: 0
+		Memtable switch count: 10
+		Speculative retries: 0
+		Local read count: 0
+		Local read latency: NaN ms
+		Local write count: 142033
+		Local write latency: 0.087 ms
+		Local read/write ratio: 0.00000
+		Pending flushes: 0
+		Percent repaired: 0.0
+		Bytes repaired: 0B
+		Bytes unrepaired: 50.392MiB
+		Bytes pending repair: 0B
+		Bloom filter false positives: 0
+		Bloom filter false ratio: 0.00000
+		Bloom filter space used: 16
+		Bloom filter off heap memory used: 8
+		Index summary off heap memory used: 27
+		Compression metadata off heap memory used: 25816
+		Compacted partition minimum bytes: 42511
+		Compacted partition maximum bytes: 62479625
+		Compacted partition mean bytes: 31265319
+		Average live cells per slice (last five minutes): NaN
+		Maximum live cells per slice (last five minutes): 0
+		Average tombstones per slice (last five minutes): NaN
+		Maximum tombstones per slice (last five minutes): 0
+		Droppable tombstone ratio: 0.00000
+
+----------------
+
+=== v3_bucketed (sigapi_exp_partition.exp_v3_bucketed) ===
+Total number of tables: 1
+----------------
+Keyspace: sigapi_exp_partition
+	Read Count: 0
+	Read Latency: NaN ms
+	Write Count: 426099
+	Write Latency: 0.058222234738875236 ms
+	Pending Flushes: 0
+		Table: exp_v3_bucketed
+		SSTable count: 1
+		Old SSTable count: 0
+		Max SSTable size: 19.071MiB
+		Space used (live): 19997306
+		Space used (total): 19997306
+		Space used by snapshots (total): 0
+		Off heap memory used (total): 25874
+		SSTable Compression Ratio: 0.37494
+		Number of partitions (estimate): 16
+		Memtable cell count: 0
+		Memtable data size: 0
+		Memtable off heap memory used: 0
+		Memtable switch count: 9
+		Speculative retries: 0
+		Local read count: 0
+		Local read latency: NaN ms
+		Local write count: 142033
+		Local write latency: 0.029 ms
+		Local read/write ratio: 0.00000
+		Pending flushes: 0
+		Percent repaired: 0.0
+		Bytes repaired: 0B
+		Bytes unrepaired: 50.397MiB
+		Bytes pending repair: 0B
+		Bloom filter false positives: 0
+		Bloom filter false ratio: 0.00000
+		Bloom filter space used: 32
+		Bloom filter off heap memory used: 24
+		Index summary off heap memory used: 34
+		Compression metadata off heap memory used: 25816
+		Compacted partition minimum bytes: 3974
+		Compacted partition maximum bytes: 7007506
+		Compacted partition mean bytes: 3506796
+		Average live cells per slice (last five minutes): NaN
+		Maximum live cells per slice (last five minutes): 0
+		Average tombstones per slice (last five minutes): NaN
+		Maximum tombstones per slice (last five minutes): 0
+		Droppable tombstone ratio: 0.00000
+
+----------------
