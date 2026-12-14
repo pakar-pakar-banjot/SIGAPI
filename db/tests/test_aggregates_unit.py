@@ -7,7 +7,8 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from sigapi_db import PROVINCE_CODES, AggregateBuilder, frp_to_bin
+from cassandra import WriteTimeout, WriteType
+from sigapi_db import PROVINCE_CODES, AggregateBuilder, WriterConfig, frp_to_bin
 
 
 class _FakePrepared:
@@ -232,3 +233,51 @@ def test_full_rebuild_validates_date_order() -> None:
     builder = AggregateBuilder(session, province_codes=("62",))
     with pytest.raises(ValueError, match="date_to"):
         builder.full_rebuild("2026-10-25", "2026-10-20")
+
+
+def test_recompute_aggregates_excludes_nrt_type0_from_veg_count() -> None:
+    session = _FakeAggSession()
+    d = date(2026, 10, 22)
+    session.detail[("62", d)] = [
+        SimpleNamespace(
+            satellite="N20", confidence_raw="n", processing_level="NRT", type=0, frp=20.0
+        ),
+        SimpleNamespace(
+            satellite="N20", confidence_raw="n", processing_level="NRT", type=None, frp=15.0
+        ),
+    ]
+    builder = AggregateBuilder(session, province_codes=("62",))
+    builder.recompute_aggregates("N20", [d])
+    row = session.daily_prov[("2026-10", d, "62", "N20", "n")]
+    assert row["detection_count"] == 2
+    assert row["veg_detection_count"] == 0
+
+
+def test_recompute_aggregates_retries_a_timed_out_write() -> None:
+    class _FlakyAggSession(_FakeAggSession):
+        def __init__(self) -> None:
+            super().__init__()
+            self.timeouts_left = 1
+            self.write_attempts = 0
+
+        def execute(self, query: Any, params: Any = None) -> list[Any]:
+            if "INSERT INTO daily_province_aggregates" in query.cql:
+                self.write_attempts += 1
+                if self.timeouts_left:
+                    self.timeouts_left -= 1
+                    raise WriteTimeout("timeout", write_type=WriteType.SIMPLE)
+            return super().execute(query, params)
+
+    session = _FlakyAggSession()
+    d = date(2026, 10, 22)
+    session.detail[("62", d)] = [
+        SimpleNamespace(
+            satellite="N20", confidence_raw="n", processing_level="SP", type=0, frp=20.0
+        )
+    ]
+    builder = AggregateBuilder(
+        session, province_codes=("62",), config=WriterConfig(retry_backoff_s=0)
+    )
+    builder.recompute_aggregates("N20", [d])
+    assert session.write_attempts == 2  # 1 timeout + 1 success
+    assert session.daily_prov[("2026-10", d, "62", "N20", "n")]["detection_count"] == 1

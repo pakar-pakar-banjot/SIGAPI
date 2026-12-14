@@ -15,12 +15,18 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from cassandra.cluster import Session
-from cassandra.query import PreparedStatement
+from sigapi_db.writer import (
+    WriterConfig,
+    _parse_date,
+    _parse_datetime_utc,
+    execute_write_with_retry,
+)
 
-from sigapi_db.writer import WriterConfig, _parse_date, _parse_datetime_utc
+if TYPE_CHECKING:
+    from cassandra.cluster import Session
+    from cassandra.query import PreparedStatement
 
 # Canonical 38 BIG province codes (docs/03-specs/data/samples/canonical_event.py)
 PROVINCE_CODES: tuple[str, ...] = (
@@ -88,6 +94,10 @@ class AggregateBuilder:
         self._province_codes = tuple(province_codes)
         self._prepared: dict[str, PreparedStatement] = {}
         self._prepare_statements()
+
+    def _write(self, query: Any, params: Any = None) -> Any:
+        """Idempotent write with bounded retry on transient timeouts (see `execute_write_with_retry`)."""
+        return execute_write_with_retry(self._session, self._config, query, params)
 
     def _prepare(self, name: str, cql: str) -> PreparedStatement:
         stmt = self._session.prepare(cql)
@@ -290,7 +300,7 @@ class AggregateBuilder:
             existing_provs_for_date = {prov for prov, _ in existing_daily_keys}
 
             for (prov, conf), bucket in daily_buckets.items():
-                self._session.execute(
+                self._write(
                     self._prepared["upsert_daily_prov"],
                     (
                         loc_month,
@@ -307,7 +317,7 @@ class AggregateBuilder:
                 daily_written += 1
 
             for stale_prov, stale_conf in existing_daily_keys - set(daily_buckets):
-                self._session.execute(
+                self._write(
                     self._prepared["delete_daily_prov"],
                     (loc_month, loc_date, stale_prov, satellite, stale_conf),
                 )
@@ -324,14 +334,14 @@ class AggregateBuilder:
             }
 
             for (prov, conf, fbin), (cnt, veg_cnt) in hist_buckets.items():
-                self._session.execute(
+                self._write(
                     self._prepared["upsert_hist"],
                     (loc_month, loc_date, prov, satellite, conf, fbin, cnt, veg_cnt, now_utc),
                 )
                 hist_written += 1
 
             for stale_prov, stale_conf, stale_bin in existing_hist_keys - set(hist_buckets):
-                self._session.execute(
+                self._write(
                     self._prepared["delete_hist"],
                     (loc_month, loc_date, stale_prov, satellite, stale_conf, stale_bin),
                 )
@@ -434,7 +444,7 @@ class AggregateBuilder:
         new_confs: set[str] = set()
         for conf, bucket in buckets_by_conf.items():
             if bucket.detection_count > 0:
-                self._session.execute(
+                self._write(
                     self._prepared["upsert_timeline"],
                     (
                         scope_key,
@@ -452,7 +462,7 @@ class AggregateBuilder:
                 written += 1
 
         for stale_conf in existing_confs - new_confs:
-            self._session.execute(
+            self._write(
                 self._prepared["delete_timeline"],
                 (scope_key, granularity, period_start, satellite, stale_conf),
             )
@@ -487,7 +497,7 @@ class AggregateBuilder:
             new_max = d_max if new_max is None else max(new_max, d_max)
 
         new_updated = now_utc if existing_updated is None else max(existing_updated, now_utc)
-        self._session.execute(
+        self._write(
             self._prepared["upsert_system_meta"],
             (new_min, new_max, new_updated, now_utc),
         )

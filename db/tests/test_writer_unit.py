@@ -7,9 +7,10 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from cassandra import ConsistencyLevel
+from cassandra import ConsistencyLevel, OperationTimedOut, WriteTimeout, WriteType
 from cassandra.query import BatchStatement, BatchType, PreparedStatement
 from sigapi_db import CassandraWriter, WriterConfig
+from sigapi_db.writer import execute_write_with_retry
 
 
 class _FakeBound:
@@ -41,6 +42,7 @@ class _FakeSession:
         self.detail_rows_by_partition: dict[tuple[str, date], list[Any]] = {}
         self.outside_rows: list[Any] = []
         self.source_status_rows: list[Any] = []
+        self.fail_next_writes: list[BaseException] = []
 
     def prepare(self, cql: str) -> _FakePrepared:
         qid = f"q{len(self.prepared)}".encode()
@@ -50,6 +52,11 @@ class _FakeSession:
         return stmt
 
     def execute(self, query: Any, params: Any = None) -> list[Any]:
+        if self.fail_next_writes and (
+            isinstance(query, BatchStatement)
+            or (isinstance(query, _FakePrepared) and "INSERT INTO" in query.cql)
+        ):
+            raise self.fail_next_writes.pop(0)
         self.executed.append((query, params))
         if isinstance(query, _FakePrepared):
             if "FROM detections_by_source_date" in query.cql:
@@ -433,3 +440,110 @@ def test_upsert_source_status_keeps_latest_acq_monotonic() -> None:
     assert len(upsert_calls) == 1
     assert upsert_calls[0][4] == "ok"
     assert upsert_calls[0][5] == datetime(2026, 10, 22, 12, 0, tzinfo=UTC)
+
+
+def _timeout() -> WriteTimeout:
+    return WriteTimeout("timeout", write_type=WriteType.SIMPLE)
+
+
+class _FlakySession:
+    """Raises the queued errors one per call, then returns 'ok'. Counts every call."""
+
+    def __init__(self, errors: list[BaseException]) -> None:
+        self.errors = list(errors)
+        self.calls = 0
+
+    def execute(self, query: Any, params: Any = None) -> str:
+        self.calls += 1
+        if self.errors:
+            raise self.errors.pop(0)
+        return "ok"
+
+
+@pytest.fixture
+def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    recorded: list[float] = []
+    monkeypatch.setattr("sigapi_db.writer.time.sleep", recorded.append)
+    return recorded
+
+
+def test_retry_backs_off_exponentially_then_succeeds(sleeps: list[float]) -> None:
+    session = _FlakySession([_timeout(), _timeout()])
+    config = WriterConfig(max_write_retries=3, retry_backoff_s=0.5)
+    assert execute_write_with_retry(session, config, "q", ("p",)) == "ok"
+    assert session.calls == 3
+    assert sleeps == [0.5, 1.0]
+
+
+def test_retry_raises_after_max_retries_exhausted(sleeps: list[float]) -> None:
+    session = _FlakySession([_timeout() for _ in range(5)])
+    config = WriterConfig(max_write_retries=2, retry_backoff_s=0.5)
+    with pytest.raises(WriteTimeout):
+        execute_write_with_retry(session, config, "q")
+    assert session.calls == 3  # 1 attempt + 2 retries
+    assert sleeps == [0.5, 1.0]
+
+
+def test_retry_also_covers_operation_timed_out(sleeps: list[float]) -> None:
+    session = _FlakySession([OperationTimedOut()])
+    execute_write_with_retry(session, WriterConfig(retry_backoff_s=0.1), "q")
+    assert session.calls == 2
+    assert sleeps == [0.1]
+
+
+def test_retry_does_not_retry_other_errors(sleeps: list[float]) -> None:
+    session = _FlakySession([ValueError("bad row")])
+    with pytest.raises(ValueError, match="bad row"):
+        execute_write_with_retry(session, WriterConfig(), "q")
+    assert session.calls == 1
+    assert sleeps == []
+
+
+def test_retry_disabled_when_max_write_retries_is_zero(sleeps: list[float]) -> None:
+    session = _FlakySession([_timeout()])
+    with pytest.raises(WriteTimeout):
+        execute_write_with_retry(session, WriterConfig(max_write_retries=0), "q")
+    assert session.calls == 1
+    assert sleeps == []
+
+
+def test_write_events_retries_a_timed_out_insert(sleeps: list[float]) -> None:
+    session = _FakeSession()
+    session.fail_next_writes = [_timeout()]
+    writer = CassandraWriter(session, config=WriterConfig(retry_backoff_s=0.5))
+    res = writer.write_events([_sample_event(detection_id="a" * 64, province_code="62", frp=12.5)])
+    assert res["written"] == 1
+    assert session.fail_next_writes == []
+    assert sleeps == [0.5]
+    inserted = [
+        q.cql
+        for q, _ in session.executed
+        if isinstance(q, _FakePrepared) and "INSERT INTO detections_by_province_date" in q.cql
+    ]
+    assert len(inserted) == 1
+
+
+def test_record_run_retries_a_timed_out_insert(sleeps: list[float]) -> None:
+    session = _FakeSession()
+    session.fail_next_writes = [_timeout(), _timeout()]
+    writer = CassandraWriter(session, config=WriterConfig(retry_backoff_s=0.5))
+    writer.record_run(
+        {
+            "run_id": "run-retry",
+            "started_at_utc": "2026-10-22T08:00:00Z",
+            "mode": "incremental",
+            "source_id": "VIIRS_NOAA20_NRT",
+            "processing_level": "NRT",
+            "satellite": "N20",
+            "status": "SUCCESS",
+        }
+    )
+    assert session.fail_next_writes == []
+    assert sleeps == [0.5, 1.0]
+
+
+def test_writer_config_rejects_negative_retry_settings() -> None:
+    with pytest.raises(ValueError, match="max_write_retries"):
+        WriterConfig(max_write_retries=-1)
+    with pytest.raises(ValueError, match="retry_backoff_s"):
+        WriterConfig(retry_backoff_s=-0.1)
