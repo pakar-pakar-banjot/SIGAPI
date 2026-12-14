@@ -454,3 +454,267 @@ def test_end_to_end_process_file_to_dq_report(tmp_path: Path, new_memory_sink) -
     assert len(report.samples) == 2
     assert "`OUT_OF_WINDOW`" in markdown
     assert "`INVALID_CONFIDENCE`" in markdown
+
+
+def test_corrupt_rejected_store_avoids_false_mismatch_and_renders_read_error(
+    tmp_path: Path,
+) -> None:
+    run_id = "20261214T090000Z-b-VIIRS_NOAA20_SP-20230903-5d"
+    run = _make_run(
+        run_id,
+        rows_read=10,
+        events_loaded=7,
+        outside_count=1,
+        rejected_count=2,
+        rejected_by_reason={"INVALID_CONFIDENCE": 2},
+    )
+    bad_path = RejectedStore(tmp_path).path(run_id)
+    bad_path.parent.mkdir(parents=True, exist_ok=True)
+    bad_path.write_bytes(b'{"run_id": "truncated\n')
+
+    rep = build_dq_report(run, tmp_path)
+    md = render_markdown(rep)
+
+    assert rep.rejected_file_present is True
+    assert rep.rejected_read_error is True
+    assert rep.rejected_store_total is None
+    assert len(rep.reconciliation_warnings) == 1
+    assert "gagal membaca" in rep.reconciliation_warnings[0]
+    assert "| `INVALID_CONFIDENCE` | `DQ-13` | `2` | *(gagal dibaca)* |" in md
+
+
+def test_batch_mode_handles_orphan_zero_reason_and_surfaces_earlier_errors(
+    tmp_path: Path,
+) -> None:
+    r1_id = "20261214T070000Z-b-VIIRS_NOAA20_SP-20230903-5d"
+    r1 = _make_run(
+        r1_id,
+        status="FAILED",
+        rows_read=0,
+        events_loaded=0,
+        outside_count=0,
+        rejected_count=0,
+        failed_stage="S3",
+        error_code="SCHEMA_MISMATCH",
+        error_detail="bad header",
+        warnings=["MISSING_DATA_STALE"],
+    )
+    # Orphaned rejected file for r1 creates a ReasonSummary with runlog_count=0, store_count=1
+    RejectedStore(tmp_path).write(
+        r1_id,
+        [
+            RejectedRow(
+                run_id=r1_id,
+                source_file="VIIRS_NOAA20_SP/2023-09-03_5d.csv",
+                line_no=2,
+                reason_code="NON_NUMERIC",
+                detail="orphan",
+                raw_line="x",
+            )
+        ],
+    )
+    r2 = _make_run(
+        "20261214T080000Z-b-VIIRS_NOAA21_SP-20230902-5d",
+        rows_read=50,
+        events_loaded=45,
+        outside_count=5,
+    )
+    _write_runs(tmp_path, [r1, r2])
+
+    latest, md, written = generate_latest_report(tmp_path, last=2)
+
+    assert latest.run_id == r2["run_id"]
+    assert written is not None and written.name == f"dq-last-2-{r2['run_id']}.md"
+    assert "## Peringatan & Kegagalan Run Non-Terakhir" in md
+    assert "SCHEMA_MISMATCH" in md
+    assert "MISSING_DATA_STALE" in md
+    assert "Tidak ada baris yang ditolak pada rentang run ini" in md
+    assert "| `reason_code` | Aturan | Total ditolak |" not in md
+    assert "penjumlahan mentah antar run ingestion" in md
+    # Embedded latest run uses H2 instead of a duplicate H1
+    assert f"\n## Laporan Kualitas Data Run — `{r2['run_id']}`\n" in md
+
+
+def test_malformed_counters_empty_raw_line_zero_rows_and_missing_reason_breakdown(
+    tmp_path: Path,
+) -> None:
+    # 1. Missing/None/bool/negative counters fail S7 accounting on SUCCESS runs
+    bad_run = _make_run("20261214T091000Z-b-VIIRS_NOAA20_SP-20230903-5d")
+    bad_run["rows_read"] = None
+    bad_run["events_loaded"] = True
+    bad_run["rejected_count"] = -1
+    bad_run["rejected_by_reason"] = {"MISSING_FIELD": -2}
+    rep_bad = build_dq_report(bad_run, tmp_path)
+    assert rep_bad.accounting_ok is False
+    assert any("rows_read" in w for w in rep_bad.reconciliation_warnings)
+    assert any("events_loaded" in w for w in rep_bad.reconciliation_warnings)
+    assert any("rejected_count" in w for w in rep_bad.reconciliation_warnings)
+    md_bad = render_markdown(rep_bad)
+    # rows_read == 0 renders em-dash instead of 100.00%
+    assert "| `rows_read` | `0` | `—` |" in md_bad
+
+    # 2. rejected_count > 0 with empty reasons does not falsely print rejected_count = 0
+    contradiction_run = _make_run(
+        "20261214T092000Z-b-VIIRS_NOAA20_SP-20230903-5d",
+        rows_read=10,
+        events_loaded=5,
+        outside_count=0,
+        rejected_count=5,
+        rejected_by_reason={},
+    )
+    md_contra = render_markdown(build_dq_report(contradiction_run, tmp_path))
+    assert "Tidak ada baris yang ditolak" not in md_contra
+    assert "rincian per `reason_code` tidak tersedia" in md_contra
+
+    # 3. Blank CSV line (raw_line="") + non-S3 failure + pipe truncation safety
+    run_id = "20261214T093000Z-b-VIIRS_NOAA20_SP-20230903-5d"
+    blank_run = _make_run(
+        run_id,
+        status="FAILED",
+        rows_read=2,
+        events_loaded=0,
+        outside_count=0,
+        rejected_count=1,
+        rejected_by_reason={"MISSING_FIELD": 1},
+        failed_stage="S7",
+        error_code="WRITER_ERROR",
+        error_detail="timeout | retry",
+    )
+    RejectedStore(tmp_path).write(
+        run_id,
+        [
+            RejectedRow(
+                run_id=run_id,
+                source_file="VIIRS_NOAA20_SP/2023-09-03_5d.csv",
+                line_no=2,
+                reason_code="MISSING_FIELD",
+                detail=("a" * 118) + "|tail",
+                raw_line="",
+            )
+        ],
+    )
+    md_blank = render_markdown(build_dq_report(blank_run, tmp_path))
+    assert "*(baris kosong)*" in md_blank
+    assert "``" not in md_blank
+    assert r"\…" not in md_blank
+    assert "**Tahap gagal:** `S7`" in md_blank
+
+
+def test_cli_edge_cases_utf8_stdout_damaged_runlog_and_oserror(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import io
+
+    # Path traversal run_id stays safely under DATA_DIR/reports/
+    safe_path = default_report_path(tmp_path, "../../etc/passwd")
+    assert safe_path.parent == tmp_path / "reports"
+    assert ".." not in safe_path.name
+
+    # Damaged line in runs.jsonl surfaces as reconciliation warning; DATA_DIR env fallback works
+    r_dup_old = _make_run("dup-run-1", rows_read=10, events_loaded=10, outside_count=0)
+    r_dup_new = _make_run(
+        "dup-run-1",
+        rows_read=20,
+        events_loaded=20,
+        outside_count=0,
+        warnings=["check arrow → ok ≠ bad"],
+    )
+    runs_path = _write_runs(tmp_path, [r_dup_old, r_dup_new])
+    with open(runs_path, "ab") as fh:
+        fh.write(b"{broken json line\n")
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+
+    # Simulate Windows cp1252 stdout with a binary buffer: UTF-8 bytes succeed without UnicodeEncodeError
+    raw_buf = io.BytesIO()
+    cp1252_stdout = io.TextIOWrapper(raw_buf, encoding="cp1252")
+    monkeypatch.setattr("sys.stdout", cp1252_stdout)
+    rc_utf8 = reports_main(["--run-id", "dup-run-1", "--output", "-", "--max-samples", "0"])
+    assert rc_utf8 == 0
+    decoded = raw_buf.getvalue().decode("utf-8")
+    assert "`20`" in decoded  # latest duplicate run_id selected
+    assert "check arrow → ok ≠ bad" in decoded
+    assert "1 baris rusak di runs/runs.jsonl" in decoded
+
+    # Restore captured stdout for error tests
+    monkeypatch.undo()
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+
+    # --last <= 0 and --max-samples < 0 return exit 2 cleanly
+    assert reports_main(["--last", "0"]) == 2
+    assert "--last harus lebih besar dari 0" in capsys.readouterr().err
+
+    assert reports_main(["--run-id", "dup-run-1", "--last", "0"]) == 2
+    assert "--last harus lebih besar dari 0" in capsys.readouterr().err
+
+    assert reports_main(["--max-samples", "-1"]) == 2
+    assert "REPORT_ERROR" in capsys.readouterr().err
+
+    # Writing to an existing directory triggers clean OSError handling (exit 2, no traceback)
+    out_dir = tmp_path / "existing_dir"
+    out_dir.mkdir()
+    assert reports_main(["--output", str(out_dir)]) == 2
+    assert "gagal membaca/menulis laporan" in capsys.readouterr().err
+
+
+def test_nameless_output_failed_without_code_ascii_filename_and_bad_rejected_types(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import io
+
+    # 1. Non-ASCII run_id produces ASCII-only filename and UTF-8 confirmation on cp1252 stdout
+    unicode_id = "run-α→β"
+    r_failed_nocode = _make_run(
+        "failed-no-code",
+        status="FAILED",
+        rows_read=0,
+        events_loaded=0,
+        outside_count=0,
+        failed_stage="S7",
+        error_code=None,
+        error_detail="connection reset",
+    )
+    r_unicode = _make_run(unicode_id, rows_read=10, events_loaded=10, outside_count=0)
+    _write_runs(tmp_path, [r_failed_nocode, r_unicode])
+
+    safe_ascii = default_report_path(tmp_path, unicode_id)
+    assert safe_ascii.name.isascii()
+
+    raw_buf = io.BytesIO()
+    monkeypatch.setattr("sys.stdout", io.TextIOWrapper(raw_buf, encoding="cp1252"))
+    rc_file = reports_main(["--data-dir", str(tmp_path), "--last", "2"])
+    assert rc_file == 0
+    assert unicode_id in raw_buf.getvalue().decode("utf-8")
+    monkeypatch.undo()
+
+    # Batch output shows FAILED (S7) rather than OK for failed run with error_code=None
+    _, batch_md, _ = generate_latest_report(tmp_path, last=2, output_path="-")
+    assert "FAILED (S7)" in batch_md
+    assert "connection reset" in batch_md
+
+    # 2. --output "." and "" fail cleanly with REPORT_ERROR (exit 2), not ValueError traceback
+    for bad_out in (".", ""):
+        assert reports_main(["--data-dir", str(tmp_path), "--output", bad_out]) == 2
+        assert "REPORT_ERROR" in capsys.readouterr().err
+
+    # 3. Valid JSON with non-string source_file/raw_line in rejected store -> rejected_read_error
+    bad_types_id = "20261214T094500Z-b-VIIRS_NOAA20_SP-20230903-5d"
+    r_bad_types = _make_run(
+        bad_types_id,
+        rows_read=5,
+        events_loaded=4,
+        outside_count=0,
+        rejected_count=1,
+        rejected_by_reason={"MISSING_FIELD": 1},
+    )
+    rej_path = RejectedStore(tmp_path).path(bad_types_id)
+    rej_path.parent.mkdir(parents=True, exist_ok=True)
+    rej_path.write_text(
+        '{"run_id":"'
+        + bad_types_id
+        + '","source_file":null,"line_no":2,"reason_code":"MISSING_FIELD","detail":"x","raw_line":123}\n',
+        encoding="ascii",
+    )
+    rep_types = build_dq_report(r_bad_types, tmp_path)
+    assert rep_types.rejected_read_error is True
+    assert "*(gagal dibaca)*" in render_markdown(rep_types)
