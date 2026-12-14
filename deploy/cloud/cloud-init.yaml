@@ -1,0 +1,40 @@
+#cloud-config
+# Persiapan host VM SIGAPI (C-P7-002, ADR-003 §4 langkah 2, ADR-004 SEC-04/SEC-13).
+# Dipakai oleh provision-azure.sh (--custom-data). Tidak berisi secret.
+package_update: true
+package_upgrade: true
+packages:
+  - ca-certificates
+  - curl
+  - git
+  - python3
+  - unattended-upgrades
+
+write_files:
+  # SEC-04: SSH kunci saja, tanpa login root.
+  - path: /etc/ssh/sshd_config.d/99-sigapi.conf
+    permissions: "0644"
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+  # SEC-13: pembaruan keamanan otomatis.
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    permissions: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+runcmd:
+  # Docker Engine + plugin Compose dari repo resmi Docker (paket Ubuntu bisa < 2.24, butuh `!reset`).
+  - install -m 0755 -d /etc/apt/keyrings
+  - curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  - chmod a+r /etc/apt/keyrings/docker.asc
+  - sh -c 'echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" > /etc/apt/sources.list.d/docker.list'
+  - apt-get update
+  - apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  - systemctl enable --now docker
+  # Admin VM (uid 1000, dibuat penyedia) boleh menjalankan docker tanpa sudo.
+  - sh -c 'usermod -aG docker "$(getent passwd 1000 | cut -d: -f1)"'
+  - systemctl enable --now unattended-upgrades
+  - systemctl restart ssh

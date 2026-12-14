@@ -34,6 +34,19 @@ class CheckEnvTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("WARN  FIRMS_MAP_KEY: masih berisi placeholder", out)
 
+    def test_site_domain_accepts_hostname(self) -> None:
+        code, out = run("SITE_DOMAIN=sigapi.southeastasia.cloudapp.azure.com\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn("OK    SITE_DOMAIN (berkas)", out)
+
+    def test_site_domain_rejects_url_or_port(self) -> None:
+        for bad in ("https://sigapi.example.org", "sigapi.example.org:443", "sigapi.example.org/x"):
+            with self.subTest(bad=bad):
+                code, out = run(f"SITE_DOMAIN={bad}\n")
+                self.assertEqual(code, 1, out)
+                self.assertIn("FAIL  SITE_DOMAIN", out)
+                self.assertNotIn(bad, out)
+
     def test_vite_api_base_url_is_known_and_validated(self) -> None:
         code, out = run("VITE_API_BASE_URL=http://127.0.0.1:18000\n")
         self.assertEqual(code, 0, out)
