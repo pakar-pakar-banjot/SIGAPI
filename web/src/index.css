@@ -116,7 +116,7 @@ a:hover {
   background:
     linear-gradient(180deg, rgb(243 241 238 / 0%) 20rem, var(--bg) var(--band)) 0 0 / 100%
       var(--band) no-repeat,
-    radial-gradient(55% 62% at 90% 60%, #ffb27d 0%, rgb(255 178 125 / 0%) 70%) 0 0 / 100%
+    radial-gradient(55% 62% at 90% 20%, #ffb27d 0%, rgb(255 178 125 / 0%) 70%) 0 0 / 100%
       var(--band) no-repeat,
     linear-gradient(115deg, #2e0d06 0%, #842008 45%, #c8441a 100%) 0 0 / 100% var(--band) no-repeat,
     var(--bg);
@@ -208,10 +208,6 @@ a:hover {
   outline-color: var(--ink);
 }
 
-.app__header .brand :focus-visible {
-  outline-color: var(--focus);
-}
-
 /* Badan halaman: filter di kiri (layar lebar), konten di kanan. */
 .app__body {
   display: grid;
@@ -282,15 +278,26 @@ a:hover {
   margin: 1.5rem 0 0;
   font-size: 2.25rem;
   line-height: 1.1;
-  color: #fff;
+  color: var(--accent-deep);
 }
 
-/* Kalimat pengantar di bawah judul halaman (di atas pita gradien). */
+/*
+ * Kalimat pengantar dan judul halaman. Layar sempit: header, kartu kesegaran, dan filter menumpuk
+ * sehingga judul jatuh di luar pita gradien, jadi warnanya gelap. Layar lebar: putih di atas pita.
+ */
 .page > .page__lead,
 .overview > .page__lead {
   max-width: 42rem;
   margin: 0;
-  color: #ffe7da;
+  color: var(--text-muted);
+}
+
+@media (min-width: 64rem) {
+  .page > h2,
+  .page > .page__lead,
+  .overview > .page__lead {
+    color: #fff;
+  }
 }
 
 /* ---------- kesegaran (SH-3) ---------- */
@@ -628,8 +635,8 @@ button:disabled {
 /* Kartu pertama (total deteksi) disorot dengan gradien aksen. */
 .kpi__card:first-child {
   background:
-    radial-gradient(90% 90% at 90% 100%, #ff9c60 0%, rgb(255 156 96 / 0%) 60%),
-    linear-gradient(145deg, #c2410c, #7a1d06);
+    radial-gradient(90% 90% at 90% 100%, rgb(255 156 96 / 18%) 0%, rgb(255 156 96 / 0%) 60%),
+    linear-gradient(145deg, #a8360a, #7a1d06);
   border-color: transparent;
   color: #fff;
 }
@@ -877,8 +884,10 @@ button:disabled {
 
 .status-filter {
   display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
   width: fit-content;
+  max-width: 100%;
   margin: 0;
   padding: 0.625rem 1.125rem 0.875rem;
   border: 0;

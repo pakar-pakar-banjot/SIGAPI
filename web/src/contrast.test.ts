@@ -49,8 +49,8 @@ function ratio(foreground: string, background: string): number {
 }
 
 const WHITE = '#ffffff';
-/** Putih 90% di atas bagian pita paling gelap yang bisa tertembus (#c8441a): 0,9×255 + 0,1×kanal. */
-const GLASS_ON_BAND = '#f9ece8';
+/** Putih 90% di atas bagian pita paling gelap (#2e0d06): 0,9×255 + 0,1×kanal. Kasus terburuk teks gelap. */
+const GLASS_ON_BAND = '#eae7e6';
 
 type Pair = [label: string, foreground: string, background: string, minimum: number];
 
@@ -87,12 +87,16 @@ const pairs: Pair[] = [
   // kartu kaca di atas pita gradien (paling gelap yang mungkin: putih 90% di atas #c8441a)
   ['teks redup di kartu kaca', 'var(--text-muted)', GLASS_ON_BAND, TEXT],
   ['teks di kartu kaca', 'var(--text)', GLASS_ON_BAND, TEXT],
-  ['kartu pertama KPI (putih di gradien)', WHITE, 'var(--accent)', TEXT],
+  // kartu pertama KPI: dasar paling terang #a8360a ditambah cahaya 18% (#ff9c60) = #b84819
+  ['kartu pertama KPI (putih di gradien)', WHITE, '#b84819', TEXT],
   ['judul halaman di pita', WHITE, '#c8441a', TEXT],
+  ['kalimat pengantar di pita', WHITE, '#c8441a', TEXT],
+  // layar sempit: judul dan pengantar jatuh di latar netral (di luar pita)
+  ['judul halaman di layar sempit', declaration('.page > h2', 'color'), 'var(--bg)', TEXT],
   [
-    'kalimat pengantar di pita',
+    'pengantar di layar sempit',
     declaration('.page > .page__lead,\n.overview > .page__lead', 'color'),
-    '#842008',
+    'var(--bg)',
     TEXT,
   ],
   // footer (kartu kaca)
