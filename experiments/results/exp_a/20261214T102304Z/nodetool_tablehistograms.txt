@@ -1,0 +1,35 @@
+=== v1_daily (sigapi_exp_partition.exp_v1_daily) ===
+sigapi_exp_partition/exp_v1_daily histograms
+Percentile      Read Latency     Write Latency          SSTables    Partition Size        Cell Count
+                    (micros)          (micros)                             (bytes)                  
+50%                     0.00             20.00              0.00            943127             51012
+75%                     0.00             50.00              0.00           2346799            126934
+95%                     0.00            258.00              0.00           4866323            263210
+98%                     0.00            446.00              0.00           4866323            315852
+99%                     0.00            535.00              0.00           4866323            315852
+Min                     0.00              0.00              0.00               373                21
+Max                     0.00         152321.00              0.00           4866323            315852
+
+=== v2_monthly (sigapi_exp_partition.exp_v2_monthly) ===
+sigapi_exp_partition/exp_v2_monthly histograms
+Percentile      Read Latency     Write Latency          SSTables    Partition Size        Cell Count
+                    (micros)          (micros)                             (bytes)                  
+50%                     0.00             24.00              0.00             51012              2759
+75%                     0.00             60.00              0.00          62479625           3379391
+95%                     0.00            258.00              0.00          62479625           3379391
+98%                     0.00            446.00              0.00          62479625           3379391
+99%                     0.00            642.00              0.00          62479625           3379391
+Min                     0.00              2.00              0.00             42511              2300
+Max                     0.00         315852.00              0.00          62479625           3379391
+
+=== v3_bucketed (sigapi_exp_partition.exp_v3_bucketed) ===
+sigapi_exp_partition/exp_v3_bucketed histograms
+Percentile      Read Latency     Write Latency          SSTables    Partition Size        Cell Count
+                    (micros)          (micros)                             (bytes)                  
+50%                     0.00             14.00              0.00              8239               446
+75%                     0.00             20.00              0.00           7007506            454826
+95%                     0.00             50.00              0.00           7007506            454826
+98%                     0.00             72.00              0.00           7007506            454826
+99%                     0.00            103.00              0.00           7007506            454826
+Min                     0.00              0.00              0.00              3974               216
+Max                     0.00         315852.00              0.00           7007506            454826

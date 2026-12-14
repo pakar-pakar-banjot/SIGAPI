@@ -975,13 +975,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 [
                     "scenario",
                     "variant",
-                    "cache_mode",
-                    "repetition",
-                    "query_index",
+                    "rep",
+                    "query_idx",
                     "latency_ms",
                     "rows_returned",
                     "rows_after_limit",
-                    "recorded_at_utc",
+                    "utc_time",
                 ]
             )
 
@@ -1024,13 +1023,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                                 [
                                     sc.name,
                                     variant,
-                                    "warm",
                                     rep,
                                     q_idx,
-                                    f"{lat_ms:.4f}",
+                                    f"{lat_ms:.3f}",
                                     rows_ret,
                                     len(top_rows),
-                                    datetime.now(UTC).isoformat(),
+                                    datetime.now(UTC).strftime("%H:%M:%S"),
                                 ]
                             )
                         rep_elapsed_s = time.perf_counter() - rep_t0
