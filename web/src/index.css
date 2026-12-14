@@ -1046,8 +1046,8 @@ button:disabled {
   white-space: nowrap;
 }
 
-/* Judul kolom boleh membungkus: "Jumlah deteksi hotspot" selebar 196 px melebarkan tabel di layar 320 px. */
-.frp th {
+/* Judul kolom (bukan label baris) boleh membungkus: "Jumlah deteksi hotspot" selebar 196 px melebarkan tabel di layar 320 px. */
+.frp thead th {
   white-space: normal;
 }
 
