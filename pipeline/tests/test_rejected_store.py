@@ -3,8 +3,8 @@
 import json
 
 import pytest
-from nusafire_pipeline.sources.base import ERROR_DETAIL_MAX
-from nusafire_pipeline.validate import RejectedRow, RejectedStore
+from sigapi_pipeline.sources.base import ERROR_DETAIL_MAX
+from sigapi_pipeline.validate import RejectedRow, RejectedStore
 
 RUN_ID = "20261207T100000Z-b-VIIRS_NOAA20_SP-20230101-5d"  # ETL-05
 SOURCE_FILE = "VIIRS_NOAA20_SP/2023-01-01_5d.csv"

@@ -7,7 +7,7 @@ ADR terkait: [ADR-001 versi stack](adr/ADR-001-stack-versions.md) · [ADR-002 pa
 
 ## 1. Gambaran
 
-NusaFire adalah satu sistem dengan **satu jalur tulis** (FIRMS → pipeline → writer → Cassandra) dan **satu jalur baca** (Cassandra → API → dashboard). Semua komponen berjalan sebagai container yang sama di lokal dan di cloud (ADR-002). Tidak ada orkestrator, message broker, atau autentikasi pengguna ([charter §6.3](../../00-discovery/01-project-charter.md#63-di-luar-ruang-lingkup-wont-untuk-proyek-ini)).
+SIGAPI adalah satu sistem dengan **satu jalur tulis** (FIRMS → pipeline → writer → Cassandra) dan **satu jalur baca** (Cassandra → API → dashboard). Semua komponen berjalan sebagai container yang sama di lokal dan di cloud (ADR-002). Tidak ada orkestrator, message broker, atau autentikasi pengguna ([charter §6.3](../../00-discovery/01-project-charter.md#63-di-luar-ruang-lingkup-wont-untuk-proyek-ini)).
 
 ```mermaid
 flowchart LR

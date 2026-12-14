@@ -14,11 +14,11 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from nusafire_pipeline.canonical_event import SOURCES, RowRejected
-from nusafire_pipeline.region import BOUNDARY_VERSION
-from nusafire_pipeline.sources.base import FetchRequest
-from nusafire_pipeline.sources.firms import BBOX_BOUNDS
-from nusafire_pipeline.validate import (
+from sigapi_pipeline.canonical_event import SOURCES, RowRejected
+from sigapi_pipeline.region import BOUNDARY_VERSION
+from sigapi_pipeline.sources.base import FetchRequest
+from sigapi_pipeline.sources.firms import BBOX_BOUNDS
+from sigapi_pipeline.validate import (
     FILE_REASONS,
     HEADERS,
     ROW_REASONS,

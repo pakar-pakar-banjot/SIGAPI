@@ -13,9 +13,9 @@ import inspect
 
 import pytest
 from fastapi.testclient import TestClient
-from nusafire_api import API_VERSION, create_app
-from nusafire_api.dependencies import Repository, get_repository
-from nusafire_api.repositories import (
+from sigapi_api import API_VERSION, create_app
+from sigapi_api.dependencies import Repository, get_repository
+from sigapi_api.repositories import (
     FRP_BINS,
     CoverageRow,
     HotspotRepository,
@@ -23,7 +23,7 @@ from nusafire_api.repositories import (
     frp_bin,
     local_month,
 )
-from nusafire_api.repositories.fake import parse_utc
+from sigapi_api.repositories.fake import parse_utc
 
 D = dt.date.fromisoformat
 CONF = ("l", "n", "h")

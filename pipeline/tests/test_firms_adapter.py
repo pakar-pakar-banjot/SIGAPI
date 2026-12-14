@@ -10,12 +10,12 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
-from nusafire_pipeline.config import ConfigError
-from nusafire_pipeline.raw_zone import RawZoneError
-from nusafire_pipeline.redact import Secret
-from nusafire_pipeline.sources import firms as firms_module
-from nusafire_pipeline.sources.base import FetchError, FetchRequest, SourceAdapter
-from nusafire_pipeline.sources.firms import (
+from sigapi_pipeline.config import ConfigError
+from sigapi_pipeline.raw_zone import RawZoneError
+from sigapi_pipeline.redact import Secret
+from sigapi_pipeline.sources import firms as firms_module
+from sigapi_pipeline.sources.base import FetchError, FetchRequest, SourceAdapter
+from sigapi_pipeline.sources.firms import (
     BACKFILL_RETRY,
     POLL_RETRY,
     FirmsAdapter,

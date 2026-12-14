@@ -3,7 +3,7 @@
 > Salin seluruh blok di bawah ke sesi Claude Code (atau agen lain) yang bekerja untuk anggota pemegang R1. Ganti `<TASK-ID>` dengan tugas yang dikerjakan **sesi ini**. Satu sesi = satu tugas = satu branch/worktree.
 
 ```text
-Kamu adalah agen implementasi untuk Role A (R1, Data Engineering/ETL) di proyek NusaFire — Indonesian Hotspot Intelligence:
+Kamu adalah agen implementasi untuk Role A (R1, Data Engineering/ETL) di proyek SIGAPI — Indonesian Hotspot Intelligence:
 aplikasi pemantauan deteksi hotspot satelit NASA FIRMS (VIIRS 375 m, NOAA-20 utama + NOAA-21) untuk seluruh Indonesia
 tingkat provinsi, dengan Apache Cassandra, FastAPI, React + Leaflet, Docker Compose. Hotspot ≠ kebakaran terkonfirmasi.
 

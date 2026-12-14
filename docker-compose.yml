@@ -1,4 +1,4 @@
-# NusaFire — stack pengembangan lokal (C-P4-004).
+# SIGAPI — stack pengembangan lokal (C-P4-004).
 #
 #   cp .env.example .env                 # lalu isi nilai yang perlu
 #   python deploy/scripts/check_env.py   # validasi .env tanpa mencetak nilai
@@ -42,7 +42,7 @@ services:
     # Endpoint data membaca Cassandra lewat repository C-P6-007 (LOCAL_ONE). Tabel skema v1 harus sudah
     # dimigrasi (db/scripts/migrate.sh, B-P5-001); /ready hanya mengecek koneksi.
     build: ./api
-    image: nusafire-api:dev
+    image: sigapi-api:dev
     depends_on:
       db-init:
         condition: service_completed_successfully

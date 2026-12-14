@@ -1,8 +1,8 @@
-# Fase 0 — Project Discovery: NusaFire
+# Fase 0 — Project Discovery: SIGAPI
 
 | Atribut | Nilai |
 |---|---|
-| Proyek | NusaFire — Indonesian Hotspot Intelligence |
+| Proyek | SIGAPI — Indonesian Hotspot Intelligence |
 | Fase | 0 — Project Discovery |
 | Status | **SELESAI — G0 disetujui 2026-11-19.** Fase berikutnya: Fase 1. Ringkasan konteks terkini: [docs/STATUS.md](../STATUS.md) |
 | Tanggal penyusunan | 2026-11-19 |

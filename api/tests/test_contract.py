@@ -20,8 +20,8 @@ from dataclasses import dataclass, field
 import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
-from nusafire_api import create_app
-from nusafire_api.repositories import InMemoryRepository
+from sigapi_api import create_app
+from sigapi_api.repositories import InMemoryRepository
 
 NOW = dt.datetime(2026, 9, 19, 12, 0, tzinfo=dt.UTC)  # = server_time_utc contoh pipeline-status
 WEEK = {"date_from": "2026-08-01", "date_to": "2026-08-07"}

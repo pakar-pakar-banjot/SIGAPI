@@ -10,10 +10,10 @@ import datetime as dt
 
 import pytest
 from fastapi.testclient import TestClient
-from nusafire_api import create_app
-from nusafire_api.filters import Filters
-from nusafire_api.repositories import CoverageRow, InMemoryRepository
-from nusafire_api.semantics import Context, partial_local_dates
+from sigapi_api import create_app
+from sigapi_api.filters import Filters
+from sigapi_api.repositories import CoverageRow, InMemoryRepository
+from sigapi_api.semantics import Context, partial_local_dates
 
 D = dt.date.fromisoformat
 NOW = dt.datetime(2026, 9, 19, 12, 0, tzinfo=dt.UTC)  # = server_time_utc contoh pipeline-status

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from nusafire_db import RunLogStore
+from sigapi_db import RunLogStore
 
 
 class _FakePrepared:

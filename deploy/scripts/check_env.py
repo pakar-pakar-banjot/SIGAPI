@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validasi konfigurasi environment NusaFire TANPA mencetak nilai (C-P4-004).
+"""Validasi konfigurasi environment SIGAPI TANPA mencetak nilai (C-P4-004).
 
 Pemakaian (dari root repo):
     python deploy/scripts/check_env.py                    # baca .env + environment proses

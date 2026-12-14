@@ -1,6 +1,6 @@
-# db/ — Database Cassandra NusaFire (Role B, R2)
+# db/ — Database Cassandra SIGAPI (Role B, R2)
 
-Lapisan database Apache Cassandra untuk NusaFire: konfigurasi single-node dev, migrasi skema CQL v1, writer adapter idempoten (`CassandraWriter`), builder agregat absolut (`AggregateBuilder`), store run log & metadata (`RunLogStore`), dan suite uji akses `Q-01`…`Q-08`.
+Lapisan database Apache Cassandra untuk SIGAPI: konfigurasi single-node dev, migrasi skema CQL v1, writer adapter idempoten (`CassandraWriter`), builder agregat absolut (`AggregateBuilder`), store run log & metadata (`RunLogStore`), dan suite uji akses `Q-01`…`Q-08`.
 
 > **Integritas ilmiah:** hotspot ≠ kebakaran terkonfirmasi. Jangan membandingkan jumlah deteksi antar sensor.
 
@@ -24,9 +24,9 @@ Spesifikasi acuan:
 - `db/scripts/init-dev-keyspace.sh` — Menjalankan `wait-for-cassandra.sh` lalu menerapkan `init-dev-keyspace.cql` (cadangan manual; biasanya tidak perlu karena `db-init`).
 - `db/migrations/0001_schema_v1.cql` — Migrasi skema Cassandra v1 yang disetujui G3 (identik dengan `docs/03-specs/database/schema-v1.cql`, idempoten `IF NOT EXISTS`).
 - `db/scripts/migrate.sh` — Menjalankan seluruh file migrasi `db/migrations/*.cql` secara berurutan dan idempoten terhadap `CASSANDRA_KEYSPACE` (default: `nusafire_dev`). Keyspace selain `nusafire_dev` tidak dibuat otomatis oleh skrip ini. Skrip ini memakai `docker exec` untuk dev lokal; deployment cloud (`C-P7-002`) memerlukan varian `cqlsh <host>`.
-- `db/src/nusafire_db/writer.py` — Writer adapter Cassandra (`CassandraWriter`, `B-P5-002`) dengan prepared statements, batch per partisi, `LOCAL_ONE` (single-node dev) / `LOCAL_QUORUM` (3-node), serta upsert idempoten.
-- `db/src/nusafire_db/aggregates.py` — Builder read model/agregat absolut (`AggregateBuilder`, `B-P5-003`) untuk `daily_province_aggregates`, `daily_frp_histogram`, `timeline_aggregates` (`DAILY` & `MONTHLY`), *zero-row cleanup*, dan `full_rebuild`.
-- `db/src/nusafire_db/runlog.py` — Store baca/tulis run log, checkpoint, dan status poll per sumber (`RunLogStore`, `B-P5-004`) untuk `ingest_runs` (`Q-08`, 1 query partisi) dan `metadata_registry` (`entry_type='SOURCE'`).
+- `db/src/sigapi_db/writer.py` — Writer adapter Cassandra (`CassandraWriter`, `B-P5-002`) dengan prepared statements, batch per partisi, `LOCAL_ONE` (single-node dev) / `LOCAL_QUORUM` (3-node), serta upsert idempoten.
+- `db/src/sigapi_db/aggregates.py` — Builder read model/agregat absolut (`AggregateBuilder`, `B-P5-003`) untuk `daily_province_aggregates`, `daily_frp_histogram`, `timeline_aggregates` (`DAILY` & `MONTHLY`), *zero-row cleanup*, dan `full_rebuild`.
+- `db/src/sigapi_db/runlog.py` — Store baca/tulis run log, checkpoint, dan status poll per sumber (`RunLogStore`, `B-P5-004`) untuk `ingest_runs` (`Q-08`, 1 query partisi) dan `metadata_registry` (`entry_type='SOURCE'`).
 - `db/scripts/inspect_backfill.py` — Skrip rekonsiliasi jumlah baris Cassandra terhadap run log ETL dan inspeksi 5 partisi `(province_code, local_date)` terbesar (`B-P5-006`).
 - `db/tests/` — Unit test & integration test container (`test_writer_*`, `test_aggregates_*`, `test_runlog_*`, dan smoke test `Q-01`…`Q-08` di `test_access_patterns.py`; jalankan integrasi dengan `CASSANDRA_INTEGRATION=1`).
 
@@ -47,7 +47,7 @@ docker compose up -d --wait cassandra db-init
 # 4. Verifikasi langsung dengan cqlsh
 docker compose exec cassandra cqlsh -e "USE nusafire_dev; DESCRIBE TABLES;"
 
-# 5. Jalankan unit test & integration test paket nusafire-db (Linux/macOS atau container Linux)
+# 5. Jalankan unit test & integration test paket sigapi-db (Linux/macOS atau container Linux)
 cd db
 uv sync --locked
 uv run --locked pytest -m "not integration" -v
@@ -81,9 +81,9 @@ Dijalankan 2026-12-13 di Cassandra 5.0.9 single-node dev (`nusafire-cassandra-1`
 ```bash
 docker compose up -d --wait cassandra db-init
 ./db/scripts/migrate.sh
-DATA_DIR=<path ke data/> uv run --project pipeline python -m nusafire_pipeline backfill --from 2023-01-01 --to 2026-11-18 --force
+DATA_DIR=<path ke data/> uv run --project pipeline python -m sigapi_pipeline backfill --from 2023-01-01 --to 2026-11-18 --force
 # bila ada unit FAILED: jalankan ulang TANPA --force (hanya unit yang belum sukses yang diproses)
-DATA_DIR=<path ke data/> uv run --project pipeline python -m nusafire_pipeline backfill --from 2023-01-01 --to 2026-11-18
+DATA_DIR=<path ke data/> uv run --project pipeline python -m sigapi_pipeline backfill --from 2023-01-01 --to 2026-11-18
 docker compose exec cassandra nodetool flush nusafire_dev
 cd db && uv run --locked python scripts/inspect_backfill.py
 docker compose exec cassandra nodetool tablestats nusafire_dev
@@ -225,7 +225,7 @@ uv run --locked python -c "
 from datetime import date
 from cassandra.cluster import EXEC_PROFILE_DEFAULT, Cluster, ExecutionProfile
 from cassandra.policies import DCAwareRoundRobinPolicy, TokenAwarePolicy
-from nusafire_db import AggregateBuilder
+from sigapi_db import AggregateBuilder
 
 profile = ExecutionProfile(
     load_balancing_policy=TokenAwarePolicy(DCAwareRoundRobinPolicy(local_dc='dc1'))
@@ -250,9 +250,9 @@ finally:
 Memerlukan persetujuan manusia sebelum mengosongkan tabel:
 1. Perbarui `DATA_DIR/state/versions.json` sesuai versi batas baru (ETL-09).
 2. Kosongkan tabel layanan & agregat (`detections_by_province_date`, `detections_by_source_date`, `daily_province_aggregates`, `timeline_aggregates`, `daily_frp_histogram`, `daily_outside_counts`, `incomplete_days`, `ingest_source_files`). Pertahankan `ingest_runs` sebagai jejak audit.
-3. Jalankan ulang `python -m nusafire_pipeline backfill --from 2023-01-01 --to <today-2> --force` (dari raw zone offline, `0` transaksi API).
+3. Jalankan ulang `python -m sigapi_pipeline backfill --from 2023-01-01 --to <today-2> --force` (dari raw zone offline, `0` transaksi API).
 4. Isi metadata provinsi & sistem (`RunLogStore(session).seed_provinces_and_system()`), lalu verifikasi rekonsiliasi backfill dengan `uv run --locked python scripts/inspect_backfill.py` *(jalankan sebelum `replay-poll` / polling incremental menambahkan baris baru karena `inspect_backfill.py` hanya menjumlahkan run `mode == "backfill"`)*.
-5. Jalankan `python -m nusafire_pipeline replay-poll` untuk memutar ulang berkas poll tersimpan di raw zone.
+5. Jalankan `python -m sigapi_pipeline replay-poll` untuk memutar ulang berkas poll tersimpan di raw zone.
 
 ## 7. Integrasi dengan Role C (`C-P4-004`)
 

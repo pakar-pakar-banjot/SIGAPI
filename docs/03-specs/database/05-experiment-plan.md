@@ -14,7 +14,7 @@ related_tasks: B-P3-004 (rencana), B-P4-002 (smoke test), B-P7-001 (eksekusi par
 
 ## 1. Tujuan & Ruang Lingkup
 
-Proyek NusaFire mensyaratkan minimal **satu eksperimen partisi/bucketing** (`FR-15`, *Must*, `OQ-13`) dan opsional **satu eksperimen replikasi & kegagalan node pada klaster 3 node** (`FR-16`, *Should*, `OQ-14`).
+Proyek SIGAPI mensyaratkan minimal **satu eksperimen partisi/bucketing** (`FR-15`, *Must*, `OQ-13`) dan opsional **satu eksperimen replikasi & kegagalan node pada klaster 3 node** (`FR-16`, *Should*, `OQ-14`).
 
 | Eksperimen | Tugas Eksekusi | Prioritas | Fokus |
 |---|---|---|---|
@@ -76,8 +76,8 @@ Dari pengukuran Fase 1 (`00-volume-estimates.md §2`, `VERIFIED`), distribusi de
   - Ukuran partisi fisik di disk (MB) via `nodetool tablestats` / `nodetool tablehistograms`.
 
 ### 3.3 Protokol Eksekusi (Warm-up & Repetisi)
-1. **Persiapan data:** Muat dataset eksperimen ke 3 tabel (`V1`, `V2`, `V3`) pada keyspace terisolasi `nusafire_exp_partition` (`RF=1`), lalu jalankan `nodetool flush` dan `nodetool compact` (agar SSTable seragam sebelum uji baca).
-2. **Catat ukuran fisik:** Jalankan `nodetool tablehistograms nusafire_exp_partition <table>` untuk merekam ukuran partisi p50/p99/maks aktual.
+1. **Persiapan data:** Muat dataset eksperimen ke 3 tabel (`V1`, `V2`, `V3`) pada keyspace terisolasi `sigapi_exp_partition` (`RF=1`), lalu jalankan `nodetool flush` dan `nodetool compact` (agar SSTable seragam sebelum uji baca).
+2. **Catat ukuran fisik:** Jalankan `nodetool tablehistograms sigapi_exp_partition <table>` untuk merekam ukuran partisi p50/p99/maks aktual.
 3. **Warm-up:** Jalankan **200 kueri** per varian (`V1`, `V2`, `V3`) untuk memanaskan prepared statements, koneksi driver, dan page cache JVM/OS. Hasil warm-up **dibuang** (tidak masuk statistik).
 4. **Pengukuran berulang:**
    - Jalankan **5 repetisi** independen per skenario (`1 hari puncak`, `7 hari puncak`, `7 hari tipikal`).
@@ -107,7 +107,7 @@ Eksperimen B **hanya boleh dijalankan** bila *smoke test* 3 node (`07-three-node
 
 ### 4.4 Protokol Eksekusi
 1. Jalankan profil Compose 3 node secara berurutan (`07-spec §3` butir 3) dan pastikan `nodetool status` = 3 × `UN`.
-2. Buat keyspace `nusafire_exp_repl` dengan `NetworkTopologyStrategy` (`datacenter1: 3`) dan muat subset data sampel (`±10.000` baris).
+2. Buat keyspace `sigapi_exp_repl` dengan `NetworkTopologyStrategy` (`datacenter1: 3`) dan muat subset data sampel (`±10.000` baris).
 3. **Warm-up:** 100 tulis + 100 baca pada S1.
 4. **Fase S1 (Normal):** 3 repetisi × 200 kueri baca + 100 tulis masing-masing untuk `LOCAL_ONE` dan `LOCAL_QUORUM`.
 5. **Fase S2 (1 node mati):** Hentikan `cassandra-3`, verifikasi `nodetool status` menunjukkan `DN`, lalu jalankan 3 repetisi × 200 baca + 100 tulis untuk `LOCAL_ONE`, `LOCAL_QUORUM`, dan 20 percobaan `ALL` (verifikasi error `Unavailable`).

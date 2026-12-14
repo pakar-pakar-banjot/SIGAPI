@@ -16,14 +16,14 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
-from nusafire_pipeline import canonical_event as ce
-from nusafire_pipeline import region
-from nusafire_pipeline.config import ConfigError
-from nusafire_pipeline.region import BoundaryError, load_boundaries, split_by_region
-from nusafire_pipeline.sources.base import FetchRequest, RawFile
-from nusafire_pipeline.sources.firms import BBOX_BOUNDS
-from nusafire_pipeline.transform import transform_file
-from nusafire_pipeline.validate import SP_HEADER, RejectedStore, ValidatedFile, parse_content
+from sigapi_pipeline import canonical_event as ce
+from sigapi_pipeline import region
+from sigapi_pipeline.config import ConfigError
+from sigapi_pipeline.region import BoundaryError, load_boundaries, split_by_region
+from sigapi_pipeline.sources.base import FetchRequest, RawFile
+from sigapi_pipeline.sources.firms import BBOX_BOUNDS
+from sigapi_pipeline.transform import transform_file
+from sigapi_pipeline.validate import SP_HEADER, RejectedStore, ValidatedFile, parse_content
 
 FIX = Path(__file__).parent / "fixtures"
 REPO = Path(__file__).resolve().parents[2]

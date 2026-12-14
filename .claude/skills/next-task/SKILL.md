@@ -1,6 +1,6 @@
 ---
 name: next-task
-description: "Memulai sesi kerja NusaFire. Menjalankan orientasi protokol AGENTS.md (langkah 1–3) untuk satu peran, menjelaskan tugas yang siap, berjalan, menunggu persetujuan, dan terblokir dengan bahasa sederhana, lalu mengusulkan SATU tugas dan menunggu konfirmasi. Hanya membaca. Pakai saat anggota tim bertanya \"aku harus ngerjain apa?\" atau mengetik /next-task."
+description: "Memulai sesi kerja SIGAPI. Menjalankan orientasi protokol AGENTS.md (langkah 1–3) untuk satu peran, menjelaskan tugas yang siap, berjalan, menunggu persetujuan, dan terblokir dengan bahasa sederhana, lalu mengusulkan SATU tugas dan menunggu konfirmasi. Hanya membaca. Pakai saat anggota tim bertanya \"aku harus ngerjain apa?\" atau mengetik /next-task."
 argument-hint: "<A|B|C|D>  (peran; kosong = ditanya)"
 allowed-tools: Read, Bash(python -I docs/10-execution-plan/tools/task.py:*), Bash(git status:*), Bash(git branch:*), Bash(git fetch:*), Bash(git worktree list:*), Bash(gh pr list:*)
 ---

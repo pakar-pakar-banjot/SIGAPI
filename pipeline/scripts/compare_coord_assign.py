@@ -17,7 +17,7 @@ import pathlib
 import sys
 import time
 
-from nusafire_pipeline.region import load_boundaries
+from sigapi_pipeline.region import load_boundaries
 
 SHOWN = 10  # differing coordinates printed in full
 

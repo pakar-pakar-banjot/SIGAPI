@@ -10,8 +10,8 @@ import logging
 from datetime import date
 
 import pytest
-from nusafire_pipeline.sources.base import FetchError, FetchRequest
-from nusafire_pipeline.sources.firms import HttpResponse, TransportError
+from sigapi_pipeline.sources.base import FetchError, FetchRequest
+from sigapi_pipeline.sources.firms import HttpResponse, TransportError
 
 UNIT = FetchRequest("VIIRS_NOAA21_SP", date(2023, 3, 1), 5)
 POLL = FetchRequest("VIIRS_NOAA21_NRT", date(2026, 12, 6), 2)

@@ -67,7 +67,7 @@ jobs:
           for c in deploy pipeline api db; do
             pat="^$c/"
             if [ "$c" = api ]; then pat="$pat|$extra_api"; fi
-            # pipeline/ memakai paket db/ (nusafire-db, path dependency) dan migrasinya di test integrasi.
+            # pipeline/ memakai paket db/ (sigapi-db, path dependency) dan migrasinya di test integrasi.
             if [ "$c" = pipeline ]; then pat="$pat|^db/"; fi
             if [ "$(hit "$pat|^(pyproject\.toml|ruff\.toml)$|$ci")" = true ]; then
               py=$(echo "$py" | jq -c --arg c "$c" '. + [$c]')
@@ -159,7 +159,7 @@ jobs:
         ports:
           - 9042:9042
         env:
-          CASSANDRA_CLUSTER_NAME: nusafire-ci
+          CASSANDRA_CLUSTER_NAME: sigapi-ci
           CASSANDRA_DC: dc1
           CASSANDRA_RACK: rack1
           CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
@@ -206,7 +206,7 @@ jobs:
 
   # Test integrasi pipeline terhadap Cassandra nyata (A-P5-006): harness idempotensi I-1…I-5 dan skenario §10
   # (a)-(d) lewat jalur produksi (CassandraSink). Terpisah dari job di atas karena lama (±10 menit di lokal)
-  # dan butuh timeout sendiri. Test memakai keyspace `nusafire_pipeline_test` dan mengosongkannya; tanpa
+  # dan butuh timeout sendiri. Test memakai keyspace `sigapi_pipeline_test` dan mengosongkannya; tanpa
   # secret, tanpa FIRMS. Hanya test bertanda `integration` yang dipilih; skip = konfigurasi salah.
   integration-pipeline:
     name: integration (pipeline, cassandra)
@@ -220,7 +220,7 @@ jobs:
         ports:
           - 9042:9042
         env:
-          CASSANDRA_CLUSTER_NAME: nusafire-ci
+          CASSANDRA_CLUSTER_NAME: sigapi-ci
           CASSANDRA_DC: dc1
           CASSANDRA_RACK: rack1
           CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch

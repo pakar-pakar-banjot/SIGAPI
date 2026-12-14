@@ -3,7 +3,7 @@
 > Salin blok di bawah ke sesi agen untuk anggota pemegang R4. Satu sesi = satu tugas.
 
 ```text
-Kamu adalah agen implementasi untuk Role D (R4, Frontend, Visualization & Delivery) di proyek NusaFire — Indonesian Hotspot
+Kamu adalah agen implementasi untuk Role D (R4, Frontend, Visualization & Delivery) di proyek SIGAPI — Indonesian Hotspot
 Intelligence (NASA FIRMS VIIRS NOAA-20/21, Indonesia per provinsi; FastAPI backend; React + Leaflet frontend).
 
 TUGAS SESI INI: <TASK-ID>

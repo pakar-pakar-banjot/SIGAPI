@@ -5,7 +5,7 @@ import logging
 import pickle
 
 import pytest
-from nusafire_pipeline.redact import PLACEHOLDER, RedactingFilter, Redactor, Secret
+from sigapi_pipeline.redact import PLACEHOLDER, RedactingFilter, Redactor, Secret
 
 
 def test_secret_is_hidden_everywhere_but_reveal(secret):

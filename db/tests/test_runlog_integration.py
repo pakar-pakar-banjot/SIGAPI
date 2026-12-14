@@ -14,12 +14,12 @@ from pathlib import Path
 import pytest
 from cassandra.cluster import EXEC_PROFILE_DEFAULT, Cluster, ExecutionProfile, Session
 from cassandra.policies import DCAwareRoundRobinPolicy, TokenAwarePolicy
-from nusafire_db import RunLogStore
+from sigapi_db import RunLogStore
 
 pytestmark = pytest.mark.integration
 
 _RUN_INTEGRATION = os.environ.get("CASSANDRA_INTEGRATION") == "1"
-_TEST_KEYSPACE = "nusafire_runlog_test"
+_TEST_KEYSPACE = "sigapi_runlog_test"
 _MIGRATION_FILE = Path(__file__).resolve().parents[1] / "migrations" / "0001_schema_v1.cql"
 
 

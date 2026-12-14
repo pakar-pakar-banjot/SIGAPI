@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from nusafire_pipeline.config import ConfigError, load_config
+from sigapi_pipeline.config import ConfigError, load_config
 
 
 def test_defaults_without_environment():
@@ -17,11 +17,11 @@ def test_values_from_environment(secret):
     config = load_config(
         {
             "FIRMS_MAP_KEY": f" {secret}\n",
-            "DATA_DIR": "/srv/nusafire",
+            "DATA_DIR": "/srv/sigapi",
             "FIRMS_QUOTA_SOFT_LIMIT": "2500",
         }
     )
-    assert config.data_dir == Path("/srv/nusafire")
+    assert config.data_dir == Path("/srv/sigapi")
     assert config.quota_soft_limit == 2500
     assert config.map_key.reveal() == secret
 

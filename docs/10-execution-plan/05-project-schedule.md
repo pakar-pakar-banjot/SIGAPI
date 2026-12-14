@@ -48,7 +48,7 @@ Jalur terpanjang tanpa batas sumber daya (dependensi murni): 60.1 jam kerja beru
 
 ```mermaid
 gantt
-  title NusaFire — rencana per peran (PROVISIONAL)
+  title SIGAPI — rencana per peran (PROVISIONAL)
   dateFormat YYYY-MM-DD
   axisFormat %d/%m
   section A R1

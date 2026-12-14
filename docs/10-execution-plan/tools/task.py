@@ -1,4 +1,4 @@
-"""NusaFire agent task CLI: pick a task, check it against the dependency graph, and check the files touched.
+"""SIGAPI agent task CLI: pick a task, check it against the dependency graph, and check the files touched.
 
 Run it instead of reading the large plan files. Read-only: it never writes a file and never calls an API.
 
@@ -177,7 +177,7 @@ def tag(tid):
 
 # ------------------------------------------------------------------ brief
 def brief(role):
-    print(f"NusaFire · brief agen · branch aktif: {CURRENT or '(detached)'}")
+    print(f"SIGAPI · brief agen · branch aktif: {CURRENT or '(detached)'}")
     print(
         "Sumber: 04-dependency-graph.mmd + 13-progress-tracker.md + branch git. "
         + " ".join(f"{PS.ICON[k]}={PS.LABEL[k].lower()}" for k in PS.ICON)

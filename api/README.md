@@ -28,7 +28,7 @@ Tanpa repository (atau bila metadata wajib belum dimuat), endpoint data menjawab
 api/
 ├── pyproject.toml, uv.lock     # Python 3.13; FastAPI 0.165.0, uvicorn 0.55.0, cassandra-driver 3.30.1 (ADR-001)
 ├── Dockerfile                  # python:3.13.14-slim, user non-root (SEC-12)
-├── src/nusafire_api/
+├── src/sigapi_api/
 │   ├── config.py               # Settings dari env (nama = .env.example); nilai tidak pernah dicetak
 │   ├── errors.py               # {"error":{code,message,details,request_id}} untuk semua 4xx/5xx
 │   ├── readiness.py            # probe Cassandra (cassandra-driver)
@@ -42,7 +42,7 @@ api/
 │   ├── services.py             # get_summary, get_timeline (x-repository-method) dari metode read_*
 │   ├── routes.py               # router /api/v1
 │   ├── app.py                  # create_app(): CORS, request id, access log, /health, /ready
-│   └── __main__.py             # python -m nusafire_api
+│   └── __main__.py             # python -m sigapi_api
 ├── scripts/seed_demo.py        # isi keyspace nusafire_demo dengan data contoh (C-P6-009)
 └── tests/                      # pytest + contract test terhadap openapi.yaml
 ```
@@ -59,8 +59,8 @@ uv run --locked pytest
 Server: **jalankan di container Linux.** Di Windows dengan Python 3.13, `cassandra-driver` 3.30.1 tidak bisa membuat koneksi (C extension libev tidak tersedia dan `asyncore` dihapus sejak Python 3.12; `VERIFIED` 2026-12-01: `import cassandra.cluster` → `DependencyException`). Di image `python:3.13.14-slim` driver memakai `LibevConnection` (`VERIFIED`). Test unit tetap jalan di Windows karena memakai probe palsu.
 
 ```bash
-docker build -t nusafire-api ./api
-docker run --rm --network <jaringan-compose> -p 127.0.0.1:8000:8000 -e CASSANDRA_HOSTS=cassandra nusafire-api
+docker build -t sigapi-api ./api
+docker run --rm --network <jaringan-compose> -p 127.0.0.1:8000:8000 -e CASSANDRA_HOSTS=cassandra sigapi-api
 ```
 
 Service `api` di `docker-compose.yml` memakai image ini (`build: ./api`, C-P6-007): `docker compose up -d --wait --build api`. Endpoint data butuh tabel skema v1 di keyspace (`db/scripts/migrate.sh`, B-P5-001); `/ready` hanya mengecek koneksi.
@@ -74,7 +74,7 @@ docker run --rm --network nusafire_default -v "$(pwd):/repo:ro" -w /repo/api \
   python:3.13.14-slim sh -c 'pip install -q "uv==0.11.19" && uv sync --locked -q && uv run --locked --no-sync pytest -p no:cacheprovider'
 ```
 
-Test membuat keyspace sementara `nusafire_api_it_<acak>` dari `db/migrations/0001_schema_v1.cql` dan menghapusnya di akhir; keyspace lain tidak disentuh. Tanpa `CASSANDRA_INTEGRATION=1` test itu dilewati (Windows, job CI `python (api)`).
+Test membuat keyspace sementara `sigapi_api_it_<acak>` dari `db/migrations/0001_schema_v1.cql` dan menghapusnya di akhir; keyspace lain tidak disentuh. Tanpa `CASSANDRA_INTEGRATION=1` test itu dilewati (Windows, job CI `python (api)`).
 
 **CI (C-P6-008).** Job `python (api)` menjalankan suite tanpa Cassandra. Job `integration (cassandra)` di `.github/workflows/ci.yml` menjalankan suite yang sama (dan suite `db/`) terhadap service `cassandra:5.0.9` dengan `CASSANDRA_INTEGRATION=1`. Job gagal bila ada test yang di-skip, supaya integrasi yang diam-diam tidak jalan tidak terhitung lulus.
 
@@ -180,14 +180,14 @@ Semua galat memakai bentuk `{"error":{"code","message","details","request_id"}}`
 
 ## Repository (kontrak C)
 
-`HotspotRepository` ([`repositories/protocol.py`](src/nusafire_api/repositories/protocol.py)) punya satu metode per prepared statement di [03-data-model §3](../docs/03-specs/database/03-data-model.md). Parameternya sama dengan bind variable query, termasuk partition key (`local_month`, `acq_year`, `(province_code, local_date)`, …), jadi rentang lintas bulan dipecah per partisi oleh pemanggil dan tidak ada jalan untuk scan. Baris kembali dalam clustering order tabel. Tabel pemetaan `x-repository-method` → metode Q-xx ada di docstring modul itu.
+`HotspotRepository` ([`repositories/protocol.py`](src/sigapi_api/repositories/protocol.py)) punya satu metode per prepared statement di [03-data-model §3](../docs/03-specs/database/03-data-model.md). Parameternya sama dengan bind variable query, termasuk partition key (`local_month`, `acq_year`, `(province_code, local_date)`, …), jadi rentang lintas bulan dipecah per partisi oleh pemanggil dan tidak ada jalan untuk scan. Baris kembali dalam clustering order tabel. Tabel pemetaan `x-repository-method` → metode Q-xx ada di docstring modul itu.
 
 `InMemoryRepository` menyimpan tabel per partisi. `InMemoryRepository.from_canonical_events(events, provinces, sources, coverage, runs)` menghitung semua tabel layanan dengan aturan [04-aggregates](../docs/03-specs/database/04-aggregates.md) (`veg_*` = SP dan `type = 0`; OUTSIDE per tanggal UTC; timeline DAILY/MONTHLY nasional dan per provinsi; tanpa baris nol). Atribut `calls` mencatat setiap pembacaan (untuk menguji jumlah partisi per request).
 
 Endpoint mengambil repository lewat DI:
 
 ```python
-from nusafire_api.dependencies import Repository
+from sigapi_api.dependencies import Repository
 
 
 @app.get("/api/v1/...")
@@ -196,7 +196,7 @@ def handler(repo: Repository): ...
 
 Sumbernya `create_app(repository=...)`. Tanpa repository, endpoint data menjawab 503 `SERVICE_UNAVAILABLE`.
 
-`CassandraRepository` ([`repositories/cassandra.py`](src/nusafire_api/repositories/cassandra.py), C-P6-007) dipakai server (`python -m nusafire_api`, lewat `from_settings(Settings)`):
+`CassandraRepository` ([`repositories/cassandra.py`](src/sigapi_api/repositories/cassandra.py), C-P6-007) dipakai server (`python -m sigapi_api`, lewat `from_settings(Settings)`):
 - Teks CQL `QUERIES` sama persis dengan katalog 03-data-model §3 (dicek `test_cassandra_repository.py`); prepared statements, tanpa `ALLOW FILTERING`, hanya `SELECT`.
 - Consistency level: `LOCAL_ONE` untuk dev single-node (bawaan), `LOCAL_QUORUM` untuk klaster 3 node (B-P7-003) lewat argumen `consistency_level`.
 - Koneksi dibuka malas pada request pertama. Galat ketersediaan driver (`NoHostAvailable`, timeout, replika kurang) → 503 `SERVICE_UNAVAILABLE`, tanpa alamat host di respons/log. Galat lain (mis. tabel belum dimigrasi) → 500.

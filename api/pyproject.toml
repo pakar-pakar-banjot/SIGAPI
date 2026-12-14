@@ -1,11 +1,11 @@
-# API read-only NusaFire (Role C, R3). Tugas C-P6-001 (skeleton) dst.
+# API read-only SIGAPI (Role C, R3). Tugas C-P6-001 (skeleton) dst.
 # Python 3.13 dan versi pustaka sesuai ADR-001; dependensi di-lock di uv.lock (NFR-30).
 # Tambah dependensi lewat PR dengan alasan.
 
 [project]
-name = "nusafire-api"
+name = "sigapi-api"
 version = "0.1.0"
-description = "NusaFire read-only API (FastAPI) over Cassandra; contract: docs/03-specs/api/openapi.yaml"
+description = "SIGAPI read-only API (FastAPI) over Cassandra; contract: docs/03-specs/api/openapi.yaml"
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [

@@ -11,15 +11,15 @@ from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from nusafire_pipeline.config import ConfigError, load_config
-from nusafire_pipeline.modes import backfill
-from nusafire_pipeline.modes.incremental import Poller, poll_window
-from nusafire_pipeline.modes.state import PollerState, state_dir
-from nusafire_pipeline.raw_zone import RawZone
-from nusafire_pipeline.redact import Secret
-from nusafire_pipeline.runlog import read_jsonl
-from nusafire_pipeline.sources.firms import HttpResponse
-from nusafire_pipeline.validate import NRT_HEADER
+from sigapi_pipeline.config import ConfigError, load_config
+from sigapi_pipeline.modes import backfill
+from sigapi_pipeline.modes.incremental import Poller, poll_window
+from sigapi_pipeline.modes.state import PollerState, state_dir
+from sigapi_pipeline.raw_zone import RawZone
+from sigapi_pipeline.redact import Secret
+from sigapi_pipeline.runlog import read_jsonl
+from sigapi_pipeline.sources.firms import HttpResponse
+from sigapi_pipeline.validate import NRT_HEADER
 
 N20, N21 = "VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT"
 START = datetime(2026, 12, 10, 8, 0, 0, tzinfo=UTC)

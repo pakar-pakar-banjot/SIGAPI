@@ -21,7 +21,7 @@ The database is one of two backends, running the same tests:
 
 - ``memory``: the model of the writer in conftest (always, also in CI).
 - ``cassandra``: the R2 writer, aggregate builder and run log store against a real container
-  (``CASSANDRA_INTEGRATION=1``, keyspace ``nusafire_pipeline_test``, which this file creates and truncates).
+  (``CASSANDRA_INTEGRATION=1``, keyspace ``sigapi_pipeline_test``, which this file creates and truncates).
 
 Scenario (c) kills a run inside S7 at every writer call; the Cassandra backend also kills a real process.
 Load fields (``source_file``, ``fetched_at_utc``, ``ingest_run_id``, ...) are not compared: they may differ
@@ -45,24 +45,24 @@ from dataclasses import dataclass, field, fields, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-import nusafire_pipeline.dedup as dedup
-import nusafire_pipeline.region as region
-import nusafire_pipeline.transform as transform
 import pytest
-from nusafire_pipeline import canonical_event as ce
-from nusafire_pipeline import load
-from nusafire_pipeline.config import load_config
-from nusafire_pipeline.modes.backfill import run_units
-from nusafire_pipeline.modes.incremental import Poller
-from nusafire_pipeline.modes.state import Checkpoint, state_dir
-from nusafire_pipeline.raw_zone import RawZone, sha256_hex
-from nusafire_pipeline.run import RunContext
-from nusafire_pipeline.runlog import RunLog, read_jsonl
-from nusafire_pipeline.sink import connect_cassandra
-from nusafire_pipeline.sources.base import FetchRequest
-from nusafire_pipeline.sources.firms import FirmsAdapter, HttpResponse
-from nusafire_pipeline.validate import SP_HEADER, RejectedStore
-from nusafire_pipeline.validate.rows import RegionLookup
+import sigapi_pipeline.dedup as dedup
+import sigapi_pipeline.region as region
+import sigapi_pipeline.transform as transform
+from sigapi_pipeline import canonical_event as ce
+from sigapi_pipeline import load
+from sigapi_pipeline.config import load_config
+from sigapi_pipeline.modes.backfill import run_units
+from sigapi_pipeline.modes.incremental import Poller
+from sigapi_pipeline.modes.state import Checkpoint, state_dir
+from sigapi_pipeline.raw_zone import RawZone, sha256_hex
+from sigapi_pipeline.run import RunContext
+from sigapi_pipeline.runlog import RunLog, read_jsonl
+from sigapi_pipeline.sink import connect_cassandra
+from sigapi_pipeline.sources.base import FetchRequest
+from sigapi_pipeline.sources.firms import FirmsAdapter, HttpResponse
+from sigapi_pipeline.validate import SP_HEADER, RejectedStore
+from sigapi_pipeline.validate.rows import RegionLookup
 
 FIX = Path(__file__).parent / "fixtures"
 REPO = Path(__file__).resolve().parents[2]
@@ -72,7 +72,7 @@ KALSEL = ("63", "Kalimantan Selatan", 1)
 # The fixtures hold NOAA-21 NRT files of 2025-08-01: the harness sets SP_END of N21 one year earlier than
 # production, so every fixture request is in its own product (ETL-02).
 SP_END = {"N20": date(2026, 7, 31), "N21": date(2025, 7, 31)}
-KEYSPACE = "nusafire_pipeline_test"
+KEYSPACE = "sigapi_pipeline_test"
 MIGRATION = REPO / "db" / "migrations" / "0001_schema_v1.cql"
 
 with open(FIX / "cases.csv", encoding="utf-8", newline="") as _fh:
@@ -967,9 +967,9 @@ def test_real_raw_zone_units_are_idempotent(tmp_path, new_memory_sink):
 
 KILLED_PROCESS = """
 import json, os, sys
-from nusafire_db import AggregateBuilder
-from nusafire_pipeline import region
-from nusafire_pipeline.modes.backfill import main
+from sigapi_db import AggregateBuilder
+from sigapi_pipeline import region
+from sigapi_pipeline.modes.backfill import main
 
 table = {(a, b): tuple(v) if v else None for a, b, v in json.load(open(sys.argv[1]))}
 if sys.argv[2] != "0":

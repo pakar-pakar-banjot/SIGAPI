@@ -6,7 +6,7 @@ Status: **DIPERBARUI 2026-11-19** dengan jawaban tim atas open questions; menung
 
 | Atribut | Nilai | Label |
 |---|---|---|
-| Nama | NusaFire — Indonesian Hotspot Intelligence | `USER` |
+| Nama | SIGAPI — Indonesian Hotspot Intelligence | `USER` |
 | Jenis | Proyek universitas, aplikasi data engineering bergaya produksi | `USER` |
 | Durasi | Sisa 21 hari kalender | `USER` |
 | Tim | 4 mahasiswa (peran R1–R4; nama ditetapkan kemudian), masing-masing ±4 jam/hari | `USER` |
@@ -22,7 +22,7 @@ Status: **DIPERBARUI 2026-11-19** dengan jawaban tim atas open questions; menung
 **Versi brief (`USER`):** Pengguna kesulitan memantau perubahan jumlah deteksi hotspot dan sebaran geografisnya antar wilayah, terutama ketika observasi satelit baru terus tersedia.
 
 **Usulan penajaman (`RECOMMENDATION`):**
-> Data deteksi anomali termal (hotspot) dari satelit NASA FIRMS tersedia secara publik, tetapi dalam bentuk titik mentah per lintasan satelit tanpa atribut wilayah administrasi Indonesia. Akibatnya, pengguna sulit menjawab pertanyaan sederhana seperti *"berapa deteksi hotspot di provinsi X selama periode Y, dan bagaimana trennya?"* tanpa mengolah data sendiri. NusaFire menyediakan pipeline yang dapat diulang untuk mengolah data tersebut menjadi informasi per provinsi dan per waktu, serta dashboard untuk mengeksplorasinya — **dengan menegaskan bahwa deteksi hotspot bukan kebakaran yang terkonfirmasi.**
+> Data deteksi anomali termal (hotspot) dari satelit NASA FIRMS tersedia secara publik, tetapi dalam bentuk titik mentah per lintasan satelit tanpa atribut wilayah administrasi Indonesia. Akibatnya, pengguna sulit menjawab pertanyaan sederhana seperti *"berapa deteksi hotspot di provinsi X selama periode Y, dan bagaimana trennya?"* tanpa mengolah data sendiri. SIGAPI menyediakan pipeline yang dapat diulang untuk mengolah data tersebut menjadi informasi per provinsi dan per waktu, serta dashboard untuk mengeksplorasinya — **dengan menegaskan bahwa deteksi hotspot bukan kebakaran yang terkonfirmasi.**
 
 ## 3. Batasan ilmiah (wajib tampil di aplikasi dan laporan)
 

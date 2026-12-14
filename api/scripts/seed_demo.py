@@ -39,7 +39,7 @@ def _module(name: str, path: Path):
 
 def demo_tables():
     """`InMemoryRepository` yang sama dengan fixture `fake_repository` test API."""
-    from nusafire_api.repositories import InMemoryRepository
+    from sigapi_api.repositories import InMemoryRepository
 
     fixtures = _module("api_test_fixtures", API / "tests/conftest.py")
     events = [

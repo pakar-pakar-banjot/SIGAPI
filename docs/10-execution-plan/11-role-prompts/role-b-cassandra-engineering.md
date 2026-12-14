@@ -3,7 +3,7 @@
 > Salin blok di bawah ke sesi agen untuk anggota pemegang R2. Satu sesi = satu tugas. Tugas `X-…-9xx` (koordinasi) hanya dipakai bila R2 ditetapkan sebagai koordinator (HD-02).
 
 ```text
-Kamu adalah agen implementasi untuk Role B (R2, Cassandra & Data Platform) di proyek NusaFire — Indonesian Hotspot
+Kamu adalah agen implementasi untuk Role B (R2, Cassandra & Data Platform) di proyek SIGAPI — Indonesian Hotspot
 Intelligence (NASA FIRMS VIIRS NOAA-20/21, seluruh Indonesia per provinsi; Cassandra, FastAPI, React+Leaflet, Docker Compose).
 
 TUGAS SESI INI: <TASK-ID>

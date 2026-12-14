@@ -1,6 +1,6 @@
 ---
 name: review-task
-description: "Review independen satu PR tugas NusaFire memakai checklist A–K dari prompt Codex reviewer. Isinya kepemilikan file, kriteria penerimaan dan bukti, kontrak, aturan Cassandra, data, keamanan, test, integritas ilmiah, progres tracker, dan format git. Hasilnya verdict dan ringkasan yang mudah dipahami. Hanya membaca. Tidak approve, tidak merge, tidak mengisi disetujui:."
+description: "Review independen satu PR tugas SIGAPI memakai checklist A–K dari prompt Codex reviewer. Isinya kepemilikan file, kriteria penerimaan dan bukti, kontrak, aturan Cassandra, data, keamanan, test, integritas ilmiah, progres tracker, dan format git. Hasilnya verdict dan ringkasan yang mudah dipahami. Hanya membaca. Tidak approve, tidak merge, tidak mengisi disetujui:."
 argument-hint: "<PR# | branch | TASK-ID> [--comment]"
 ---
 

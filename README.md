@@ -1,4 +1,4 @@
-# NusaFire — Indonesian Hotspot Intelligence
+# SIGAPI — Indonesian Hotspot Intelligence
 
 Aplikasi pemantauan deteksi hotspot satelit (NASA FIRMS) dan analitik event terdistribusi berbasis Apache Cassandra. Proyek universitas, 4 anggota, 21 hari.
 

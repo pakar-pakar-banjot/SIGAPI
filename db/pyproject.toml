@@ -1,10 +1,10 @@
-# Paket Cassandra writer & migrasi NusaFire (Role B, R2). Tugas B-P5-002.
+# Paket Cassandra writer & migrasi SIGAPI (Role B, R2). Tugas B-P5-002.
 # Python 3.13 & cassandra-driver 3.30.1 sesuai ADR-001; dependensi di-lock di uv.lock (NFR-30).
 
 [project]
-name = "nusafire-db"
+name = "sigapi-db"
 version = "0.1.0"
-description = "NusaFire Cassandra writer adapter and aggregate builder (Role B)"
+description = "SIGAPI Cassandra writer adapter and aggregate builder (Role B)"
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [

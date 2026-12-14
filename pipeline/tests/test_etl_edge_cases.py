@@ -9,12 +9,12 @@ Rows are made up in code (fixtures/README.md: broken rows are not added to the r
 from datetime import date, timedelta
 
 import pytest
-from nusafire_pipeline import canonical_event as ce
-from nusafire_pipeline.dedup import dedup_file
-from nusafire_pipeline.region import BOUNDARY_VERSION, split_by_region
-from nusafire_pipeline.sources.base import FetchRequest
-from nusafire_pipeline.transform import transform_file
-from nusafire_pipeline.validate import SP_HEADER, RejectedStore
+from sigapi_pipeline import canonical_event as ce
+from sigapi_pipeline.dedup import dedup_file
+from sigapi_pipeline.region import BOUNDARY_VERSION, split_by_region
+from sigapi_pipeline.sources.base import FetchRequest
+from sigapi_pipeline.transform import transform_file
+from sigapi_pipeline.validate import SP_HEADER, RejectedStore
 
 SP = FetchRequest("VIIRS_NOAA20_SP", date(2023, 1, 1), 5)
 RUN_ID = "20261210T080000Z-b-VIIRS_NOAA20_SP-20230101-5d"
