@@ -1,7 +1,7 @@
 # Dokumentasi Database & Hasil Eksperimen (`B-P8-001`)
 
 ```yaml
-status: DRAF            # menunggu persetujuan G8; bagian Eksperimen B = PENDING (belum ada hasil)
+status: DRAF            # menunggu persetujuan G8; Eksperimen A dan B sudah punya hasil
 owner: R2 (Abi Funn)
 handoff: R4 (Abigail) untuk D-P8-002
 sumber: db/, experiments/, docs/03-specs/database/
@@ -10,20 +10,20 @@ dibuat: 2026-12-14
 
 > **Integritas data:** Setiap angka di dokumen ini disalin dari berkas yang disebut di sebelahnya (lihat [§7 Sumber angka](#7-sumber-angka)). Hotspot ≠ kebakaran terkonfirmasi; dokumen ini tidak membandingkan jumlah deteksi antar sensor.
 >
-> **Izin memulai:** `B-P8-001` bergantung pada `GATE-G7` yang belum disetujui saat dokumen ini ditulis. Dimulai atas izin eksplisit Abi Funn (R2), 2026-12-14, sesi Claude Code. Bagian yang bergantung pada hasil yang belum final ditandai `PENDING`.
+> **Izin memulai:** `B-P8-001` bergantung pada `GATE-G7` yang belum disetujui saat dokumen ini ditulis. Dimulai atas izin eksplisit Abi Funn (R2), 2026-12-14, sesi Claude Code. Bagian yang bergantung pada keputusan yang belum final (mis. `HD-26`) ditandai eksplisit.
 
 ---
 
 ## 1. Ringkasan
 
-SIGAPI menyimpan deteksi hotspot VIIRS (NOAA-20 dan NOAA-21) seluruh Indonesia di **Apache Cassandra 5.0.9**, dengan model yang diturunkan dari kebutuhan query aplikasi `Q-01`…`Q-08`, bukan dari bentuk data mentah. Skema berisi **10 tabel** ([schema-v1.cql](../03-specs/database/schema-v1.cql)); data nyata hasil backfill 2023-01-01…2026-11-18 berjumlah **2.233.526 baris** deteksi. Dua eksperimen mengukur pilihan partisi (Eksperimen A, selesai) dan perilaku replikasi saat node mati (Eksperimen B, runner siap, **hasil `PENDING`**).
+SIGAPI menyimpan deteksi hotspot VIIRS (NOAA-20 dan NOAA-21) seluruh Indonesia di **Apache Cassandra 5.0.9**, dengan model yang diturunkan dari kebutuhan query aplikasi `Q-01`…`Q-08`, bukan dari bentuk data mentah. Skema berisi **10 tabel** ([schema-v1.cql](../03-specs/database/schema-v1.cql)); data nyata hasil backfill 2023-01-01…2026-11-18 berjumlah **2.233.526 baris** deteksi. Dua eksperimen mengukur pilihan partisi (Eksperimen A) dan perilaku replikasi saat node mati (Eksperimen B); keduanya sudah punya hasil.
 
 | Topik | Status |
 |---|---|
 | Model data v1 (10 tabel) | Disetujui G3 (`HD-37`) dan dipakai produksi lokal |
 | Rekonsiliasi data nyata (detail = indeks = agregat = run log) | **PASS**, 2.233.526 baris |
 | Eksperimen A: strategi partisi | Selesai; kesimpulan menunggu keputusan tim (`HD-26`) |
-| Eksperimen B: replikasi & kegagalan node | `PENDING`: runner + 12 unit test siap, belum dijalankan di klaster nyata |
+| Eksperimen B: replikasi & kegagalan node | Selesai (klaster 3 node, `RF=3`): H4 dan H6 terbukti, H5 terbukti sebagian |
 | Hardening pasca-freeze (`B-P7-004`) | Retry tulis berbackoff di `main` (PR #144); triase bug di [db/README.md §8](../../db/README.md) |
 
 ---
@@ -54,7 +54,7 @@ Prinsip: satu tabel melayani minimal satu `Q-xx` yang disetujui; tanpa `ALLOW FI
 - **Upsert idempoten.** Kunci detail memuat `frp` dan `acq_datetime_utc`, sedangkan `detection_id` tidak; bila kunci berubah pada pemrosesan ulang, writer membaca indeks `detections_by_source_date`, menghapus baris lama, lalu menulis baris baru. Semua tulis adalah upsert per kunci primer, sehingga aman diulang.
 - **Tulis lintas partisi tidak atomik.** Detail dan indeks berada di partisi berbeda dan tidak boleh digabung dalam satu batch. Pemulihan mengandalkan checkpoint ETL yang hanya maju setelah writer sukses; insiden nyata dan pemulihannya dicatat di [§3.2](#32-insiden-nyata-writetimeout).
 - **Tanpa TTL** (`default_time_to_live = 0`): seluruh riwayat sejak 2023-01-01 disimpan (`HD-09`). Compaction: `SizeTieredCompactionStrategy` (default).
-- **Consistency level:** `LOCAL_ONE` pada klaster dev satu node (`RF=1`). Perilaku `LOCAL_QUORUM` dan `ALL` pada `RF=3` adalah topik Eksperimen B (`PENDING`).
+- **Consistency level:** `LOCAL_ONE` pada klaster dev satu node (`RF=1`). Perilaku `LOCAL_QUORUM` dan `ALL` pada `RF=3` diukur di [§5](#5-eksperimen-b-replikasi-dan-kegagalan-node).
 - **Retry tulis terbatas** (`B-P7-004`): `WriteTimeout`/`OperationTimedOut` diulang hingga 3 kali dengan jeda 0,5 → 1 → 2 detik pada semua tulis idempoten di `writer.py`, `aggregates.py`, dan `runlog.py`; SELECT tidak diulang. Rinciannya di [db/README.md §8](../../db/README.md).
 
 ---
@@ -153,15 +153,46 @@ Catatan ukuran: partisi maksimum V1 di eksperimen (4,64 MiB) berbeda dari penguk
 
 ---
 
-## 5. Eksperimen B: Replikasi dan Kegagalan Node (`PENDING`)
+## 5. Eksperimen B: Replikasi dan Kegagalan Node
 
-**Status: hasil belum ada.** Runner `experiments/exp_b_replication/run_exp_b.py` dan 12 unit test (tanpa Cassandra) sudah selesai; eksekusi pada klaster 3 node nyata belum dilakukan karena memori Docker di mesin R2 tidak cukup, sehingga dijadwalkan di laptop Lanang (tempat smoke test `B-P4-002` lulus). Panduan menjalankan: [experiments/README.md](../../experiments/README.md).
+Laporan lengkap: [experiments/replication/REPORT.md](../../experiments/replication/REPORT.md). Artefak mentah: [experiments/results/exp_b/20261214T163547Z/](../../experiments/results/exp_b/20261214T163547Z/) (run final) dan [20261214T163415Z/](../../experiments/results/exp_b/20261214T163415Z/) (run 1, pendahuluan). Runner: `experiments/exp_b_replication/run_exp_b.py` (15 unit test).
 
-Yang akan diuji (rencana: [05-experiment-plan §4](../03-specs/database/05-experiment-plan.md)): H4 ketersediaan 100% saat 1 dari 3 node mati dengan `LOCAL_ONE`/`LOCAL_QUORUM`; H5 latensi `LOCAL_QUORUM` vs `LOCAL_ONE` dan konsistensi baca-setelah-tulis; H6 operasi `ALL` gagal saat 1 node mati.
+### 5.1 Rancangan
 
-Satu-satunya data terukur tentang klaster 3 node sejauh ini berasal dari smoke test `B-P4-002` ([SMOKE.md](../../experiments/env-3node/SMOKE.md)): 3 node `UN` dalam 288,5 s, puncak memori 4,51 GiB, node 3 pulih dalam 29,8 s setelah dimatikan, dan 4 `WriteTimeout` sementara. Itu bukan hasil Eksperimen B.
+Klaster 3 node `cassandra:5.0.9` di Docker (heap 1 GB per node), keyspace `sigapi_exp_repl` dengan `NetworkTopologyStrategy {dc1: 3}`, 10.000 baris **sintetis** deterministik (bukan data FIRMS), klien satu utas. Tiga skenario: **S1** normal (3 × `UN`), **S2** `cassandra-3` dihentikan (2 × `UN` + 1 × `DN`), **S3** `cassandra-3` dinyalakan lagi. Level konsistensi `LOCAL_ONE` dan `LOCAL_QUORUM` (3 repetisi × 200 baca + 100 tulis), serta `ALL` (20 tulis + 20 baca, hanya S2).
 
-> **Yang harus diisi sebelum G8:** tabel hasil S1/S2/S3, verdict H4–H6, waktu pemulihan, dan keterbatasan Eksperimen B dari `experiments/results/exp_b/<timestamp>/` (`PENDING`).
+### 5.2 Hasil (run final; `summary.json`, p50/p95/p99 dalam ms, hanya operasi berhasil)
+
+| Skenario | Consistency | Operasi | Berhasil/N | p50 | p95 | p99 |
+|---|---|---|---:|---:|---:|---:|
+| S1 | `LOCAL_ONE` | read | 600/600 | 3,12 | 5,51 | 7,67 |
+| S1 | `LOCAL_ONE` | write | 300/300 | 1,86 | 4,74 | 11,37 |
+| S1 | `LOCAL_QUORUM` | read | 600/600 | 5,05 | 7,87 | 10,93 |
+| S1 | `LOCAL_QUORUM` | write | 300/300 | 3,76 | 4,56 | 5,34 |
+| S2 | `LOCAL_ONE` | read | 600/600 | 3,16 | 5,92 | 9,88 |
+| S2 | `LOCAL_ONE` | write | 300/300 | 1,02 | 2,06 | 2,94 |
+| S2 | `LOCAL_QUORUM` | read | 600/600 | 4,61 | 8,16 | 9,98 |
+| S2 | `LOCAL_QUORUM` | write | 300/300 | 3,96 | 5,73 | 7,34 |
+| S2 | `ALL` | read | 0/20 | — | — | — |
+| S2 | `ALL` | write | 0/20 | — | — | — |
+
+Kegagalan `ALL` di S2 tercatat `NoHostAvailable(Unavailable)` pada seluruh 40 percobaan. Pemulihan: **13,5 s** (run final) dan **9,8 s** (run 1) dari `docker start` sampai `nodetool status` 3 × `UN`. Seluruh baris yang ditulis saat S2 (300 per level) terbaca utuh pada `LOCAL_QUORUM` dan `ALL` setelah pemulihan, di kedua run. Tidak ada restart atau OOM-kill (`docker inspect`).
+
+### 5.3 Kesimpulan hipotesis
+
+| Hipotesis | Hasil |
+|---|---|
+| **H4:** baca dan tulis 100% berhasil saat 1 dari 3 node mati (`LOCAL_ONE`/`LOCAL_QUORUM`) | **Terbukti** pada kondisi uji: 1.800 operasi, 0 gagal, di kedua run. |
+| **H5:** p95 `LOCAL_QUORUM` lebih tinggi daripada `LOCAL_ONE` saat normal, dan baca-setelah-tulis terjamin | **Terbukti sebagian.** p50 `LOCAL_QUORUM` lebih tinggi di semua perbandingan; p95 lebih tinggi untuk baca di kedua run, tetapi untuk tulis tidak konsisten (run final: `4,56` vs `4,74` ms). Baca-setelah-tulis terpenuhi; data tidak membedakan *hinted handoff* dari *read repair*. |
+| **H6:** `ALL` gagal saat 1 node mati | **Terbukti.** 40/40 percobaan gagal dengan penyebab `Unavailable`. |
+
+Catatan memori: sisa memori Docker ±0,8 GiB saat stack dev ikut berjalan, di bawah batas 1 GB di spesifikasi 07 (`VERIFIED`; hitungan sisa turunan dari `docker stats`); tidak ada OOM. Pemulihan 29,8 s di smoke test `B-P4-002` ([SMOKE.md](../../experiments/env-3node/SMOKE.md)) diukur di mesin lain dan tidak sebanding langsung.
+
+### 5.4 Keterbatasan khusus Eksperimen B
+
+- Semua operasi dikoordinasi `cassandra-1` (satu *contact point*; peer di jaringan Docker tidak terjangkau dari host). Pada `RF=3` di 3 node, setiap node menyimpan semua data, sehingga selisih latensi `LOCAL_QUORUM` vs `LOCAL_ONE` mungkin sebagian cerminan hal ini (`ASSUMPTION`, tidak diuji). Kegagalan koordinator tidak diuji.
+- Node dimatikan dengan `docker stop` yang rapi, bukan *crash* atau partisi jaringan; klien dan klaster satu mesin tanpa latensi jaringan nyata; data sintetis; per sel 300–600 operasi, dua run, tanpa uji signifikansi.
+- Verifikasi pemulihan hanya membaca pada `LOCAL_QUORUM` dan `ALL`, tidak per replika.
 
 ---
 
@@ -173,7 +204,7 @@ Satu-satunya data terukur tentang klaster 3 node sejauh ini berasal dari smoke t
 4. **Biaya *fan-out* dan skenario pemindaian satu bulan penuh tidak diuji**, sehingga klaim "V3 hanya berguna bila…" tidak dapat dibuktikan.
 5. **Tombstone koleksi `dq_flags`** (rata-rata 2.517 per *slice*, `ASSUMPTION` penyebabnya) tetap terbuka; perubahan skema hanya lewat CR (freeze). Duplikasi `record_run`/`upsert_source_status` antara `writer.py` dan `runlog.py` juga terbuka sebagai MINOR ([db/README.md §8.2](../../db/README.md)).
 6. **Retry tulis belum diuji terhadap timeout nyata**, dan daftar bug resmi `B-P7-004` tidak ada di repo sehingga "0 bug kritis" bersifat `ASSUMPTION` ([db/README.md §8.2](../../db/README.md)).
-7. **Eksperimen B belum dijalankan** ([§5](#5-eksperimen-b-replikasi-dan-kegagalan-node-pending)).
+7. **Eksperimen B:** klaster satu laptop dengan satu *contact point*, data sintetis, node dimatikan dengan `docker stop` rapi, tanpa uji signifikansi; rincian di [§5.4](#54-keterbatasan-khusus-eksperimen-b).
 8. **Batas wilayah:** data BIG `BATAS_KABKOTA_AR` edisi Juni 2026 disimpan sebagai snapshot tergeneralisasi 0,001°; lisensinya mewajibkan atribusi `geoservices.big.go.id` dan keterangan pengolahan (STATUS.md §3).
 9. **Hotspot ≠ kebakaran terkonfirmasi.**
 
@@ -187,5 +218,7 @@ Satu-satunya data terukur tentang klaster 3 node sejauh ini berasal dari smoke t
 | Ukuran partisi V1/V2/V3, waktu muat (§4.2) | [summary.json](../../experiments/results/exp_a/20261214T102304Z/summary.json) (`nodetool`, `ingest`), [ingest_summary.json](../../experiments/results/exp_a/20261214T102304Z/ingest_summary.json) |
 | Latensi p50/p95/p99 (§4.2) | [summary.json](../../experiments/results/exp_a/20261214T102304Z/summary.json) (`read_benchmarks`, `pooled`); dihitung ulang dari [raw_latencies.csv](../../experiments/results/exp_a/20261214T102304Z/raw_latencies.csv) |
 | Lingkungan eksperimen | [env.json](../../experiments/results/exp_a/20261214T102304Z/env.json) |
-| Smoke test 3 node (§5) | [experiments/env-3node/SMOKE.md](../../experiments/env-3node/SMOKE.md) |
+| Hasil Eksperimen B: tabel, pemulihan, verdict (§5) | [summary.json](../../experiments/results/exp_b/20261214T163547Z/summary.json), [raw_latencies.csv](../../experiments/results/exp_b/20261214T163547Z/raw_latencies.csv), [env.json](../../experiments/results/exp_b/20261214T163547Z/env.json); run 1: [summary.json](../../experiments/results/exp_b/20261214T163415Z/summary.json) |
+| Smoke test 3 node, pemulihan 29,8 s (§5.3) | [experiments/env-3node/SMOKE.md](../../experiments/env-3node/SMOKE.md) |
+| Verdict dan keterbatasan Eksperimen B | [experiments/replication/REPORT.md](../../experiments/replication/REPORT.md) §4–§5 |
 | Kesimpulan hipotesis dan trade-off | [experiments/bucketing/REPORT.md](../../experiments/bucketing/REPORT.md) §4 |
