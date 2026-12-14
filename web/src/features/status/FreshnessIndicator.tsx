@@ -4,7 +4,7 @@ import { useApiQuery } from '../../api/useApiQuery';
 import type { PipelineStatus, SourceStatus } from '../../api/types';
 import { ErrorState, LoadingState } from '../../components/StateMessage';
 import { useMetaStatus } from '../../meta/meta-context';
-import { formatAcquired, labelFor, SOURCE_NAMES, sourceForSatellite } from './freshness';
+import { formatWibUtc, shortLabelFor, SOURCE_NAMES, sourceForSatellite } from './freshness';
 import { LATENCY_NOTE } from './texts';
 
 /** Tab yang dibiarkan terbuka tetap menampilkan kesegaran terkini. */
@@ -15,15 +15,6 @@ interface Item {
   name: string;
   source: SourceStatus | undefined;
 }
-
-/** Ikon label → varian warna lencana (warna hanya tambahan; ikon dan teks tetap ada). */
-const VARIANT: Record<string, string> = {
-  '✔': 'ok',
-  '▲': 'warn',
-  '✖': 'stale',
-  '▣': 'archive',
-  '○': 'none',
-};
 
 /**
  * Satu baris per satelit (dari `Meta`). Bila `/meta` belum siap atau gagal, satu baris per sumber
@@ -62,10 +53,11 @@ export default function FreshnessIndicator() {
 
   return (
     <section
-      className="freshness"
+      className="gc fresh"
       aria-label="Kesegaran data"
       aria-busy={result.status === 'loading'}
     >
+      <b>Data terbaru</b>
       {result.status === 'loading' && <LoadingState>Memuat kesegaran data…</LoadingState>}
       {result.status === 'error' && (
         <ErrorState
@@ -74,27 +66,20 @@ export default function FreshnessIndicator() {
           heading="Kesegaran data tidak dapat dimuat."
         />
       )}
-      {result.status === 'success' && (
-        <ul className="freshness__list">
-          {itemsFor(result.data, satellites).map(({ key, name, source }) => {
-            const label = labelFor(source, result.data.thresholds);
-            return (
-              <li key={key} className="freshness__item">
-                <strong className="freshness__name">{name}</strong>
-                <span
-                  className={`freshness__badge freshness__badge--${VARIANT[label.icon] ?? 'none'}`}
-                >
-                  <span aria-hidden="true">{label.icon}</span> {label.text}
-                </span>
-                <span className="freshness__time">
-                  data terbaru {formatAcquired(source?.latest_acq_datetime_utc ?? null)}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <p className="freshness__note">{LATENCY_NOTE}</p>
+      {result.status === 'success' &&
+        itemsFor(result.data, satellites).map(({ key, name, source }) => {
+          const label = shortLabelFor(source);
+          return (
+            <span key={key} className={`pill ${label.variant}`}>
+              <span aria-hidden="true">{label.icon}</span> {name}
+              {source?.latest_acq_datetime_utc
+                ? ` · ${formatWibUtc(source.latest_acq_datetime_utc)}`
+                : ''}
+              <span className="fresh__sub"> · {label.text}</span>
+            </span>
+          );
+        })}
+      <span className="mu fresh__note">{LATENCY_NOTE}</span>
     </section>
   );
 }

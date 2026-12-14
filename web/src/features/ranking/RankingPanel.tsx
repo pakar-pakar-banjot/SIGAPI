@@ -14,43 +14,40 @@ interface TableProps {
   onSelect: (code: string) => void;
 }
 
+const SEGMENTS = 10;
+
 function RankingTable({ data, selected, onSelect }: TableProps) {
   if (data.items.length === 0) {
     return <EmptyState>Tidak ada deteksi hotspot untuk filter ini.</EmptyState>;
   }
+  const top = Math.max(...data.items.map((item) => item.count), 1);
   return (
-    <table className="ranking">
-      <caption className="visually-hidden">
-        Peringkat provinsi menurut jumlah deteksi hotspot
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">Peringkat</th>
-          <th scope="col">Provinsi</th>
-          <th scope="col">Jumlah deteksi hotspot</th>
-        </tr>
-      </thead>
-      <tbody>
-        {data.items.map((item) => {
-          const isSelected = item.province_code === selected;
-          return (
-            <tr
-              key={item.province_code}
-              className={isSelected ? 'ranking__row ranking__row--selected' : 'ranking__row'}
+    <ol className="ranking" aria-label="Peringkat provinsi menurut jumlah deteksi hotspot">
+      {data.items.map((item) => {
+        const isSelected = item.province_code === selected;
+        const filled = Math.max(1, Math.round((item.count / top) * SEGMENTS));
+        return (
+          <li key={item.province_code}>
+            <button
+              type="button"
+              className={isSelected ? 'rkb rkb--on' : 'rkb'}
               aria-current={isSelected ? 'true' : undefined}
+              aria-label={`Peringkat ${item.rank} ${item.province_name} ${formatNumber(item.count)}`}
+              onClick={() => onSelect(item.province_code)}
             >
-              <td>{item.rank}</td>
-              <th scope="row">
-                <button type="button" onClick={() => onSelect(item.province_code)}>
-                  {item.province_name}
-                </button>
-              </th>
-              <td>{formatNumber(item.count)}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+              <em aria-hidden="true">{item.rank}</em>
+              <span>{item.province_name}</span>
+              <span className="sg" aria-hidden="true">
+                {Array.from({ length: SEGMENTS }, (_, i) => (
+                  <i key={i} className={i < filled ? 'f' : undefined} />
+                ))}
+              </span>
+              <b>{formatNumber(item.count)}</b>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -101,7 +98,18 @@ export default function RankingPanel() {
   const detail = useApiQuery(fetchDetail);
 
   return (
-    <QueryState title="Peringkat provinsi" result={ranking.result} retry={ranking.retry}>
+    <QueryState
+      title="Peringkat provinsi"
+      aside={
+        ranking.result.status === 'success' && ranking.result.data.items.length > 0 ? (
+          <span className="mu">
+            Top {formatNumber(ranking.result.data.items.length)} · klik untuk memilih
+          </span>
+        ) : undefined
+      }
+      result={ranking.result}
+      retry={ranking.retry}
+    >
       {(data) => (
         <>
           <RankingTable

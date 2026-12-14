@@ -17,23 +17,29 @@ export default function SiteFooter() {
   const meta = state.status === 'ready' ? state.meta : null;
   return (
     <footer className="site-footer" aria-label="Disclaimer dan atribusi">
-      <p>{DISCLAIMER}</p>
-      <p>
-        {meta
-          ? `Data terakhir dimuat: ${formatUtc(meta.data_updated_at)} / ${formatLocal(meta.data_updated_at, 'WIB')}.`
-          : state.status === 'loading'
-            ? 'Memuat waktu pembaruan data…'
-            : 'Waktu pembaruan data tidak dapat dimuat saat ini.'}
-      </p>
-      <p>
-        {ATTRIBUTION_FIRMS}{' '}
-        <a href={FIRMS_URL} target="_blank" rel="noopener noreferrer">
-          Info NASA FIRMS
-          <span className="visually-hidden"> (buka di tab baru)</span>
-        </a>
-        . {ATTRIBUTION_BIG}
-        {meta ? ` (versi batas ${meta.boundary_version})` : ''}. {ATTRIBUTION_BASEMAP}
-      </p>
+      <div className="site-footer__col site-footer__col--wide">
+        <strong>Disclaimer ilmiah</strong>
+        <p>{DISCLAIMER}</p>
+      </div>
+      <div className="site-footer__col">
+        <strong>Atribusi</strong>
+        <p>
+          {ATTRIBUTION_FIRMS}{' '}
+          <a href={FIRMS_URL} target="_blank" rel="noopener noreferrer">
+            Info NASA FIRMS
+            <span className="visually-hidden"> (buka di tab baru)</span>
+          </a>
+          . {ATTRIBUTION_BIG}
+          {meta ? ` (versi batas ${meta.boundary_version})` : ''}. {ATTRIBUTION_BASEMAP}
+        </p>
+        <p>
+          {meta
+            ? `Data terakhir dimuat: ${formatUtc(meta.data_updated_at)} / ${formatLocal(meta.data_updated_at, 'WIB')}.`
+            : state.status === 'loading'
+              ? 'Memuat waktu pembaruan data…'
+              : 'Waktu pembaruan data tidak dapat dimuat saat ini.'}
+        </p>
+      </div>
     </footer>
   );
 }

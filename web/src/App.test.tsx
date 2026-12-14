@@ -45,7 +45,7 @@ describe('kerangka aplikasi (D-P6-001)', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Dashboard', 'Bandingkan', 'Status']);
+    ).toEqual(['Dashboard', 'Bandingkan periode', 'Status']);
     expect(await screen.findByLabelText('Peta dasar Indonesia')).toBeInTheDocument();
   });
 
@@ -63,7 +63,7 @@ describe('kerangka aplikasi (D-P6-001)', () => {
       const { container } = renderApp(route);
       if (route === '/') await screen.findByRole('region', { name: 'Ringkasan' });
       else if (route === '/bandingkan')
-        await screen.findByRole('heading', { name: 'Perbandingan periode' });
+        await screen.findByRole('heading', { name: 'Bandingkan dua periode' });
       else {
         await screen.findByRole('heading', { name: 'Status pipeline' });
         await screen.findByText(/Data terakhir dimuat:/);
@@ -132,7 +132,7 @@ describe('kerangka aplikasi (D-P6-001)', () => {
 
 describe('routing', () => {
   it.each([
-    ['/bandingkan', 'Perbandingan periode'],
+    ['/bandingkan', 'Bandingkan dua periode'],
     ['/status', 'Status pipeline'],
   ])('%s menampilkan halamannya', async (path, heading) => {
     renderApp(path);
@@ -273,15 +273,15 @@ describe('/meta gagal: bagian yang tidak bergantung pada Meta tetap tampil (SH-3
     expect(footer).toHaveTextContent('Waktu pembaruan data tidak dapat dimuat saat ini.');
   });
 
-  it('halaman Status tetap bekerja tanpa Meta, lengkap dengan kesegaran dan footer', async () => {
+  it('halaman Status tetap bekerja tanpa Meta, lengkap dengan kartu sumber dan footer', async () => {
     metaDown();
     renderApp('/status');
     expect(await screen.findByRole('heading', { name: 'Status pipeline' })).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Filter' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Disclaimer dan atribusi')).toHaveTextContent(DISCLAIMER);
-    const freshness = await screen.findByRole('region', { name: 'Kesegaran data' });
-    await waitFor(() => expect(freshness).not.toHaveAttribute('aria-busy', 'true'));
-    expect(freshness).toHaveTextContent('NOAA-20');
+    const sources = await screen.findByRole('region', { name: 'Status sumber dan run' });
+    await waitFor(() => expect(sources).not.toHaveAttribute('aria-busy', 'true'));
+    expect(await within(sources).findByRole('listitem', { name: /NOAA-20/ })).toBeInTheDocument();
   });
 });
 

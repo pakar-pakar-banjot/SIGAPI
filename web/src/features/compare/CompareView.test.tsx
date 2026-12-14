@@ -64,19 +64,19 @@ describe('CP-1…CP-4: perbandingan periode (FR-07)', () => {
       new Set(['daily']),
     );
     for (const panel of [a, b]) {
-      expect(panel).toHaveTextContent('Satelit: NOAA-20');
-      expect(panel).toHaveTextContent('Versi batas: BIG-2026-06');
+      expect(panel).toHaveTextContent('Satelit NOAA-20');
+      expect(panel).toHaveTextContent('Versi batas wilayah sama untuk A dan B');
     }
-    expect(screen.getByRole('region', { name: 'Catatan metodologi' })).toHaveTextContent(
-      'satelit dan versi batas wilayah yang sama',
-    );
+    const note = screen.getByRole('region', { name: 'Catatan metodologi' });
+    expect(note).toHaveTextContent('satelit dan versi batas wilayah yang sama');
+    expect(note).toHaveTextContent('Versi batas wilayah: BIG-2026-06');
   });
 
   it('tidak ada opsi lintas sensor dan tidak ada "Keduanya" (AC-07.2)', async () => {
     renderCompare('/bandingkan?satellite=N20,N21');
     const form = await screen.findByRole('form', { name: 'Filter' });
     expect(within(form).queryByLabelText('Keduanya')).not.toBeInTheDocument();
-    expect(screen.getByText(/NOAA-20 vs\s+NOAA-21\) tidak tersedia/)).toBeInTheDocument();
+    expect(screen.getByText(/NOAA-20 dengan NOAA-21 tidak tersedia/)).toBeInTheDocument();
   });
 
   it('periode B bisa dipilih, tersimpan, dan bertahan saat filter global diubah', async () => {
@@ -137,7 +137,7 @@ describe('CP-1…CP-4: perbandingan periode (FR-07)', () => {
     previous = { ...timeline, points: [] };
     renderCompare();
     const [, b] = await panels();
-    expect(b).toHaveTextContent('Produk: tidak tersedia');
+    expect(b).toHaveTextContent('Produk tidak tersedia');
     expect(screen.queryByText(/Kedua periode memakai produk berbeda/)).not.toBeInTheDocument();
   });
 

@@ -102,15 +102,15 @@ const pairs: Pair[] = [
   // footer (kartu kaca)
   ['teks footer', declaration('.site-footer', 'color'), 'var(--surface)', TEXT],
   ['tautan footer', declaration('.site-footer a', 'color'), 'var(--surface)', TEXT],
-  // kesegaran
-  ['nama satelit', WHITE, declaration('.freshness__name', 'background'), TEXT],
-  ...['ok', 'warn', 'stale', 'archive', 'none'].map<Pair>((variant) => [
+  // lencana status (kesegaran, run, periode)
+  ...['ok', 'wn', 'ar', 'bd'].map<Pair>((variant) => [
     `lencana ${variant}`,
-    declaration(`.freshness__badge--${variant}`, 'color'),
-    declaration(`.freshness__badge--${variant}`, 'background'),
+    declaration(`.pill.${variant}`, 'color'),
+    declaration(`.pill.${variant}`, 'background'),
     TEXT,
   ]),
-  ['waktu data terbaru', declaration('.freshness__time', 'color'), 'var(--bg-soft)', TEXT],
+  ['pemberitahuan kuning', '#6b3a00', '#ffefcf', TEXT],
+  ['chip pilihan aktif', WHITE, 'var(--brand)', TEXT],
   // komponen antarmuka dan fokus (non-teks, 3:1)
   ['batas kolom isian di putih', declaration("input[type='date'],\nselect", 'border'), WHITE, UI],
   ['cincin fokus di kartu', 'var(--focus)', 'var(--surface)', UI],

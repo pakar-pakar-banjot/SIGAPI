@@ -6,6 +6,7 @@ import App from '../../App';
 import type { ProvinceDetail, Ranking } from '../../api/types';
 import { examplesFor, getOperation } from '../../mocks/contract';
 import { server } from '../../mocks/server';
+import { formatNumber } from '../summary/format';
 import { DISCLAIMER } from '../status/texts';
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
@@ -37,19 +38,23 @@ async function panel(): Promise<HTMLElement> {
   return region;
 }
 
+/** Tombol baris peringkat: nama aksesibelnya "Peringkat N <provinsi> <jumlah>". */
+const provinceButton = (scope: HTMLElement, name: string) =>
+  within(scope).getByRole('button', { name: (label) => label.includes(` ${name} `) });
+
 const url = () => screen.getByTestId('url').textContent ?? '';
 
 describe('RankingPanel (DB-5)', () => {
   it('menampilkan peringkat sesuai urutan API dengan jumlah deteksi hotspot', async () => {
     renderDashboard();
     const region = await panel();
-    const rows = within(region).getAllByRole('row').slice(1);
+    const rows = within(region).getAllByRole('listitem');
     expect(rows).toHaveLength(ranking.items.length);
     ranking.items.forEach((item, index) => {
-      const cells = within(rows[index]);
-      expect(cells.getByText(String(item.rank))).toBeInTheDocument();
-      expect(cells.getByRole('button', { name: item.province_name })).toBeInTheDocument();
-      expect(cells.getByText(String(item.count))).toBeInTheDocument();
+      const row = within(rows[index]);
+      expect(row.getByRole('button')).toHaveAccessibleName(
+        `Peringkat ${item.rank} ${item.province_name} ${formatNumber(item.count)}`,
+      );
     });
     expect(
       within(region).getByText(/di luar provinsi tidak ikut dalam peringkat/i),
@@ -60,9 +65,13 @@ describe('RankingPanel (DB-5)', () => {
     renderDashboard();
     const region = await panel();
     const ranks = within(region)
-      .getAllByRole('row')
-      .slice(1)
-      .map((row) => within(row).getAllByRole('cell')[0].textContent);
+      .getAllByRole('listitem')
+      .map(
+        (row) =>
+          /Peringkat (\d+)/.exec(
+            within(row).getByRole('button').getAttribute('aria-label') ?? '',
+          )?.[1],
+      );
     expect(ranks).toEqual(ranking.items.map((_, i) => String(i + 1)));
   });
 
@@ -77,11 +86,10 @@ describe('RankingPanel (DB-5)', () => {
     renderDashboard();
     const region = await panel();
     const target = ranking.items[1];
-    fireEvent.click(within(region).getByRole('button', { name: target.province_name }));
+    fireEvent.click(provinceButton(region, target.province_name));
     expect(url()).toContain(`province_code=${target.province_code}`);
     const after = await panel();
-    const row = within(after).getByRole('button', { name: target.province_name }).closest('tr')!;
-    expect(row).toHaveAttribute('aria-current', 'true');
+    expect(provinceButton(after, target.province_name)).toHaveAttribute('aria-current', 'true');
     await waitFor(() =>
       expect(summaryUrls.at(-1)?.searchParams.get('province_code')).toBe(target.province_code),
     );
@@ -97,7 +105,7 @@ describe('RankingPanel (DB-5)', () => {
     );
     renderDashboard();
     const region = await panel();
-    fireEvent.click(within(region).getByRole('button', { name: ranking.items[0].province_name }));
+    fireEvent.click(provinceButton(region, ranking.items[0].province_name));
     await waitFor(() => expect(url()).toContain('province_code='));
     await panel();
     expect(urls).toHaveLength(1);
@@ -162,7 +170,7 @@ describe('RankingPanel (DB-5)', () => {
     expect(
       within(region).getByText('Tidak ada deteksi hotspot untuk filter ini.'),
     ).toBeInTheDocument();
-    expect(within(region).queryByRole('table')).not.toBeInTheDocument();
+    expect(within(region).queryByRole('list')).not.toBeInTheDocument();
   });
 
   it('terpotong: "Tampilkan semua" meminta limit sebesar batas ranking dari getMeta', async () => {
@@ -190,7 +198,7 @@ describe('RankingPanel (DB-5)', () => {
     expect(await screen.findByRole('region', { name: 'Ringkasan' })).toBeInTheDocument();
     fireEvent.click(within(region).getByRole('button', { name: 'Coba lagi' }));
     const retried = await panel();
-    expect(await within(retried).findByRole('table')).toBeInTheDocument();
+    expect(await within(retried).findByRole('list')).toBeInTheDocument();
   });
 
   it('tidak memakai kata "kebakaran" (FR-G1)', async () => {

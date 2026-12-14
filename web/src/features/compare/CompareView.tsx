@@ -1,5 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useCallback, useMemo } from 'react';
 import { getSummary, getTimeline, type ApiFilters } from '../../api/client';
 import type { Granularity, PeriodProcessingLevel, Summary, Timeline } from '../../api/types';
 import { useApiQuery, type QueryResult } from '../../api/useApiQuery';
@@ -9,16 +8,14 @@ import { dayCount, nonVegAvailable } from '../../filters/filters';
 import { useMeta } from '../../meta/meta-context';
 import { formatDate, formatNumber } from '../summary/format';
 import TimelineChart from '../summary/TimelineChart';
-import { isValidPeriod, previousPeriod, productOf, type Period } from './periods';
+import { productOf, type Period } from './periods';
+import { usePeriodB } from './usePeriodB';
 
 const PRODUCT_LABELS: Record<PeriodProcessingLevel, string> = {
   SP: 'arsip (SP)',
   NRT: 'sementara (NRT)',
   MIXED: 'campuran SP dan NRT',
 };
-
-const productLabel = (product: PeriodProcessingLevel | null) =>
-  product ? PRODUCT_LABELS[product] : 'tidak tersedia';
 
 interface PeriodData {
   summary: Summary;
@@ -51,94 +48,68 @@ interface PeriodPanelProps {
   max: number;
 }
 
+const PRODUCT_CHIPS: Record<PeriodProcessingLevel, { text: string; variant: string }> = {
+  SP: { text: 'SP · arsip', variant: 'ok' },
+  NRT: { text: 'NRT · sementara', variant: 'wn' },
+  MIXED: { text: 'Campuran SP dan NRT', variant: 'wn' },
+};
+
 /** CP-2a/2b: ringkasan dan linimasa satu periode. */
 function PeriodPanel({ title, period, result, retry, max }: PeriodPanelProps) {
   const meta = useMeta();
   const { filters } = useFilters();
   const satellite = meta.satellites.find((s) => s.satellite === filters.satellite[0]);
   return (
-    <QueryState title={title} result={result} retry={retry}>
-      {({ summary, timeline }) => (
-        <>
-          <p className="compare__range">
-            {formatDate(period.date_from)} – {formatDate(period.date_to)} (
-            {formatNumber(dayCount(period.date_from, period.date_to))} hari)
-          </p>
-          <dl className="compare__figures">
-            <div>
-              <dt>Total deteksi hotspot</dt>
-              <dd>{formatNumber(summary.total_detections)}</dd>
-            </div>
-            {filters.province_code === null && (
-              <div>
-                <dt>Provinsi dengan deteksi hotspot</dt>
-                <dd>{formatNumber(summary.active_provinces)}</dd>
-              </div>
-            )}
-          </dl>
-          {summary.notices.length > 0 && (
-            <ul className="notices" aria-label={`Pemberitahuan ${title}`}>
-              {summary.notices.map((notice) => (
-                <li key={notice.code}>{notice.message}</li>
-              ))}
-            </ul>
-          )}
-          <TimelineChart points={timeline.points} granularity={timeline.granularity} max={max} />
-          <p className="compare__meta">
-            Satelit: {satellite?.name ?? filters.satellite[0]} · Produk:{' '}
-            {productLabel(productOf(timeline.points))} · Versi batas: {meta.boundary_version}
-          </p>
-        </>
-      )}
-    </QueryState>
-  );
-}
-
-interface PeriodPickerProps {
-  value: Period | null;
-  onApply: (period: Period) => void;
-}
-
-/** CP-1: pemilih periode B. */
-function PeriodPicker({ value, onApply }: PeriodPickerProps) {
-  const meta = useMeta();
-  const { min_date, max_date } = meta.data_range;
-  const [draft, setDraft] = useState<Period>(value ?? { date_from: '', date_to: '' });
-
-  const change = (next: Period) => {
-    setDraft(next);
-    if (isValidPeriod(next, meta)) onApply(next);
-  };
-
-  return (
-    <fieldset className="compare__picker">
-      <legend>Periode B</legend>
-      <label>
-        B dari
-        <input
-          type="date"
-          value={draft.date_from}
-          min={min_date}
-          max={max_date}
-          onChange={(event) => change({ ...draft, date_from: event.target.value })}
-        />
-      </label>
-      <label>
-        B sampai
-        <input
-          type="date"
-          value={draft.date_to}
-          min={min_date}
-          max={max_date}
-          onChange={(event) => change({ ...draft, date_to: event.target.value })}
-        />
-      </label>
-      {!isValidPeriod(draft, meta) && (
-        <span role="alert" className="filter-bar__hint">
-          Periode B harus ada di {min_date} sampai {max_date}, dan awal tidak melebihi akhir.
+    <QueryState
+      title={title}
+      aside={
+        <span className="mu">
+          {formatDate(period.date_from)} – {formatDate(period.date_to)} (
+          {formatNumber(dayCount(period.date_from, period.date_to))} hari)
         </span>
-      )}
-    </fieldset>
+      }
+      result={result}
+      retry={retry}
+    >
+      {({ summary, timeline }) => {
+        const product = productOf(timeline.points);
+        const chip = product ? PRODUCT_CHIPS[product] : null;
+        return (
+          <>
+            <dl className="compare__figures">
+              <div className="kvl">
+                <dt className="mu">Total deteksi hotspot</dt>
+                <dd>{formatNumber(summary.total_detections)}</dd>
+              </div>
+              {filters.province_code === null && (
+                <div className="kvl">
+                  <dt className="mu">Provinsi dengan deteksi hotspot</dt>
+                  <dd>
+                    {formatNumber(summary.active_provinces)}
+                    <span className="kpi__unit">dari {formatNumber(meta.provinces.length)}</span>
+                  </dd>
+                </div>
+              )}
+            </dl>
+            {summary.notices.length > 0 && (
+              <ul className="notices" aria-label={`Pemberitahuan ${title}`}>
+                {summary.notices.map((notice) => (
+                  <li key={notice.code}>{notice.message}</li>
+                ))}
+              </ul>
+            )}
+            <TimelineChart points={timeline.points} granularity={timeline.granularity} max={max} />
+            <p className="compare__chips">
+              <span className="pill ar">Satelit {satellite?.name ?? filters.satellite[0]}</span>
+              <span className={`pill ${chip?.variant ?? 'ar'}`}>
+                {chip ? chip.text : 'Produk tidak tersedia'}
+              </span>
+              <span className="pill ar">Versi batas wilayah sama untuk A dan B</span>
+            </p>
+          </>
+        );
+      }}
+    </QueryState>
   );
 }
 
@@ -209,16 +180,7 @@ function Comparison({ a, b }: ComparisonProps) {
 export default function CompareView() {
   const meta = useMeta();
   const { filters } = useFilters();
-  const [search, setSearch] = useSearchParams();
-  const rawFrom = search.get('b_from');
-  const rawTo = search.get('b_to');
-
-  const { date_from, date_to } = filters;
-  const periodB = useMemo(() => {
-    const fromUrl = { date_from: rawFrom ?? '', date_to: rawTo ?? '' };
-    if (isValidPeriod(fromUrl, meta)) return fromUrl;
-    return previousPeriod({ date_from, date_to }, meta);
-  }, [rawFrom, rawTo, date_from, date_to, meta]);
+  const { periodB, badLink } = usePeriodB();
 
   // Filter tipe vegetasi hanya dipakai bila berlaku untuk KEDUA periode, supaya keduanya setara.
   const { a, b, droppedNonVeg } = useMemo(() => {
@@ -233,17 +195,6 @@ export default function CompareView() {
     };
   }, [filters, periodB, meta]);
 
-  const applyB = (next: Period) => {
-    const params = new URLSearchParams(search);
-    params.set('b_from', next.date_from);
-    params.set('b_to', next.date_to);
-    setSearch(params);
-  };
-
-  const badLink =
-    (rawFrom !== null || rawTo !== null) &&
-    !isValidPeriod({ date_from: rawFrom ?? '', date_to: rawTo ?? '' }, meta);
-
   return (
     <>
       {badLink && (
@@ -251,16 +202,6 @@ export default function CompareView() {
           Nilai Periode B pada tautan tidak valid; memakai nilai bawaan.
         </p>
       )}
-      <p className="page__lead">
-        Periode A mengikuti <strong>Dari</strong> dan <strong>Sampai</strong> pada filter; provinsi,
-        confidence, dan satelit berlaku untuk kedua periode. Perbandingan antar satelit (NOAA-20 vs
-        NOAA-21) tidak tersedia.
-      </p>
-      <PeriodPicker
-        key={`${periodB?.date_from}|${periodB?.date_to}`}
-        value={periodB}
-        onApply={applyB}
-      />
       {droppedNonVeg && (
         <p role="status" className="compare__warning">
           Filter tipe vegetasi tidak dipakai: salah satu periode memuat data NRT.
@@ -274,7 +215,9 @@ export default function CompareView() {
         </p>
       )}
       <section className="panel" aria-label="Catatan metodologi">
-        <h3>Catatan metodologi</h3>
+        <div className="hd">
+          <h3>Catatan metodologi</h3>
+        </div>
         <p>
           Perbandingan hanya antar periode dengan satelit dan versi batas wilayah yang sama. Jumlah
           deteksi bergantung pada jumlah lintasan satelit dan bukan ukuran kejadian. Periode

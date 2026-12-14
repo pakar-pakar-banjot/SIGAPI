@@ -57,7 +57,9 @@ export default function MapSection() {
   if (filters.province_code === null) {
     return (
       <section className="panel" aria-label="Peta deteksi hotspot">
-        <h3>Peta</h3>
+        <div className="hd">
+          <h3>Peta titik deteksi hotspot</h3>
+        </div>
         <EmptyState>{NATIONAL_PROMPT}</EmptyState>
         <BaseMap>
           {boundaries.status === 'ready' && (
@@ -180,7 +182,9 @@ function ProvinceMap({ province, boundaries }: { province: string; boundaries: B
       aria-label="Peta deteksi hotspot"
       aria-busy={result.status === 'loading'}
     >
-      <h3>Peta</h3>
+      <div className="hd">
+        <h3>Peta titik deteksi hotspot</h3>
+      </div>
       <RangePicker range={range} bounds={bounds} maxDays={maxDays} onApply={setRange} />
       {result.status === 'loading' && <LoadingState>Memuat titik deteksi hotspot…</LoadingState>}
       {result.status === 'error' && (
