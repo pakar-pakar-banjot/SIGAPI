@@ -319,7 +319,7 @@ jobs:
         run: $SMOKE
       - name: Komponen mati → exit ≠ 0, pulih → exit 0
         run: |
-          set -u
+          set -euo pipefail
           for svc in api web cassandra; do
             $DC stop "$svc"
             if $SMOKE --no-up --no-seed; then

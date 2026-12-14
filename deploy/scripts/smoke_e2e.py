@@ -34,6 +34,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SAMPLES = ROOT / "docs/03-specs/data/samples/canonical-events.sample.jsonl"
+# Tidak di-commit (web/public/boundaries/.gitignore, HD-08); disalin manual untuk dev/demo lokal.
+BOUNDARIES = ROOT / "web/public/boundaries/provinces-simplified.geojson"
+BOUNDARIES_PATH = "/boundaries/provinces-simplified.geojson"
 
 PROJECT_PREFIX = "sigapi-smoke"
 KEYSPACE = "nusafire_demo"  # seed_demo.py hanya menerima keyspace berawalan ini
@@ -155,7 +158,7 @@ def check_api(rep: Report, fetch: Fetch, api: str, expected: dict) -> None:
             f"jumlah summary = fixture (total, provinsi, confidence): API {got} vs fixture {want}",
         )
 
-    code, n = max(expected["per_province"].items(), key=lambda kv: kv[1])
+    code, n = max(expected["per_province"].items(), key=lambda kv: (kv[1], kv[0]))
     r = fetch(f"{api}/api/v1/detections?province_code={code}&{q}", {})
     body = _json(r) if r.status == 200 else None
     if rep.check(
@@ -166,7 +169,11 @@ def check_api(rep: Report, fetch: Fetch, api: str, expected: dict) -> None:
         rep.check(got == n, f"jumlah deteksi provinsi {code} = fixture: API {got} vs fixture {n}")
 
 
-def check_ui(rep: Report, fetch: Fetch, web: str, api: str) -> None:
+def check_ui(
+    rep: Report, fetch: Fetch, web: str, api: str, boundaries_on_disk: bool | None = None
+) -> None:
+    if boundaries_on_disk is None:
+        boundaries_on_disk = BOUNDARIES.is_file()
     r = fetch(web + "/", {})
     rep.check(
         r.status == 200 and 'id="root"' in r.body,
@@ -174,8 +181,19 @@ def check_ui(rep: Report, fetch: Fetch, web: str, api: str) -> None:
     )
     r = fetch(web + "/src/main.tsx", {})
     rep.check(r.status == 200, f"UI GET /src/main.tsx → {r.status or 'tidak terhubung'} (bundel)")
-    r = fetch(web + "/boundaries/provinces-simplified.geojson", {})
-    rep.check(r.status == 200, f"UI GET batas provinsi → {r.status or 'tidak terhubung'}")
+    # Vite dev mengembalikan index.html (200) untuk berkas yang tidak ada: status saja tidak cukup.
+    if boundaries_on_disk:
+        r = fetch(web + BOUNDARIES_PATH, {})
+        geo = _json(r) if r.status == 200 else None
+        rep.check(
+            geo is not None and geo.get("type") == "FeatureCollection",
+            f"UI GET batas provinsi → {r.status or 'tidak terhubung'} (GeoJSON FeatureCollection)",
+        )
+    else:
+        rep.info(
+            "batas provinsi tidak ada di web/public/boundaries/ (tidak di-commit, HD-08): "
+            "peta tampil tanpa lapisan batas; cek dilewati"
+        )
 
     # UI → API: build dev web memakai alamat API ini, dan API mengizinkan origin UI (CORS).
     r = fetch(web + "/src/api/client.ts", {})
@@ -221,6 +239,11 @@ def compose_env() -> dict[str, str]:
     env = dict(os.environ)
     env.update({k: str(v) for k, v in PORTS.items()})
     web = PORTS["WEB_PORT"]
+    # Dikunci agar .env/environment dev tidak terbawa ke stack smoke (host di jaringan Compose,
+    # profil memori dev ADR-002).
+    env["CASSANDRA_HOSTS"] = "cassandra"
+    env["CASSANDRA_MAX_HEAP"] = "1G"
+    env["CASSANDRA_MEM_LIMIT"] = "2g"
     env["CASSANDRA_KEYSPACE"] = KEYSPACE
     env["API_CORS_ORIGINS"] = f"http://localhost:{web},http://127.0.0.1:{web}"
     env["VITE_API_BASE_URL"] = api_url()
@@ -293,7 +316,9 @@ def main(argv: list[str] | None = None) -> int:
             if not rep.check(up.returncode == 0, f"stack up → exit {up.returncode}"):
                 _tail(up)
 
-        if not args.no_seed:
+        if not args.no_seed and rep.failures:
+            rep.info("isi fixture dilewati karena stack tidak naik")
+        elif not args.no_seed:
             rep.info("isi fixture: api/scripts/seed_demo.py (migrasi skema + 26 event canonical)")
             s = seed(args.project)
             last = (s.stdout.strip().splitlines() or [""])[-1]

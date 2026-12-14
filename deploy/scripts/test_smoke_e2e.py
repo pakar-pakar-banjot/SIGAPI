@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import unittest
+from unittest import mock
 
 import smoke_e2e as smoke
 from smoke_e2e import Response
@@ -37,18 +38,20 @@ def healthy_stack(url: str, headers: dict[str, str]) -> Response:
         path = url[len(WEB) :]
         if path == "/":
             return Response(200, {}, '<div id="root"></div>')
+        if path == smoke.BOUNDARIES_PATH:
+            return Response(200, {}, '{"type": "FeatureCollection", "features": []}')
         if path == "/src/api/client.ts":
             return Response(200, {}, f'import.meta.env = {{"VITE_API_BASE_URL": "{API}"}};')
         return Response(200, {}, "")
     return Response(0, {}, "")
 
 
-def run_checks(fetch) -> tuple[int, str]:
+def run_checks(fetch, boundaries: bool = True) -> tuple[int, str]:
     rep = smoke.Report()
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         smoke.check_api(rep, fetch, API, EXPECTED)
-        smoke.check_ui(rep, fetch, WEB, API)
+        smoke.check_ui(rep, fetch, WEB, API, boundaries_on_disk=boundaries)
     return rep.failures, out.getvalue()
 
 
@@ -100,6 +103,22 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(failures, 1, out)
         self.assertIn("GAGAL  jumlah summary = fixture", out)
 
+    def test_boundaries_html_fallback_fails(self) -> None:
+        # Vite dev: berkas yang tidak ada dijawab index.html dengan status 200.
+        def fallback(url, headers):
+            if url.endswith(smoke.BOUNDARIES_PATH):
+                return Response(200, {}, '<div id="root"></div>')
+            return healthy_stack(url, headers)
+
+        failures, out = run_checks(fallback)
+        self.assertEqual(failures, 1, out)
+        self.assertIn("GAGAL  UI GET batas provinsi", out)
+
+    def test_boundaries_absent_on_disk_is_info_only(self) -> None:
+        failures, out = run_checks(healthy_stack, boundaries=False)
+        self.assertEqual(failures, 0, out)
+        self.assertIn("INFO   batas provinsi tidak ada", out)
+
     def test_ui_not_wired_to_api_fails(self) -> None:
         def unwired(url, headers):
             if url.endswith("/src/api/client.ts"):
@@ -148,8 +167,16 @@ class GuardTest(unittest.TestCase):
             self.assertEqual(smoke.main(["--project", "nusafire", "--no-up", "--no-seed"]), 2)
 
     def test_smoke_env_isolated_from_dev(self) -> None:
-        env = smoke.compose_env()
+        dev = {
+            "CASSANDRA_HOSTS": "127.0.0.1",
+            "CASSANDRA_MAX_HEAP": "2G",
+            "CASSANDRA_MEM_LIMIT": "4g",
+        }
+        with mock.patch.dict("os.environ", dev):
+            env = smoke.compose_env()
         self.assertEqual(env["CASSANDRA_KEYSPACE"], "nusafire_demo")
+        self.assertEqual(env["CASSANDRA_HOSTS"], "cassandra")
+        self.assertEqual((env["CASSANDRA_MAX_HEAP"], env["CASSANDRA_MEM_LIMIT"]), ("1G", "2g"))
         self.assertEqual(env["API_PORT"], "18000")
         self.assertNotIn("*", env["API_CORS_ORIGINS"])
 

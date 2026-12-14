@@ -45,6 +45,7 @@ Prioritas sama dengan Docker Compose: environment shell > `.env` > default di `d
 | `API_PORT` | `8000` | api (port host) | 1–65535 |
 | `API_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | api (C-P6-001) | Origin http(s), tanpa `*` (NFR-23) |
 | `WEB_PORT` | `5173` | web (port host) | 1–65535 |
+| `VITE_API_BASE_URL` | `http://127.0.0.1:${API_PORT}` | web dev (alamat API yang dipanggil browser) | Satu origin http(s), tanpa path. Biasanya tidak perlu diisi; `check_env.py` memakai `http://127.0.0.1:8000` sebagai default |
 | `POLL_INTERVAL_MINUTES` | `15` | poller (Fase 5) | Bilangan bulat ≥ 1 |
 | `LOG_LEVEL` | `INFO` | api, pipeline | `DEBUG`/`INFO`/`WARNING`/`ERROR` |
 
