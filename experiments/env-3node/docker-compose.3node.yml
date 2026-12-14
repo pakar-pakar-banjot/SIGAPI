@@ -1,0 +1,63 @@
+# Profil eksperimen klaster Cassandra 3 node di laptop (B-P4-002, B-P7-003).
+# TERPISAH dari stack pengembangan harian (docker-compose.yml root).
+# Spesifikasi: docs/00-discovery/07-three-node-laptop-spec.md §3–§4.
+#
+# Cara pakai:
+#   docker compose -f experiments/env-3node/docker-compose.3node.yml up -d --wait
+#   docker compose -f experiments/env-3node/docker-compose.3node.yml exec cassandra-1 nodetool status
+#   docker compose -f experiments/env-3node/docker-compose.3node.yml down -v
+
+name: sigapi-exp-3node
+
+x-cassandra-common: &cassandra-common
+  image: cassandra:5.0.9
+  mem_limit: ${EXP_NODE_MEM_LIMIT:-2g}
+  cpus: ${EXP_NODE_CPUS:-1.5}
+  environment: &cassandra-env
+    CASSANDRA_CLUSTER_NAME: sigapi-exp-3node
+    CASSANDRA_DC: dc1
+    CASSANDRA_RACK: rack1
+    CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+    CASSANDRA_SEEDS: cassandra-1
+    # Diverifikasi di /etc/cassandra/cassandra-env.sh (cassandra:5.0.9):
+    # G1GC aktif -> hanya MAX_HEAP_SIZE yang diset (HEAP_NEWSIZE dikosongkan).
+    # Baris 307: JVM_OPTS="$JVM_OPTS $JVM_EXTRA_OPTS".
+    MAX_HEAP_SIZE: ${EXP_NODE_HEAP:-1G}
+    JVM_EXTRA_OPTS: "-Dcassandra.available_processors=2"
+  healthcheck:
+    # CQL native transport baru dibuka setelah node selesai bootstrap (status UN).
+    test: ["CMD-SHELL", "cqlsh -e 'SELECT cluster_name FROM system.local' >/dev/null 2>&1"]
+    interval: 15s
+    timeout: 10s
+    retries: 20
+    start_period: 45s
+
+services:
+  cassandra-1:
+    <<: *cassandra-common
+    # Port hanya di 127.0.0.1 dan memakai 9142 agar tidak bentrok dengan stack dev (9042).
+    ports:
+      - "127.0.0.1:${EXP_CASSANDRA_PORT:-9142}:9042"
+    volumes:
+      - cassandra_node1_data:/var/lib/cassandra
+
+  cassandra-2:
+    <<: *cassandra-common
+    depends_on:
+      cassandra-1:
+        condition: service_healthy
+    volumes:
+      - cassandra_node2_data:/var/lib/cassandra
+
+  cassandra-3:
+    <<: *cassandra-common
+    depends_on:
+      cassandra-2:
+        condition: service_healthy
+    volumes:
+      - cassandra_node3_data:/var/lib/cassandra
+
+volumes:
+  cassandra_node1_data:
+  cassandra_node2_data:
+  cassandra_node3_data:
