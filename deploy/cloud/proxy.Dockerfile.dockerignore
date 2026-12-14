@@ -1,0 +1,6 @@
+# Berlaku untuk build proxy.Dockerfile (konteks web/). Jangan kirim artefak lokal atau env ke image.
+node_modules
+dist
+coverage
+.env
+.env.*

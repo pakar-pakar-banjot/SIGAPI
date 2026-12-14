@@ -186,7 +186,7 @@ Menunggu persetujuan manusia: B-P4-002.
 ### P7 — Integration, Testing & Experiments
 
 - [ ] **C-P7-001** Skrip smoke E2E stack penuh · R3 · bukti: — · disetujui: —
-- [ ] **C-P7-002** Provisioning cloud + deploy pertama · R3 · bukti: — · disetujui: —
+- [ ] **C-P7-002** Provisioning cloud + deploy pertama · R3 · bukti: sebagian (2026-12-14): artefak deploy siap di branch `c/C-P7-002-cloud-deploy` (`docker-compose.cloud.yml`, `deploy/cloud/`, runbook `docs/08-delivery/api-deploy.md`); uji lokal override cloud `verify-external.sh localhost --insecure` LULUS; VM Azure belum diprovisi, jadi kriteria HTTPS + port scan dari luar belum terbukti · disetujui: —
 - [ ] **C-P7-003** Poller di cloud + monitoring + restart · R3 · bukti: — · disetujui: —
 - [ ] **C-P7-004** Checklist keamanan + verifikasi · R3 · bukti: — · disetujui: —
 - [ ] **C-P7-005** Hardening & perbaikan bug API/deploy (time-box) · R3 · bukti: — · disetujui: —

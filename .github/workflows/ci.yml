@@ -297,7 +297,10 @@ jobs:
         run: |
           cp .env.example .env
           docker compose config --quiet
-          rm .env
+          # Override cloud (C-P7-002): valid, dan cassandra/api tanpa port host (SEC-02, NFR-21).
+          docker compose -f docker-compose.yml -f docker-compose.cloud.yml config --format json > cloud.json
+          python -I -c "import json,sys; s=json.load(open('cloud.json'))['services']; bad=[n for n in ('cassandra','api') if s[n].get('ports')]; sys.exit('port host di cloud: '+','.join(bad) if bad else 0)"
+          rm .env cloud.json
 
   ci-ok:
     name: ci-ok

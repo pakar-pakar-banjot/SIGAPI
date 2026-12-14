@@ -10,6 +10,10 @@ Skrip environment, smoke E2E, dan konfigurasi cloud. **Tanpa secret.**
 | [`../.env.example`](../.env.example) | Daftar variabel environment, placeholder saja | C-P4-004 |
 | [`scripts/check_env.py`](scripts/check_env.py) | Validasi `.env` tanpa mencetak nilai | C-P4-004 |
 | [`scripts/test_check_env.py`](scripts/test_check_env.py) | Unit test skrip di atas | C-P4-004 |
+| [`../docker-compose.cloud.yml`](../docker-compose.cloud.yml) | Override cloud: proxy Caddy HTTPS, tanpa port host untuk cassandra/api | C-P7-002 |
+| [`cloud/`](cloud/) | Dockerfile proxy + `Caddyfile`, `cloud-init.yaml`, `provision-azure.sh`, `verify-external.sh`, `verify-host.sh` | C-P7-002 |
+
+Deploy cloud (Azure, HD-16): ikuti runbook [`docs/08-delivery/api-deploy.md`](../docs/08-delivery/api-deploy.md).
 
 ## 1. Menjalankan stack lokal
 
@@ -43,6 +47,7 @@ Prioritas sama dengan Docker Compose: environment shell > `.env` > default di `d
 | `API_PORT` | `8000` | api (port host) | 1–65535 |
 | `API_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | api (C-P6-001) | Origin http(s), tanpa `*` (NFR-23) |
 | `WEB_PORT` | `5173` | web (port host) | 1–65535 |
+| `SITE_DOMAIN` | `localhost` | proxy cloud (sertifikat HTTPS, origin CORS) | Nama host saja, tanpa skema/port/path |
 | `POLL_INTERVAL_MINUTES` | `15` | poller (Fase 5) | Bilangan bulat ≥ 1 |
 | `LOG_LEVEL` | `INFO` | api, pipeline | `DEBUG`/`INFO`/`WARNING`/`ERROR` |
 
