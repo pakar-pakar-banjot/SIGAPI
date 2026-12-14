@@ -1,6 +1,6 @@
 # ADR-002 — Paritas Lingkungan Lokal ↔ Cloud
 
-Status: **Diusulkan** (disetujui di G3) · Penulis: R3 (Zita) · Tanggal: 2026-11-29 · Tugas: C-P3-001
+Status: **Disetujui di G3 (2026-12-05)** · Penulis: R3 (Zita) · Tanggal: 2026-11-29 · Tugas: C-P3-001
 Terkait: [01-architecture §4](../01-architecture.md#4-tampilan-deployment), ADR-001, ADR-003/004 (C-P3-003)
 
 ## Konteks

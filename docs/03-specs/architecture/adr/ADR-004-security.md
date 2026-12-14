@@ -1,6 +1,6 @@
 # ADR-004 — Kontrol Keamanan Minimum
 
-Status: **Diusulkan**. Keamanan adalah keputusan manusia (STATUS §2 butir 4; OQ-26 *sensitif keamanan, wajib disetujui manusia*). Disetujui di G3 bersama HD-16.
+Status: **Disetujui di G3 (2026-12-05); kontrol cloud ditunda (HD-28)**. Keamanan adalah keputusan manusia (STATUS §2 butir 4; OQ-26 *sensitif keamanan, wajib disetujui manusia*).
 Penulis: R3 (Zita) · Tanggal: 2026-11-30 · Tugas: C-P3-003
 Terkait: [ADR-003](ADR-003-deployment.md), [ADR-002](ADR-002-local-cloud-parity.md), [NFR §7](../../../02-requirements/02-non-functional-requirements.md#7-keamanan) (NFR-20…27), R-25
 

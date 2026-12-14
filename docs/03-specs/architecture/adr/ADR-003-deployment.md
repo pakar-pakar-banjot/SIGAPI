@@ -1,6 +1,6 @@
 # ADR-003 — Deployment Cloud
 
-Status: **Diusulkan**. Disetujui di G3; pilihan penyedia dan anggaran adalah keputusan manusia **HD-16**, paling lambat D12 = 2026-11-30 ([10-phase-gates](../../../10-execution-plan/10-phase-gates.md)).
+Status: **Disetujui di G3 (2026-12-05); pelaksanaan ditunda lewat kontingensi R-23 (HD-28, 2026-12-14)**; pilihan penyedia dan anggaran adalah keputusan manusia **HD-16**, paling lambat D12 = 2026-11-30 ([10-phase-gates](../../../10-execution-plan/10-phase-gates.md)).
 Penulis: R3 (Zita) · Tanggal: 2026-11-30 · Tugas: C-P3-003
 Terkait: [01-architecture §4](../01-architecture.md#4-tampilan-deployment), [ADR-002](ADR-002-local-cloud-parity.md), [ADR-004](ADR-004-security.md), [00-toolchain §4–5](../00-toolchain-and-cloud-options.md#4-opsi-cloud)
 
