@@ -125,7 +125,7 @@ export default function RankingPanel() {
           {data.truncated && !showAll && (
             <button type="button" onClick={() => setShowAll(true)}>
               Tampilkan semua provinsi ({formatNumber(data.provinces_with_detections)} dengan
-              deteksi)
+              deteksi hotspot)
             </button>
           )}
           {showAll && (
@@ -133,7 +133,9 @@ export default function RankingPanel() {
               Tampilkan peringkat teratas
             </button>
           )}
-          <p className="ranking__note">Deteksi di luar provinsi tidak ikut dalam peringkat.</p>
+          <p className="ranking__note">
+            Deteksi hotspot di luar provinsi tidak ikut dalam peringkat.
+          </p>
         </>
       )}
     </QueryState>

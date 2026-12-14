@@ -27,8 +27,9 @@ export default function SiteFooter() {
       </p>
       <p>
         {ATTRIBUTION_FIRMS}{' '}
-        <a href={FIRMS_URL} target="_blank" rel="noreferrer">
+        <a href={FIRMS_URL} target="_blank" rel="noopener noreferrer">
           Info NASA FIRMS
+          <span className="visually-hidden"> (buka di tab baru)</span>
         </a>
         . {ATTRIBUTION_BIG}
         {meta ? ` (versi batas ${meta.boundary_version})` : ''}. {ATTRIBUTION_BASEMAP}
