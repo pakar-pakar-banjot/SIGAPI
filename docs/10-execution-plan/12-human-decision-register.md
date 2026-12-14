@@ -81,7 +81,7 @@ Keputusan isi spesifikasi Fase 3 ([indeks & laporan konsistensi X-P3-901](../03-
 | HD-25 | Teks final disclaimer ilmiah di UI | D-P6-005 | **tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-12-14, pertemuan offline tim:** disetujui memakai teks di `web/src/features/status/texts.ts` (`DISCLAIMER` dan `ATTRIBUTION_FIRMS`), dengan `ATTRIBUTION_BIG` disesuaikan ke format resmi balasan email BIG 2026-12-14 (mencantumkan `geoservices.big.go.id` dan keterangan pengolahan *dissolve* + penyederhanaan geometri). |
 | HD-26 | Kesimpulan analitis laporan eksperimen | B-P7-002 | |
 | HD-27 | Eksekusi rekonsiliasi NRT→SP (menghapus NRT) | A-P7-003 | **tim 4/4, 2026-12-14 (pertemuan offline):** ruang lingkup `A-P7-003` tetap dilanjutkan (tidak di-descope); eksekusi hapus NRT tetap menunggu persetujuan sebelum dijalankan. |
-| HD-28 | Feature freeze & kontingensi R-23 | X-P7-901 | |
+| HD-28 | Feature freeze & kontingensi R-23 | X-P7-901 | **Lanang (R1), 2026-12-14, sesi agen AI (mengaktifkan kontingensi R-23, ADR-003 §4):** tidak perlu deployment cloud/luar; demo & penilaian memakai stack lokal. Tugas cloud `C-P7-002` (artefak PR #119 disimpan sebagai referensi) dan `C-P7-003` (poller lokal `A-P5-007` sudah terverifikasi di G5/G6) ditunda dan ditutup lewat kontingensi R-23 agar tidak memblokir `X-P7-901` / `GATE-G7`; `C-P7-004` difokuskan ke kontrol keamanan lokal ADR-004, dan penundaan cloud dicatat sebagai keterbatasan di Fase 8. |
 
 ## Diputuskan di G5 & G6 (2026-12-14, pertemuan offline tim)
 

@@ -125,7 +125,7 @@ CASSANDRA_HOSTS=127.0.0.1 uv run --project pipeline python -m sigapi_pipeline ba
 Semua mode memakai jalur S2–S8 yang sama (`sigapi_pipeline.run`) dan satu perintah CLI:
 
 ```
-python -m sigapi_pipeline {backfill,replay-poll,poll} ...
+python -m sigapi_pipeline {backfill,replay-poll,poll,reconcile,dq-report} ...
 ```
 
 ### 1. `backfill` — Muat rentang tanggal UTC (arsip SP & NRT)
@@ -209,6 +209,40 @@ Perilaku penting ([03-etl-spec §5](../docs/03-specs/data/03-etl-spec.md#5-mode-
   Setelah database diganti atau dikosongkan, hapus file ini agar poller memuat ulang jendela 5 hari.
 - **Jalankan hanya satu poller per database.** Cara menjalankan lewat container Docker sama dengan
   contoh `backfill` di atas, cukup ganti perintah akhir menjadi `poll` (atau `poll --once`).
+
+### 4. `reconcile` — Rekonsiliasi NRT→SP manual (HD-10, HD-27)
+
+```
+python -m sigapi_pipeline reconcile --satellite N20|N21 --from YYYY-MM-DD --to YYYY-MM-DD [--new-sp-end YYYY-MM-DD] [--confirm-delete-nrt]
+```
+
+Digunakan secara manual ketika arsip **Standard Processing (SP)** NASA FIRMS terbit untuk tanggal
+UTC yang sebelumnya sudah berisi data **NRT** ([04-nrt-vs-sp-and-latency §2](../docs/01-dataset/04-nrt-vs-sp-and-latency.md#2-aturan-tumpang-tindih-nrtsp-yang-diusulkan-keputusan-hd-10),
+[03-etl-spec §13](../docs/03-specs/data/03-etl-spec.md#13-source-adapter-oq-28-dan-masukan-untuk-tugas-lain)).
+
+| Opsi | Default | Keterangan |
+|---|---|---|
+| `--satellite` | *(wajib)* | `N20` atau `N21` (satu satelit per perintah agar penghapusan eksplisit). |
+| `--from` | *(wajib)* | Tanggal UTC awal rentang yang diganti dari NRT ke SP. |
+| `--to` | *(wajib)* | Tanggal UTC akhir (inklusif; wajib `< hari ini UTC`). |
+| `--new-sp-end` | `max(SP_END saat ini, --to)` | Nilai baru `SP_END_DATE_<SAT>` yang dicatat ke `metadata_registry` hanya setelah seluruh unit SP berhasil. |
+| `--confirm-delete-nrt` | nonaktif (**dry-run**) | Penjaga operasi destruktif (**HD-27**): tanpa flag ini, perintah hanya memvalidasi rentang/batas/versi dan mencetak rencana tanpa memanggil API, tanpa menghapus NRT, dan tanpa menulis ke Cassandra. |
+
+Perilaku penting:
+- **Aman saat gagal S2–S6:** setiap unit 5 hari SP (`[from, to]`, tidak menyentuh tanggal di luar
+  rentang) diunduh/dipakai dari raw zone, divalidasi (S3), ditransformasi (S4), dideduplikasi (S5),
+  dipisahkan wilayahnya (S6), dan dicek invarian akuntansinya **sebelum** satu pun baris NRT dihapus.
+- **Penggantian per tanggal UTC (HD-10):** pada tahap S7, pipeline menghapus baris
+  `processing_level='NRT'` untuk tiap tanggal UTC di unit lewat `delete_events_for_source_date`
+  (tidak pernah menghapus baris SP atau tanggal di luar unit), memuat event SP, menghitung ulang
+  agregat untuk tanggal lokal `[start, end + 1]` (mencakup deteksi malam lintas tengah malam lokal
+  dengan pembersihan baris nol), memperbarui `incomplete_days`, dan mengganti `daily_outside_counts`
+  dari file SP (termasuk `veg_outside_count` untuk `type=0`).
+- **Idempoten & eksklusif:** memegang `backfill.lock` (ETL-01), mencatat warning `NRT_TO_SP_RECONCILE`
+  di run log, dan aman diulang bila terputus (run ulang membaca file SP dari raw zone dengan `0`
+  transaksi API dan `0` baris NRT tersisa).
+- **Setelah selesai:** perbarui `SP_END_DATE_N20` / `SP_END_DATE_N21` di `.env` (dan konfigurasi
+  deploy) agar `backfill` dan `poll` berikutnya mengikuti batas SP baru (ETL-02).
 
 ### Ringkasan exit code CLI
 
@@ -345,6 +379,29 @@ Penolakan dibagi menjadi dua tingkat agar tidak ada baris yang hilang diam-diam 
 > **bukan** rejected record dan tidak masuk `DATA_DIR/rejected/`. Event tersebut tidak dimuat ke
 > tabel detail, melainkan dihitung ke tabel `daily_outside_counts` dan kolom `outside_count` di run log.
 
+## Laporan kualitas data per run (`dq-report`, A-P7-002)
+
+Modul [`src/sigapi_pipeline/reports/`](src/sigapi_pipeline/reports/) menghasilkan laporan kualitas
+data (DQ) dalam format Markdown secara offline dari `DATA_DIR/runs/runs.jsonl` dan
+`DATA_DIR/rejected/<run_id>.jsonl` (tanpa koneksi Cassandra maupun API FIRMS). Secara bawaan
+laporan dibuat untuk **run terakhir** dan disimpan ke `DATA_DIR/reports/dq-<run_id>.md`:
+
+```bash
+# Laporan DQ untuk run terakhir (menulis ke DATA_DIR/reports/dq-<run_id>.md)
+uv run --project pipeline python -m sigapi_pipeline dq-report --data-dir data
+
+# Alternatif modul langsung, cetak ke stdout atau pilih run_id / N run terakhir
+uv run --project pipeline python -m sigapi_pipeline.reports --data-dir data --output -
+uv run --project pipeline python -m sigapi_pipeline dq-report --data-dir data --run-id <RUN_ID>
+uv run --project pipeline python -m sigapi_pipeline dq-report --data-dir data --last 5
+```
+
+Isi laporan mencakup:
+1. Metadata run (`run_id`, `status`, `mode`, `source_id`, jendela tanggal, `source_file`, versi batas & pipeline).
+2. Ringkasan volume (`rows_read`, `events_loaded`, `outside_count`, `rejected_count`, `duplicate_rows`) dan pengecekan rekonsiliasi akuntansi tahap S7.
+3. Rincian penolakan tingkat berkas (S3: `DQ-01`, `DQ-14`, `DQ-15`) bila run gagal pada tahap S3.
+4. Ringkasan penolakan baris per `reason_code` (`DQ-02`…`DQ-13`, `CE-08`) yang direkonsiliasi antara `runs.jsonl` dan `rejected/<run_id>.jsonl`, disertai contoh baris ditolak (maks `--max-samples` per `reason_code`, default `5`).
+
 ## Test
 
 Seluruh unit test bersifat deterministik dan **memblokir jaringan** (`conftest.py` fixture `no_network`;
@@ -369,6 +426,111 @@ Test tambahan yang butuh lingkungan lokal:
   CASSANDRA_INTEGRATION=1 CASSANDRA_HOSTS=cassandra uv run --project pipeline pytest pipeline -m integration
   ```
 - **Batas provinsi tersederhanakan untuk web (A-P5-009):** lihat [`resources/boundaries/README.md`](resources/boundaries/README.md).
+
+## Laporan Uji Idempotensi Data Nyata (A-P7-001)
+
+Status: `VERIFIED` (dijalankan `2026-12-14` secara offline tanpa memanggil API NASA FIRMS;
+menggunakan `cassandra:5.0.9`, `python:3.13.14-slim`, dan snapshot batas wilayah
+`big_kabkota_2026_06_off0.001` yang di-mount read-only). Verifikasi ini membuktikan invarian
+idempotensi `I-1`…`I-5` pada [03-etl-spec §10](../docs/03-specs/data/03-etl-spec.md) serta kriteria
+penerimaan `A-P7-001` (**selisih 0 baris & 0 agregat**).
+
+### 1. Harness pytest pada data raw zone nyata + Cassandra
+
+Dijalankan terhadap Cassandra nyata (`CASSANDRA_INTEGRATION=1`, `DATA_DIR=/data`, keyspace
+terisolasi `sigapi_pipeline_test`):
+
+```bash
+DATA_DIR=/data CASSANDRA_INTEGRATION=1 CASSANDRA_HOSTS=cassandra \
+  uv run --project pipeline --locked pytest pipeline/tests/test_idempotency.py \
+  -k "test_real_raw_zone_units_are_idempotent or test_two_overlapping_polls_add_no_row" -s -v
+```
+
+Hasil (`3 passed, 86 deselected in 21.17s`):
+- `test_real_raw_zone_units_are_idempotent`: `PASSED` — 8 unit raw zone nyata
+  (`rows_read=36.124`, `events=32.976` INSIDE, `outside=3.148` OUTSIDE) dimuat 2 kali dengan
+  hasil identik (0 selisih baris & agregat).
+- `test_two_overlapping_polls_add_no_row[memory]`: `PASSED`
+- `test_two_overlapping_polls_add_no_row[cassandra]`: `PASSED`
+
+### 2. Skenario A — Backfill ulang data nyata (SP + NRT, N20 + N21) pada Cassandra
+
+Skrip [`scripts/verify_real_idempotency.py`](scripts/verify_real_idempotency.py) menyalin 8 unit
+backfill 5-hari nyata dari raw zone lokal ke direktori sementara dan menjalankannya terhadap
+keyspace khusus berkonstanta tetap `sigapi_idempotency_real` (tidak dapat diganti lewat CLI,
+menolak jalan bila sama dengan `CASSANDRA_KEYSPACE`, tidak pernah menjalankan `DROP KEYSPACE`,
+dan membersihkan tabelnya lewat `TRUNCATE` sebelum tiap skenario serta di blok `finally`):
+- `VIIRS_NOAA20_SP`: `2023-09-03_5d.csv` (`10.467` baris) + `2023-09-08_5d.csv` (`6.614` baris)
+- `VIIRS_NOAA21_SP`: `2023-09-02_5d.csv` (`15.173` baris) + `2023-09-07_5d.csv` (`6.168` baris)
+- `VIIRS_NOAA20_NRT`: `2026-08-01_5d.csv` (`11.718` baris) + `2026-08-06_5d.csv` (`17.539` baris)
+- `VIIRS_NOAA21_NRT`: `2026-08-01_5d.csv` (`11.810` baris) + `2026-08-06_5d.csv` (`16.839` baris)
+- Total: `96.328` baris mentah → `89.188` deteksi `INSIDE` + `7.140` deteksi `OUTSIDE` (`0` ditolak).
+
+Tiga eksekusi berurutan:
+- **A1 (backfill awal):** `8` unit dimuat (`done=8`, `skipped=0`, `failed=0`).
+- **A2 (backfill ulang tanpa `--force`):** seluruh unit dilewati checkpoint (`done=0`, `skipped=8`, `failed=0`); tidak menulis ulang ke Cassandra sehingga memverifikasi keamanan checkpoint skip.
+- **A3 (backfill ulang dengan `--force`):** seluruh 8 unit ditransformasi, di-upsert, dan agregatnya dibangun ulang penuh di Cassandra (`done=8`, `skipped=0`, `failed=0`). Bukti idempotensi penulisan & agregasi sesungguhnya di Cassandra ada pada perbandingan **A1 vs A3** (dan **B1 vs B2**).
+
+| Tabel Cassandra | Baris (A1 = A2 = A3) | Total metrik (A1 = A2 = A3) | SHA-256 isi (prefiks, A1 = A2 = A3) | Selisih A1 vs A2 / A1 vs A3 |
+|---|---:|---:|---|---:|
+| `detections_by_province_date` | `89.188` | — | `2a3c702a95f5c338…` | `0` / `0` |
+| `detections_by_source_date` | `89.188` | — | `39e28edf7477480c…` | `0` / `0` |
+| `daily_province_aggregates` | `2.406` | `89.188` (`detection_count`) | `374feae2f7663fa4…` | `0` / `0` |
+| `daily_frp_histogram` | `6.223` | `89.188` (`detection_count`) | `6b4cb5ff6013cd95…` | `0` / `0` |
+| `timeline_aggregates` | `2.927` | `89.188` (`NATIONAL`/`DAILY`) | `532841e99c43918f…` | `0` / `0` |
+| `daily_outside_counts` | `116` | `7.140` (`outside_count`) | `eafec5b50ecb5d38…` | `0` / `0` |
+| `incomplete_days` | `40` | — | `1413e4f319e1fe90…` | `0` / `0` |
+
+- **Selisih tabel:** `Diff A1 vs A2: 0 table(s)` · `Diff A1 vs A3: 0 table(s)`
+- **Rekonsiliasi lintas tabel (I-3):** `detail=89.188 == index=89.188 == daily_province_aggregates=89.188 == daily_frp_histogram=89.188 == timeline_nat_daily=89.188` (`OK`).
+
+### 3. Skenario B — Poll NRT tumpang tindih pada data nyata Cassandra
+
+Menggunakan 2 berkas poll NRT nyata yang dikunci (`POLL_FILES`, jendela `2026-12-10..2026-12-14`)
+dari raw zone agar hasil tetap dapat direproduksi meskipun berkas poll baru masuk ke manifest:
+- `VIIRS_NOAA20_NRT/poll/2026-12-10_5d_20261214T071017Z.csv` (`1.692` baris)
+- `VIIRS_NOAA21_NRT/poll/2026-12-10_5d_20261214T071022Z.csv` (`1.581` baris)
+- Total: `3.273` baris mentah → `2.879` deteksi `INSIDE` + `394` deteksi `OUTSIDE` (`0` ditolak).
+
+Dua eksekusi `replay-poll` pada keyspace bersih yang sama:
+- **B1 (poll awal):** 2 berkas poll nyata (`done=2`, `failed=0`).
+- **B2 (poll tumpang tindih):** 4 berkas (2 berkas asli + 2 berkas poll baru `+15 menit` dengan urutan
+  baris dibalik dan 25 baris diulang sehingga SHA-256 berkas berbeda: `1.717` dan `1.606` baris).
+  Tahap S5 mencatat `duplicate_rows=25 duplicate_conflicts=0` per berkas tumpang tindih (`done=4`, `failed=0`).
+
+| Tabel Cassandra | Baris (B1 = B2) | Total metrik (B1 = B2) | SHA-256 isi (prefiks, B1 = B2) | Selisih B1 vs B2 |
+|---|---:|---:|---|---:|
+| `detections_by_province_date` | `2.879` | — | `bb76c88e81bec5f1…` | `0` |
+| `detections_by_source_date` | `2.879` | — | `990d6922fad685cf…` | `0` |
+| `daily_province_aggregates` | `242` | `2.879` (`detection_count`) | `28ec565b4d4409b2…` | `0` |
+| `daily_frp_histogram` | `467` | `2.879` (`detection_count`) | `3ca8da053ba2072c…` | `0` |
+| `timeline_aggregates` | `361` | `2.879` (`NATIONAL`/`DAILY`) | `fa9f519efa2eddd6…` | `0` |
+| `daily_outside_counts` | `20` | `394` (`outside_count`) | `07fc18aa333af7f1…` | `0` |
+| `incomplete_days` | `10` | — | `fb9ab8f98a756206…` | `0` |
+
+- **Selisih tabel:** `Diff B1 vs B2: 0 table(s)`
+- **Rekonsiliasi lintas tabel (I-3):** `detail=2.879 == index=2.879 == daily_province_aggregates=2.879 == daily_frp_histogram=2.879 == timeline_nat_daily=2.879` (`OK`).
+
+> **Catatan pengecualian checksum (03-etl-spec §10 I-2 & CE-04):** perbandingan SHA-256 isi tabel
+> mengecualikan kolom provenance/timestamp teknis yang memang berubah saat muat ulang
+> (`source_file`, `ingest_run_id` pada tabel detail; `rebuilt_at_utc` pada agregat;
+> `updated_at_utc` pada `daily_outside_counts`; `recorded_at_utc` pada `incomplete_days`).
+
+### 4. Reproduksi verifikasi offline
+
+```bash
+# Pastikan service cassandra sehat (docker compose up -d --wait cassandra)
+docker run --rm --network nusafire_default \
+  -v "$PWD:/repo:ro" \
+  -v "$PWD/data:/data:ro" \
+  -w /repo/pipeline \
+  python:3.13.14-slim sh -c "
+    pip install --no-cache-dir -q uv==0.11.19 &&
+    UV_PROJECT_ENVIRONMENT=/tmp/venv uv sync --locked --no-dev --quiet &&
+    UV_PROJECT_ENVIRONMENT=/tmp/venv uv run --locked --no-dev \
+      python scripts/verify_real_idempotency.py --data-dir /data --hosts cassandra
+  "
+```
 
 ## Troubleshooting
 

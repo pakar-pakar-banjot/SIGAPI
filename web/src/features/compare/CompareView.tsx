@@ -251,7 +251,7 @@ export default function CompareView() {
           Nilai Periode B pada tautan tidak valid; memakai nilai bawaan.
         </p>
       )}
-      <p>
+      <p className="page__lead">
         Periode A mengikuti <strong>Dari</strong> dan <strong>Sampai</strong> pada filter; provinsi,
         confidence, dan satelit berlaku untuk kedua periode. Perbandingan antar satelit (NOAA-20 vs
         NOAA-21) tidak tersedia.

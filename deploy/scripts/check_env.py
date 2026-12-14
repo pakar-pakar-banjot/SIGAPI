@@ -85,6 +85,13 @@ def _domain(v: str) -> str | None:
     return None
 
 
+def _origin(v: str) -> str | None:
+    u = urlparse(v)
+    if u.scheme not in ("http", "https") or not u.netloc or u.path not in ("", "/"):
+        return "harus satu origin http(s)://host[:port], tanpa path"
+    return None
+
+
 def _poll(v: str) -> str | None:
     if not v.isdigit() or int(v) < 1:
         return "harus bilangan bulat ≥ 1 (menit)"
@@ -124,6 +131,7 @@ SPECS: tuple[Spec, ...] = (
     Spec("API_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173", _cors),
     Spec("WEB_PORT", "5173", _port),
     Spec("SITE_DOMAIN", "localhost", _domain),
+    Spec("VITE_API_BASE_URL", "http://127.0.0.1:8000", _origin),
     Spec("POLL_INTERVAL_MINUTES", "15", _poll),
     Spec("LOG_LEVEL", "INFO", _log_level),
 )

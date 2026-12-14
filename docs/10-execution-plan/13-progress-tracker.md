@@ -28,12 +28,12 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 
 | Bagian | P1 | P2 | P3 | P4 | P5 | P6 | P7 | P8 | Semua |
 |---|---|---|---|---|---|---|---|---|---|
-| Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 10 / 10 / 10 | · | 0 / 0 / 4 | 0 / 0 / 2 | **25 / 25 / 31** |
+| Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 10 / 10 / 10 | · | 4 / 4 / 4 | 0 / 0 / 2 | **29 / 29 / 31** |
 | Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 2 / 2 | 7 / 7 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **14 / 15 / 20** |
-| Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 0 / 0 / 5 | 0 / 0 / 2 | **18 / 18 / 25** |
-| Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 0 / 0 / 3 | 0 / 0 / 3 | **17 / 17 / 23** |
+| Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 3 / 3 / 5 | 0 / 0 / 2 | **21 / 21 / 25** |
+| Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 1 / 1 / 3 | 0 / 0 / 3 | **18 / 18 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **7 / 7 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **81 / 82 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 8 / 8 / 18 | 0 / 0 / 10 | **89 / 90 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4, GATE-G5, GATE-G6.
 Menunggu persetujuan manusia: B-P4-002.
@@ -95,10 +95,10 @@ Menunggu persetujuan manusia: B-P4-002.
 
 ### P7 — Integration, Testing & Experiments
 
-- [ ] **A-P7-001** Uji idempotensi pada data nyata · R1 · bukti: — · disetujui: —
-- [ ] **A-P7-002** Laporan kualitas data per run · R1 · bukti: — · disetujui: —
-- [ ] **A-P7-003** Rekonsiliasi NRT→SP manual (Should) (Should) · R1 · bukti: — · disetujui: —
-- [ ] **A-P7-004** Hardening & perbaikan bug data (time-box) · R1 · bukti: — · disetujui: —
+- [x] **A-P7-001** Uji idempotensi pada data nyata · R1 · bukti: PR #121 (2026-12-14); pipeline/README.md + scripts/verify_real_idempotency.py — 0 selisih baris & agregat · disetujui: Abigail (R4) & Zita (R3), 2026-12-14, offline di Stulo (16:06 WIB); dicatat Lanang (R1)
+- [x] **A-P7-002** Laporan kualitas data per run · R1 · bukti: PR #126 (2026-12-14); pipeline/src/sigapi_pipeline/reports/ + tests/test_dq_report.py — 8/8 DQ report tests & 714/714 pipeline tests pass · disetujui: Zita (R3), 2026-12-14, review PR #126 disampaikan Lanang (R1) di sesi agen (Verdict APPROVE, semua check CI hijau); dicatat Lanang (R1)
+- [x] **A-P7-003** Rekonsiliasi NRT→SP manual (Should) (Should) · R1 · bukti: PR #129: pipeline/src/sigapi_pipeline/modes/reconcile.py + CLI reconcile (dry-run default HD-27, --confirm-delete-nrt) + README + test_reconcile.py (13/13 lulus di Cassandra 5.0.9 nyata, 758 passed suite penuh), jumlah per tanggal = jumlah SP; 2026-12-14 · disetujui: Abi Funn (R2), 2026-12-14, approve PR #129 di GitHub (17:05 WIB); dicatat Lanang (R1)
+- [x] **A-P7-004** Hardening & perbaikan bug data (time-box) · R1 · bukti: PR #127: hardening pipeline/ (runlog, poller, sink, lock/state, raw_zone, missing_data, firms, backfill) + 32 test regresi (738 passed, pre-commit & scope OK), 0 bug kritis terbuka; 2026-12-14 · disetujui: Zita (R3), 2026-12-14, review PR #127 disampaikan Lanang (R1) di sesi agen (syarat integration CI terpenuhi & temuan MINOR/NIT diperbaiki); dicatat Lanang (R1)
 
 ### P8 — Documentation & Final Delivery
 
@@ -185,11 +185,11 @@ Menunggu persetujuan manusia: B-P4-002.
 
 ### P7 — Integration, Testing & Experiments
 
-- [ ] **C-P7-001** Skrip smoke E2E stack penuh · R3 · bukti: — · disetujui: —
-- [ ] **C-P7-002** Provisioning cloud + deploy pertama · R3 · bukti: sebagian (2026-12-14): artefak deploy siap di branch `c/C-P7-002-cloud-deploy` (`docker-compose.cloud.yml`, `deploy/cloud/`, runbook `docs/08-delivery/api-deploy.md`); uji lokal override cloud `verify-external.sh localhost --insecure` LULUS; VM Azure belum diprovisi, jadi kriteria HTTPS + port scan dari luar belum terbukti · disetujui: —
-- [ ] **C-P7-003** Poller di cloud + monitoring + restart · R3 · bukti: — · disetujui: —
+- [x] **C-P7-001** Skrip smoke E2E stack penuh · R3 · bukti: PR #122 (2026-12-14): `deploy/scripts/smoke_e2e.py` + 27 unit test; job CI `smoke E2E (stack penuh)` run 49247962409 (commit c73d090): stack sehat → `HASIL: LULUS` (exit 0, summary 10/6/l3-n7 = fixture); `api`/`web`/`cassandra` dimatikan → `HASIL: GAGAL` (exit ≠ 0), pulih → LULUS · disetujui: Lanang (R1), 2026-12-14, sesi agen AI; dicatat Lanang (R1)
+- [x] **C-P7-002** Provisioning cloud + deploy pertama · R3 · bukti: kontingensi R-23 (HD-28, 2026-12-14): deployment cloud/luar ditunda sesuai ADR-003 §4; demo memakai stack lokal; artefak deploy cloud di PR #119 disimpan sebagai referensi dan penundaan cloud dicatat sebagai keterbatasan di Fase 8 · disetujui: Lanang (R1), 2026-12-14, sesi agen AI (kontingensi R-23 / HD-28); dicatat Lanang (R1)
+- [x] **C-P7-003** Poller di cloud + monitoring + restart · R3 · bukti: kontingensi R-23 (HD-28, 2026-12-14): poller cloud ditunda sesuai ADR-003 §4 karena tidak ada deployment luar; poller lokal (A-P5-007) sudah terverifikasi nyata ke NASA FIRMS pada G5/G6 · disetujui: Lanang (R1), 2026-12-14, sesi agen AI (kontingensi R-23 / HD-28); dicatat Lanang (R1)
 - [ ] **C-P7-004** Checklist keamanan + verifikasi · R3 · bukti: — · disetujui: —
-- [ ] **C-P7-005** Hardening & perbaikan bug API/deploy (time-box) · R3 · bukti: — · disetujui: —
+- [ ] **C-P7-005** Hardening & perbaikan bug API/deploy (time-box) · R3 · bukti: berjalan (2026-12-14), branch `c/C-P7-005-api-deploy-hardening`: bug #1 (keyspace baru tanpa skema/PROVINCE/SYSTEM → `/meta` 503 walau data ada) diperbaiki dengan service `db-bootstrap` + 17 unit test, diuji lokal (migrasi 10 tabel, 38 PROVINCE + SYSTEM, idempoten); bug web→API diperbaiki di PR #122; kalibrasi p99 `/timeline` menunggu ukuran B-P7-004 · disetujui: —
 
 ### P8 — Documentation & Final Delivery
 
@@ -232,7 +232,7 @@ Menunggu persetujuan manusia: B-P4-002.
 
 ### P7 — Integration, Testing & Experiments
 
-- [ ] **D-P7-001** E2E smoke test UI · R4 · bukti: — · disetujui: —
+- [x] **D-P7-001** E2E smoke test UI · R4 · bukti: PR #125, branch `d/D-P7-001-e2e-smoke-test`, 2026-12-14 (takeover finalisasi oleh Lanang atas izin Abigail/R4): `web/e2e/smoke.spec.ts` (6 tes) dan `web/playwright.config.ts` (dependensi dev `@playwright/test` 1.66.0, HD-14); perbaikan assertion peta tes #2 agar tidak bergantung pada banner `truncated: true` dan memverifikasi respons `GET /api/v1/detections` (HTTP 200, `features.length > 0`) + overlay Leaflet; `npm run e2e` di Chrome lulus di mode mock (6 passed, 17.5s) dan pada stack lokal nyata `http://127.0.0.1:8000` keyspace `nusafire_demo` via Vite `http://127.0.0.1:4173` (6 passed, 11.9s); `npm run lint`, `npm run format:check`, `npm test` (21 berkas/264 tes), `npm run build` semua lulus; `web/e2e/` diserahkan ke R2 untuk X-P7-901 · disetujui: tim 4/4 (Lanang (R1), Abi Funn (R2), Zita (R3), Abigail (R4)), 2026-12-14, offline di Stulo 17.00 WIB; dicatat Lanang (R1)
 - [ ] **D-P7-002** Review terminologi ilmiah, disclaimer, aksesibilitas · R4 · bukti: — · disetujui: —
 - [ ] **D-P7-003** Hardening & perbaikan bug UI (time-box) · R4 · bukti: — · disetujui: —
 

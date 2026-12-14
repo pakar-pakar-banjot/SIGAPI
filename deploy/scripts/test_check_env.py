@@ -47,6 +47,15 @@ class CheckEnvTest(unittest.TestCase):
                 self.assertIn("FAIL  SITE_DOMAIN", out)
                 self.assertNotIn(bad, out)
 
+    def test_vite_api_base_url_is_known_and_validated(self) -> None:
+        code, out = run("VITE_API_BASE_URL=http://127.0.0.1:18000\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn("OK    VITE_API_BASE_URL (berkas)", out)
+        self.assertNotIn("tidak dikenal", out)
+        code, out = run("VITE_API_BASE_URL=127.0.0.1:8000/api\n")
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL  VITE_API_BASE_URL", out)
+
     def test_env_example_fails_when_firms_required(self) -> None:
         code, out = run((REPO_ROOT / ".env.example").read_text(encoding="utf-8"), "--require-firms")
         self.assertEqual(code, 1)

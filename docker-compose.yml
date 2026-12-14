@@ -37,14 +37,36 @@ services:
     entrypoint: ["cqlsh", "cassandra", "9042", "-f", "/init/init-dev-keyspace.cql"]
     restart: "no"
 
-  api:
-    # API FastAPI (api/Dockerfile, Linux: cassandra-driver tidak bisa terhubung di Windows + Py 3.13).
-    # Endpoint data membaca Cassandra lewat repository C-P6-007 (LOCAL_ONE). Tabel skema v1 harus sudah
-    # dimigrasi (db/scripts/migrate.sh, B-P5-001); /ready hanya mengecek koneksi.
+  db-bootstrap:
+    # Satu kali jalan (C-P7-005): migrasi skema v1 (db/migrations, milik R2, idempoten) + seed 38 PROVINCE
+    # dan SYSTEM.boundary_version (RunLogStore milik R2) ke CASSANDRA_KEYSPACE, lalu keluar 0. Keyspace yang
+    # belum ada dilewati. Memakai image api (cassandra-driver sudah terpasang); paket sigapi_db dari db/src.
     build: ./api
     image: sigapi-api:dev
     depends_on:
       db-init:
+        condition: service_completed_successfully
+    environment:
+      CASSANDRA_HOSTS: ${CASSANDRA_HOSTS:-cassandra}
+      CASSANDRA_PORT: "9042"
+      CASSANDRA_KEYSPACE: ${CASSANDRA_KEYSPACE:-nusafire_dev}
+      PYTHONPATH: /db/src
+      MIGRATIONS_DIR: /db/migrations
+    volumes:
+      - ./db/migrations:/db/migrations:ro
+      - ./db/src:/db/src:ro
+      - ./deploy/scripts/db_bootstrap.py:/bootstrap/db_bootstrap.py:ro
+    command: ["python", "/bootstrap/db_bootstrap.py"]
+    restart: "no"
+
+  api:
+    # API FastAPI (api/Dockerfile, Linux: cassandra-driver tidak bisa terhubung di Windows + Py 3.13).
+    # Endpoint data membaca Cassandra lewat repository C-P6-007 (LOCAL_ONE). Skema v1 dan metadata
+    # PROVINCE/SYSTEM disiapkan db-bootstrap; /ready hanya mengecek koneksi.
+    build: ./api
+    image: sigapi-api:dev
+    depends_on:
+      db-bootstrap:
         condition: service_completed_successfully
     environment:
       CASSANDRA_HOSTS: ${CASSANDRA_HOSTS:-cassandra}
@@ -70,6 +92,10 @@ services:
     volumes:
       - ./web:/web
       - web_node_modules:/web/node_modules
+    environment:
+      # Browser memanggil API langsung di port host-nya (server dev Vite tanpa proksi); origin UI
+      # sudah ada di API_CORS_ORIGINS default. Tanpa ini UI memanggil /api ke server Vite sendiri.
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://127.0.0.1:${API_PORT:-8000}}
     command: ["sh", "-c", "npm ci --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 5173 --strictPort"]
     ports:
       - "127.0.0.1:${WEB_PORT:-5173}:5173"
