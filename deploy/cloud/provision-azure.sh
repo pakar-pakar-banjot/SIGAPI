@@ -79,5 +79,5 @@ Selesai. IP publik: $IP
 SITE_DOMAIN=$FQDN
 Tunggu cloud-init selesai (±5 menit), lalu:
   ssh $ADMIN_USER@$FQDN 'cloud-init status --wait && docker compose version'
-Lanjutkan runbook docs/08-delivery/api-deploy.md §3.
+Lanjutkan runbook docs/08-delivery/api-deploy.md §A.3.
 MSG

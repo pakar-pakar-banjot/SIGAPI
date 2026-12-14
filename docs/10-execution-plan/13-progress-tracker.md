@@ -30,13 +30,13 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 |---|---|---|---|---|---|---|---|---|---|
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 10 / 10 / 10 | · | 4 / 4 / 4 | 0 / 0 / 2 | **29 / 29 / 31** |
 | Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 2 / 2 | 7 / 7 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **14 / 15 / 20** |
-| Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 3 / 4 / 5 | 0 / 0 / 2 | **21 / 22 / 25** |
+| Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 3 / 4 / 5 | 0 / 1 / 2 | **21 / 23 / 25** |
 | Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 2 / 2 / 3 | 0 / 0 / 3 | **19 / 19 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **7 / 7 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 9 / 10 / 18 | 0 / 0 / 10 | **90 / 92 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 9 / 10 / 18 | 0 / 1 / 10 | **90 / 93 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4, GATE-G5, GATE-G6.
-Menunggu persetujuan manusia: B-P4-002, C-P7-004.
+Menunggu persetujuan manusia: B-P4-002, C-P7-004, C-P8-002.
 <!-- progress:summary:end -->
 
 ## Gerbang
@@ -194,7 +194,7 @@ Menunggu persetujuan manusia: B-P4-002, C-P7-004.
 ### P8 — Documentation & Final Delivery
 
 - [ ] **C-P8-001** Panduan instalasi & reproduksibilitas + uji fresh clone · R3 · bukti: — · disetujui: —
-- [ ] **C-P8-002** Dokumentasi API, deployment, ADR final · R3 · bukti: — · disetujui: —
+- [x] **C-P8-002** Dokumentasi API, deployment, ADR final · R3 · bukti: `docs/08-delivery/api-deploy.md` (2026-12-14): API, stack lokal, keamanan, ADR, runbook cloud ditandai ditunda; grep pola secret tanpa temuan; dikerjakan sebelum GATE-G7 atas izin pemilik tugas (sesi agen, 2026-12-14) · disetujui: —
 
 ## Role D (R4)
 
