@@ -29,14 +29,14 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 | Bagian | P1 | P2 | P3 | P4 | P5 | P6 | P7 | P8 | Semua |
 |---|---|---|---|---|---|---|---|---|---|
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 10 / 10 / 10 | · | 4 / 4 / 4 | 0 / 0 / 2 | **29 / 29 / 31** |
-| Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 2 / 2 | 7 / 7 / 7 | · | 0 / 3 / 4 | 0 / 0 / 1 | **14 / 18 / 20** |
+| Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 2 / 2 / 2 | 7 / 7 / 7 | · | 0 / 3 / 4 | 0 / 1 / 1 | **15 / 19 / 20** |
 | Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 4 / 4 / 5 | 2 / 2 / 2 | **24 / 24 / 25** |
 | Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 3 / 3 / 3 | 0 / 0 / 3 | **20 / 20 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **7 / 7 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 11 / 14 / 18 | 2 / 2 / 10 | **94 / 98 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 11 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 11 / 14 / 18 | 2 / 3 / 10 | **95 / 99 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4, GATE-G5, GATE-G6.
-Menunggu persetujuan manusia: B-P4-002, B-P7-001, B-P7-002, B-P7-003.
+Menunggu persetujuan manusia: B-P7-001, B-P7-002, B-P7-003, B-P8-001.
 <!-- progress:summary:end -->
 
 ## Gerbang
@@ -146,7 +146,7 @@ Menunggu persetujuan manusia: B-P4-002, B-P7-001, B-P7-002, B-P7-003.
 
 ### P8 — Documentation & Final Delivery
 
-- [ ] **B-P8-001** Dokumentasi database + hasil eksperimen · R2 · bukti: — · disetujui: —
+- [x] **B-P8-001** Dokumentasi database + hasil eksperimen · R2 · bukti: `docs/08-delivery/database.md` (model 10 tabel, rekonsiliasi 2.233.526 baris, Eksperimen A dan B, keterbatasan, tabel sumber angka); angka Eksperimen A (9 sel latensi, ukuran partisi, jumlah partisi, waktu muat) dan Eksperimen B (10 baris latensi/keberhasilan, waktu pemulihan 13,5 s dan 9,8 s) dicocokkan dengan `summary.json`: 0 selisih; 36 tautan relatif dan jangkar diperiksa: 0 rusak (2026-12-14); `HD-26` belum diputuskan sehingga rekomendasi V1 ditulis sebagai usulan; dimulai saat `GATE-G7` belum disetujui atas izin eksplisit Abi Funn (R2), 2026-12-14 · disetujui: —
 
 ## Role C (R3)
 
