@@ -31,12 +31,12 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 10 / 10 / 10 | · | 1 / 1 / 4 | 0 / 0 / 2 | **26 / 26 / 31** |
 | Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 2 / 2 | 7 / 7 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **14 / 15 / 20** |
 | Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 0 / 1 / 5 | 0 / 0 / 2 | **18 / 19 / 25** |
-| Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 0 / 0 / 3 | 0 / 0 / 3 | **17 / 17 / 23** |
+| Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 0 / 1 / 3 | 0 / 0 / 3 | **17 / 18 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **7 / 7 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 1 / 2 / 18 | 0 / 0 / 10 | **82 / 84 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 1 / 3 / 18 | 0 / 0 / 10 | **82 / 85 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4, GATE-G5, GATE-G6.
-Menunggu persetujuan manusia: B-P4-002, C-P7-001.
+Menunggu persetujuan manusia: B-P4-002, C-P7-001, D-P7-001.
 <!-- progress:summary:end -->
 
 ## Gerbang
@@ -232,7 +232,7 @@ Menunggu persetujuan manusia: B-P4-002, C-P7-001.
 
 ### P7 — Integration, Testing & Experiments
 
-- [ ] **D-P7-001** E2E smoke test UI · R4 · bukti: belum selesai, 2026-12-14, branch `d/D-P7-001-e2e-smoke-test`: `web/e2e/smoke.spec.ts` (6 tes) dan `web/playwright.config.ts` (dependensi dev `@playwright/test` 1.66.0, HD-14); `npm run e2e` terhadap API mock di Chrome: 6 lulus; BELUM dijalankan terhadap stack lokal nyata (kriteria kartu: "Alur utama lulus pada stack lokal"): demo API sudah mati dan Docker tidak ada di mesin ini, jalankan `E2E_BASE_URL=... npm run e2e` setelah stack naik; `web/e2e/` diserahkan ke R2 untuk X-P7-901 · disetujui: —
+- [x] **D-P7-001** E2E smoke test UI · R4 · bukti: PR #125, branch `d/D-P7-001-e2e-smoke-test`, 2026-12-14 (takeover finalisasi oleh Lanang atas izin Abigail/R4): `web/e2e/smoke.spec.ts` (6 tes) dan `web/playwright.config.ts` (dependensi dev `@playwright/test` 1.66.0, HD-14); perbaikan assertion peta tes #2 agar tidak bergantung pada banner `truncated: true` dan memverifikasi respons `GET /api/v1/detections` (HTTP 200, `features.length > 0`) + overlay Leaflet; `npm run e2e` di Chrome lulus di mode mock (6 passed, 17.5s) dan pada stack lokal nyata `http://127.0.0.1:8000` keyspace `nusafire_demo` via Vite `http://127.0.0.1:4173` (6 passed, 11.9s); `npm run lint`, `npm run format:check`, `npm test` (21 berkas/264 tes), `npm run build` semua lulus; `web/e2e/` diserahkan ke R2 untuk X-P7-901 · disetujui: —
 - [ ] **D-P7-002** Review terminologi ilmiah, disclaimer, aksesibilitas · R4 · bukti: — · disetujui: —
 - [ ] **D-P7-003** Hardening & perbaikan bug UI (time-box) · R4 · bukti: — · disetujui: —
 
