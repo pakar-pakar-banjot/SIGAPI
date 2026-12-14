@@ -4,6 +4,7 @@ watermark and the installed boundary version. All of it may be deleted: the pipe
 import json
 import logging
 import os
+import secrets
 import socket
 import threading
 import time
@@ -54,7 +55,16 @@ class BackfillLock:
         self._refresh = refresh_seconds
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._owner_bytes: bytes | None = None
         self.warnings: tuple[str, ...] = ()
+
+    def _owns_lock(self) -> bool:
+        if self._owner_bytes is None:
+            return False
+        try:
+            return self.path.read_bytes() == self._owner_bytes
+        except OSError:
+            return False
 
     def __enter__(self) -> "BackfillLock":
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -71,14 +81,19 @@ class BackfillLock:
             log.warning("orphaned backfill lock (%d s old) taken over", int(age))
             self.warnings = (STALE_LOCK,)
             self.path.unlink(missing_ok=True)
-        owner = json.dumps({"pid": os.getpid(), "host": socket.gethostname()})
+        owner = (
+            json.dumps(
+                {"pid": os.getpid(), "host": socket.gethostname(), "token": secrets.token_hex(8)}
+            )
+            + "\n"
+        )
+        owner_bytes = owner.encode("ascii")
         try:
-            with open(
-                self.path, "x", encoding="ascii"
-            ) as fh:  # exclusive: two starts cannot both win
-                fh.write(owner + "\n")
+            with open(self.path, "xb") as fh:  # exclusive: two starts cannot both win
+                fh.write(owner_bytes)
         except FileExistsError:
             raise LockHeld(f"{self.path} was just taken by another backfill") from None
+        self._owner_bytes = owner_bytes
         self._thread = threading.Thread(target=self._keep_fresh, daemon=True)
         self._thread.start()
         return self
@@ -87,10 +102,15 @@ class BackfillLock:
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout=5)
-        self.path.unlink(missing_ok=True)
+        if self._owns_lock():
+            self.path.unlink(missing_ok=True)
+        self._owner_bytes = None
 
     def _keep_fresh(self) -> None:
         while not self._stop.wait(self._refresh):
+            if not self._owns_lock():
+                log.warning("backfill lock is no longer owned by this process; stopping renewal")
+                return
             try:
                 os.utime(self.path)
             except OSError as exc:
@@ -173,6 +193,10 @@ class PollerState:
         if self.path.exists():
             try:
                 content = json.loads(self.path.read_bytes())
+                if not isinstance(content, dict) or not all(
+                    isinstance(k, str) and isinstance(v, dict) for k, v in content.items()
+                ):
+                    raise TypeError("expected mapping of source_id -> object")
                 self._sources = {k: dict(v) for k, v in content.items()}
             except (ValueError, TypeError, AttributeError):
                 log.warning("%s is damaged and ignored", self.path.name)
@@ -202,8 +226,9 @@ class PollerState:
         )
 
     def failed(self, source_id: str) -> None:
-        failures = self.source(source_id).get("consecutive_failures", 0) + 1
-        self._update(source_id, consecutive_failures=failures)
+        raw = self.source(source_id).get("consecutive_failures", 0)
+        prev = raw if isinstance(raw, int) and not isinstance(raw, bool) and raw >= 0 else 0
+        self._update(source_id, consecutive_failures=prev + 1)
 
     def _update(self, source_id: str, **values) -> None:
         self._sources.setdefault(source_id, {}).update(values)

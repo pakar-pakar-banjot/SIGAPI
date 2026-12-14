@@ -79,10 +79,17 @@ def connect_cassandra(env: Mapping[str, str] | None = None) -> Iterator[Cassandr
     """Session from ``CASSANDRA_HOSTS`` / ``CASSANDRA_PORT`` / ``CASSANDRA_KEYSPACE`` (names of the Compose
     stack). The schema must already be migrated (db/scripts/migrate.sh)."""
     env = os.environ if env is None else env
-    hosts = [h.strip() for h in env.get("CASSANDRA_HOSTS", "127.0.0.1").split(",") if h.strip()]
+    raw_hosts = env.get("CASSANDRA_HOSTS", "").strip() or "127.0.0.1"
+    hosts = [h.strip() for h in raw_hosts.split(",") if h.strip()]
+    if not hosts:
+        raise ConfigError("CASSANDRA_HOSTS must contain at least one host")
     port_text = env.get("CASSANDRA_PORT", "").strip() or "9042"
-    if not port_text.isdigit():
-        raise ConfigError("CASSANDRA_PORT must be an integer")
+    try:
+        port = int(port_text)
+    except ValueError:
+        raise ConfigError("CASSANDRA_PORT must be an integer") from None
+    if not 1 <= port <= 65535:
+        raise ConfigError("CASSANDRA_PORT must be between 1 and 65535")
     keyspace = env.get("CASSANDRA_KEYSPACE", "").strip() or DEFAULT_KEYSPACE
 
     from cassandra.cluster import EXEC_PROFILE_DEFAULT, Cluster, ExecutionProfile
@@ -93,20 +100,23 @@ def connect_cassandra(env: Mapping[str, str] | None = None) -> Iterator[Cassandr
     profile = ExecutionProfile(load_balancing_policy=TokenAwarePolicy(DCAwareRoundRobinPolicy()))
     cluster = Cluster(
         hosts,
-        port=int(port_text),
+        port=port,
         protocol_version=5,
         execution_profiles={EXEC_PROFILE_DEFAULT: profile},
     )
     try:
         try:
             session = cluster.connect(keyspace)
-        except Exception as exc:  # no host, unknown keyspace: stop before any request
+            sink = CassandraSink(
+                CassandraWriter(session), AggregateBuilder(session), RunLogStore(session)
+            )
+        except (
+            Exception
+        ) as exc:  # no host, unknown keyspace, or unmigrated schema: stop before any request
             raise ConfigError(
-                f"Cassandra not usable at {','.join(hosts)}:{port_text} keyspace {keyspace}: "
+                f"Cassandra not usable at {','.join(hosts)}:{port} keyspace {keyspace}: "
                 f"{type(exc).__name__}"
             ) from exc
-        yield CassandraSink(
-            CassandraWriter(session), AggregateBuilder(session), RunLogStore(session)
-        )
+        yield sink
     finally:
         cluster.shutdown()

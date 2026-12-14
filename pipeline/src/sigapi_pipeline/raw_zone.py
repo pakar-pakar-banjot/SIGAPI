@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+from sigapi_pipeline.sources.base import MAX_WINDOW_DAYS
+
 MANIFEST_FIELDS = (
     "source",
     "start",
@@ -140,19 +142,31 @@ class RawZone:
         warning; its file is then seen as "without manifest row" and gets a new row (03-etl-spec §6)."""
         if not self.manifest_path.exists():
             return []
+        raw_lines = self.manifest_path.read_bytes().splitlines()
+        if not raw_lines:
+            return []
+        header_text = raw_lines[0].decode("utf-8", errors="replace")
+        try:
+            header = next(csv.reader([header_text]), None)
+        except csv.Error:
+            raise RawZoneError(f"unexpected manifest header in {self.manifest_path.name}") from None
+        if header is not None and tuple(header) != MANIFEST_FIELDS:
+            raise RawZoneError(f"unexpected manifest header in {self.manifest_path.name}")
         rows: list[ManifestRow] = []
-        with open(self.manifest_path, encoding="utf-8", newline="") as fh:
-            reader = csv.reader(fh)
-            header = next(reader, None)
-            if header is not None and tuple(header) != MANIFEST_FIELDS:
-                raise RawZoneError(f"unexpected manifest header in {self.manifest_path.name}")
-            for record in reader:
+        for line_no, raw_line in enumerate(raw_lines[1:], start=2):
+            if not raw_line.strip():
+                continue
+            if b"\x00" in raw_line:
+                log.warning("manifest line %d is damaged and ignored", line_no)
+                continue
+            try:
+                text = raw_line.decode("utf-8")
+                record = next(csv.reader([text]), [])
                 if not record:
                     continue
-                try:
-                    rows.append(self._parse_row(record))
-                except ValueError:
-                    log.warning("manifest line %d is damaged and ignored", reader.line_num)
+                rows.append(self._parse_row(record))
+            except (UnicodeDecodeError, csv.Error, ValueError):
+                log.warning("manifest line %d is damaged and ignored", line_no)
         return rows
 
     @staticmethod
@@ -279,15 +293,11 @@ class RawZone:
     def poll_files(self, source_id: str, start: date, days: int) -> list[tuple[datetime, Path]]:
         """Stored poll files of one window, oldest first, ordered by the fetch time in the file name (the order
         the offline replay uses, 03-etl-spec §4)."""
-        folder = self._source_dir(source_id) / POLL_DIR
-        if not folder.is_dir():
-            return []
-        found = []
-        for path in folder.iterdir():
-            match = _POLL_NAME.fullmatch(path.name)
-            if match and match[1] == start.isoformat() and int(match[2]) == days:
-                found.append((datetime.strptime(match[3], _POLL_STAMP).replace(tzinfo=UTC), path))
-        return sorted(found)
+        return [
+            (fetched_at, path)
+            for fetched_at, file_start, file_days, path in self.all_poll_files(source_id)
+            if file_start == start and file_days == days
+        ]
 
     def all_poll_files(self, source_id: str) -> list[tuple[datetime, date, int, Path]]:
         """Every stored poll file of a source as ``(fetched_at, DATE, N, path)``, oldest fetch first."""
@@ -296,10 +306,21 @@ class RawZone:
             return []
         found = []
         for path in folder.iterdir():
+            if not path.is_file():
+                continue
             match = _POLL_NAME.fullmatch(path.name)
-            if match:
+            if not match:
+                continue
+            try:
                 fetched_at = datetime.strptime(match[3], _POLL_STAMP).replace(tzinfo=UTC)
-                found.append((fetched_at, date.fromisoformat(match[1]), int(match[2]), path))
+                start_date = date.fromisoformat(match[1])
+                days = int(match[2])
+                if not 1 <= days <= MAX_WINDOW_DAYS:
+                    raise ValueError(f"window days {days} out of range 1..{MAX_WINDOW_DAYS}")
+            except ValueError as exc:
+                log.warning("ignoring poll file with invalid name %s (%s)", path.name, exc)
+                continue
+            found.append((fetched_at, start_date, days, path))
         return sorted(found)
 
     def latest_poll(self, source_id: str, start: date, days: int) -> ManifestRow | None:
