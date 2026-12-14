@@ -29,7 +29,7 @@ function FrpHistogram({ data }: { data: FrpDistribution }) {
         <thead>
           <tr>
             <th scope="col">FRP ({data.unit})</th>
-            <th scope="col">Jumlah deteksi</th>
+            <th scope="col">Jumlah deteksi hotspot</th>
             <th scope="col" aria-hidden="true" />
           </tr>
         </thead>

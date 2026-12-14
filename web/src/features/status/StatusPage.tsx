@@ -157,7 +157,7 @@ function RunsTable({ data, filtered }: { data: PipelineStatus; filtered: boolean
               <th scope="col">Status</th>
               <th scope="col">Jendela</th>
               <th scope="col">Baris dibaca</th>
-              <th scope="col">Deteksi dimuat</th>
+              <th scope="col">Deteksi hotspot dimuat</th>
               <th scope="col">Ditolak</th>
               <th scope="col">
                 <span className="visually-hidden">Rincian</span>
