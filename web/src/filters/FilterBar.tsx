@@ -68,6 +68,13 @@ export default function FilterBar({ singleSatellite = false }: { singleSatellite
             {CONFIDENCE_LABELS[code]}
           </label>
         ))}
+        <details className="filter-bar__help">
+          <summary>Bantuan confidence</summary>
+          <p>
+            low / nominal / high adalah kelas keyakinan deteksi hotspot dari NASA FIRMS. Kelas low
+            tidak muncul pada malam hari di Indonesia.
+          </p>
+        </details>
       </fieldset>
 
       <fieldset>
@@ -96,6 +103,13 @@ export default function FilterBar({ singleSatellite = false }: { singleSatellite
             Keduanya
           </label>
         )}
+        <details className="filter-bar__help">
+          <summary>Bantuan satelit</summary>
+          <p>
+            Jumlah deteksi hotspot bergantung pada jumlah lintasan satelit. NOAA-21 baru tersedia
+            sejak 2023-03-01.
+          </p>
+        </details>
       </fieldset>
 
       <label>

@@ -475,6 +475,23 @@ a:hover {
   color: var(--text-muted);
 }
 
+.filter-bar__help {
+  flex: 1 0 100%;
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.filter-bar__help summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.filter-bar__help p {
+  margin: 0.25rem 0 0;
+}
+
 input[type='date'],
 select {
   min-height: 2.5rem;
