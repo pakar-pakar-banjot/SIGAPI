@@ -1047,6 +1047,13 @@ button:disabled {
   padding: 0.25rem 0.75rem;
 }
 
+/* Pil kesegaran boleh turun baris di layar sempit (nowrap global membuatnya meluap di 320 px). */
+.fresh .pill {
+  max-width: 100%;
+  white-space: normal;
+  border-radius: 1rem;
+}
+
 .fresh__sub {
   font-weight: 400;
 }

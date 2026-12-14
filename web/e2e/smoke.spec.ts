@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /**
  * Alur utama dashboard di browser sungguhan (D-P7-001): ringkasan → peringkat → peta → filter.
@@ -19,6 +19,14 @@ const INSIDE = new Date(
 )
   .toISOString()
   .slice(0, 10);
+
+/** Membuka dropdown bar filter lewat ringkasannya (membuka satu menu menutup yang lain). */
+async function openMenu(filter: Locator, label: string) {
+  const summary = filter.locator('.fb-menu > summary', { hasText: new RegExp(`^\\s*${label}`) });
+  const menu = summary.locator('xpath=..');
+  if ((await menu.getAttribute('open')) === null) await summary.click();
+  await expect(menu).toHaveAttribute('open', '');
+}
 
 /** Galat konsol atau permintaan API gagal selama satu tes dianggap kegagalan. */
 function watchProblems(page: Page): string[] {
@@ -112,14 +120,18 @@ test.describe('filter', () => {
     const filter = page.getByRole('form', { name: 'Filter' });
 
     // Kontrol dikendalikan React: klik lalu tunggu statusnya (check() memeriksa seketika).
+    // Satelit, confidence, dan tanggal ada di dropdown: buka dulu lewat ringkasannya.
+    await openMenu(filter, 'Satelit');
     await filter.getByLabel('NOAA-21').click();
     await expect(filter.getByLabel('NOAA-21')).toBeChecked();
     await expect(page).toHaveURL(/satellite=N21/);
 
+    await openMenu(filter, 'Confidence');
     await filter.getByLabel('low').click();
     await expect(filter.getByLabel('low')).not.toBeChecked();
     await expect(page).toHaveURL(/confidence=n%2Ch|confidence=n,h/);
 
+    await openMenu(filter, 'Rentang tanggal');
     await filter.getByLabel('Dari').fill(INSIDE);
     await expect(page).toHaveURL(new RegExp(`date_from=${INSIDE}`));
 
@@ -134,9 +146,12 @@ test.describe('filter', () => {
     const problems = watchProblems(page);
     await page.goto(`/?${RANGE}&satellite=N21&confidence=h`);
     const filter = page.getByRole('form', { name: 'Filter' });
+    await openMenu(filter, 'Satelit');
     await expect(filter.getByLabel('NOAA-21')).toBeChecked();
+    await openMenu(filter, 'Confidence');
     await expect(filter.getByLabel('high')).toBeChecked();
     await expect(filter.getByLabel('low')).not.toBeChecked();
+    await openMenu(filter, 'Rentang tanggal');
     await expect(filter.getByLabel('Dari')).toHaveValue(FROM);
     const summary = page.getByRole('region', { name: 'Ringkasan' });
     await expect(summary.getByText('Total deteksi hotspot')).toBeVisible();
@@ -156,7 +171,7 @@ test.describe('halaman lain', () => {
       .click();
 
     await expect(page).toHaveURL(/\/bandingkan/);
-    await expect(page.getByRole('heading', { name: 'Perbandingan periode' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Bandingkan dua periode' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Periode A' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Periode B' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Catatan metodologi' })).toBeVisible();
