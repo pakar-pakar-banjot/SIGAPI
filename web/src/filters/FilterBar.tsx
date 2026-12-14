@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { ConfidenceRaw, SatelliteCode } from '../api/types';
 import PeriodBField from '../features/compare/PeriodB';
 import { useMeta } from '../meta/meta-context';
+import FilterMenu from './FilterMenu';
+import { formatDateRange } from './format-range';
 import { useFilters } from './filter-context';
 import { isRealDate, nonVegAvailable } from './filters';
 
@@ -17,6 +19,15 @@ export default function FilterBar({ singleSatellite = false }: { singleSatellite
   const bothSatellites = filters.satellite.length > 1;
   const satelliteValue = bothSatellites ? 'both' : (filters.satellite[0] ?? '');
   const nonVegOk = nonVegAvailable(filters, meta);
+  const confidenceSummary =
+    filters.confidence.length === CONFIDENCES.length
+      ? 'Semua kelas'
+      : CONFIDENCES.filter((code) => filters.confidence.includes(code))
+          .map((code) => CONFIDENCE_LABELS[code])
+          .join(', ');
+  const satelliteSummary = bothSatellites
+    ? 'Keduanya'
+    : (meta.satellites.find((sat) => sat.satellite === satelliteValue)?.name ?? '');
 
   const toggleConfidence = (code: ConfidenceRaw) => {
     const next = filters.confidence.includes(code)
@@ -64,84 +75,84 @@ export default function FilterBar({ singleSatellite = false }: { singleSatellite
         </select>
       </div>
 
-      <fieldset className="fb fb--text">
-        <legend className="visually-hidden">Confidence</legend>
-        <small aria-hidden="true">Confidence</small>
-        <span className="chips">
-          {CONFIDENCES.map((code) => (
-            <label key={code} className="tg c">
+      <FilterMenu label="Confidence" value={confidenceSummary}>
+        <fieldset className="fb-menu__group">
+          <legend className="visually-hidden">Confidence</legend>
+          <span className="chips">
+            {CONFIDENCES.map((code) => (
+              <label key={code} className="tg c">
+                <input
+                  type="checkbox"
+                  checked={filters.confidence.includes(code)}
+                  onChange={() => toggleConfidence(code)}
+                />
+                <span>{CONFIDENCE_LABELS[code]}</span>
+              </label>
+            ))}
+          </span>
+          <details className="filter-bar__help">
+            <summary>Bantuan confidence</summary>
+            <p>
+              low / nominal / high adalah kelas keyakinan deteksi hotspot dari NASA FIRMS. Kelas low
+              tidak muncul pada malam hari di Indonesia.
+            </p>
+          </details>
+        </fieldset>
+        <div className="fb-menu__group">
+          <small>Tipe</small>
+          <span className="chips">
+            <label className="tg c">
               <input
                 type="checkbox"
-                checked={filters.confidence.includes(code)}
-                onChange={() => toggleConfidence(code)}
+                checked={filters.exclude_non_veg && nonVegOk}
+                disabled={!nonVegOk}
+                onChange={(event) => update({ exclude_non_veg: event.target.checked })}
               />
-              <span>{CONFIDENCE_LABELS[code]}</span>
+              <span>Hanya tipe vegetasi</span>
             </label>
-          ))}
-        </span>
-        <details className="filter-bar__help">
-          <summary>Bantuan confidence</summary>
-          <p>
-            low / nominal / high adalah kelas keyakinan deteksi hotspot dari NASA FIRMS. Kelas low
-            tidak muncul pada malam hari di Indonesia.
-          </p>
-        </details>
-      </fieldset>
+          </span>
+          {!nonVegOk && <span className="filter-bar__hint">tidak berlaku untuk data NRT</span>}
+        </div>
+      </FilterMenu>
 
-      <fieldset className="fb fb--text">
-        <legend className="visually-hidden">Satelit</legend>
-        <small aria-hidden="true">Satelit</small>
-        <span className="chips">
-          {meta.satellites.map((sat) => (
-            <label key={sat.satellite} className="tg">
-              <input
-                type="radio"
-                name="satellite"
-                value={sat.satellite}
-                checked={satelliteValue === sat.satellite}
-                onChange={() => chooseSatellite(sat.satellite)}
-              />
-              <span>{sat.name}</span>
-            </label>
-          ))}
-          {!singleSatellite && (
-            <label className="tg">
-              <input
-                type="radio"
-                name="satellite"
-                value="both"
-                checked={satelliteValue === 'both'}
-                onChange={() => chooseSatellite('both')}
-              />
-              <span>Keduanya</span>
-            </label>
-          )}
-        </span>
-        <details className="filter-bar__help">
-          <summary>Bantuan satelit</summary>
-          <p>
-            Jumlah deteksi hotspot bergantung pada jumlah lintasan satelit. NOAA-21 baru tersedia
-            sejak 2023-03-01.
-          </p>
-        </details>
-      </fieldset>
-
-      <div className="fb fb--text">
-        <small aria-hidden="true">Tipe</small>
-        <span className="chips">
-          <label className="tg c">
-            <input
-              type="checkbox"
-              checked={filters.exclude_non_veg && nonVegOk}
-              disabled={!nonVegOk}
-              onChange={(event) => update({ exclude_non_veg: event.target.checked })}
-            />
-            <span>Hanya tipe vegetasi</span>
-          </label>
-        </span>
-        {!nonVegOk && <span className="filter-bar__hint">tidak berlaku untuk data NRT</span>}
-      </div>
-
+      <FilterMenu label="Satelit" value={satelliteSummary}>
+        <fieldset className="fb-menu__group">
+          <legend className="visually-hidden">Satelit</legend>
+          <span className="chips">
+            {meta.satellites.map((sat) => (
+              <label key={sat.satellite} className="tg">
+                <input
+                  type="radio"
+                  name="satellite"
+                  value={sat.satellite}
+                  checked={satelliteValue === sat.satellite}
+                  onChange={() => chooseSatellite(sat.satellite)}
+                />
+                <span>{sat.name}</span>
+              </label>
+            ))}
+            {!singleSatellite && (
+              <label className="tg">
+                <input
+                  type="radio"
+                  name="satellite"
+                  value="both"
+                  checked={satelliteValue === 'both'}
+                  onChange={() => chooseSatellite('both')}
+                />
+                <span>Keduanya</span>
+              </label>
+            )}
+          </span>
+          <details className="filter-bar__help">
+            <summary>Bantuan satelit</summary>
+            <p>
+              Jumlah deteksi hotspot bergantung pada jumlah lintasan satelit. NOAA-21 baru tersedia
+              sejak 2023-03-01.
+            </p>
+          </details>
+        </fieldset>
+      </FilterMenu>
       <button type="button" className="rs" onClick={reset}>
         <span aria-hidden="true">↺</span> Atur ulang
       </button>
@@ -171,8 +182,7 @@ function DateRange({ title, from, to, min, max, onApply }: DateRangeProps) {
   const bad = !(valid(draft.from) && valid(draft.to) && draft.from <= draft.to);
 
   return (
-    <div className="fb fb--text">
-      <small>{title}</small>
+    <FilterMenu label={title} value={formatDateRange(from, to)}>
       <span className="fb__dates">
         <label>
           <span className="visually-hidden">Dari</span>
@@ -201,6 +211,6 @@ function DateRange({ title, from, to, min, max, onApply }: DateRangeProps) {
           Rentang tanggal harus ada di {min} sampai {max}, dan awal tidak melebihi akhir.
         </span>
       )}
-    </div>
+    </FilterMenu>
   );
 }

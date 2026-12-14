@@ -264,7 +264,7 @@ a:hover {
 .page {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.125rem;
 }
 
 /* Hero halaman: judul 42px di atas pita gradien. */
@@ -292,7 +292,7 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  margin: 2.125rem 0 0.25rem;
+  margin: 2.125rem 0 0;
 }
 
 .hero > h2 {
@@ -404,7 +404,7 @@ button:disabled {
 .overview {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.125rem;
 }
 
 .panel {
@@ -601,6 +601,7 @@ button:disabled {
   gap: 0.75rem;
   align-items: center;
   justify-content: space-between;
+  min-height: 2.5rem;
   margin-bottom: 0.875rem;
 }
 
@@ -927,7 +928,7 @@ button:disabled {
 .frp__bar {
   display: block;
   height: 0.875rem;
-  border-radius: 999px;
+  border-radius: 0 4px 4px 0;
   background: #e4572e;
 }
 
@@ -1044,19 +1045,22 @@ button:disabled {
   border-radius: 1.5rem;
   box-shadow: var(--shadow);
   backdrop-filter: blur(18px);
+  /* Di atas peta: dropdown filter tidak boleh tertutup panel di bawahnya. */
+  position: relative;
+  z-index: 1000;
 }
 
 .fb {
   position: relative;
   display: flex;
-  flex: 1 1 11rem;
+  flex: 1 1 9rem;
   flex-direction: column;
-  gap: 0.125rem;
+  gap: 0.0625rem;
   justify-content: center;
   min-width: 0;
-  min-height: 3.625rem;
+  min-height: 3rem;
   margin: 0;
-  padding: 0.625rem 1.375rem;
+  padding: 0.4375rem 1rem;
   border: 0;
   border-radius: 1.125rem;
   background: transparent;
@@ -1112,9 +1116,72 @@ button:disabled {
 }
 
 .fb__dates input[type='date'] {
-  width: 8.25rem;
+  width: 9.75rem;
 }
 
+/* Kolom ringkas berisi dropdown: label kecil, nilai tebal, panah di kanan (seperti desain). */
+.fb-menu {
+  display: block;
+  flex: 1 1 8rem;
+}
+
+.fb-menu > summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.0625rem;
+  padding-right: 1.5rem;
+  cursor: pointer;
+  list-style: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231B1210' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right center;
+}
+
+.fb-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fb-menu[open] > summary {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231B1210' stroke-width='2.5'%3E%3Cpath d='M6 15l6-6 6 6'/%3E%3C/svg%3E");
+}
+
+.fb-menu__value {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fb-menu__panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 15rem;
+  padding: 0.875rem 1rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: 0 12px 32px rgb(46 13 6 / 22%);
+}
+
+.fb-menu__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fb-menu__panel .filter-bar__help p {
+  max-width: 16rem;
+}
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -1143,6 +1210,9 @@ button:disabled {
   height: 1.875rem;
   padding: 0 0.875rem;
   border-radius: 999px;
+  white-space: nowrap;
+  /* Garis tipis: pilihan yang belum dipilih tetap terlihat sebagai tombol, bukan teks lepas. */
+  box-shadow: inset 0 0 0 1px #e6dfd5;
   cursor: pointer;
 }
 
@@ -1152,6 +1222,7 @@ button:disabled {
 
 .tg input:checked + span {
   background: var(--brand);
+  box-shadow: none;
   color: #fff;
 }
 
@@ -1208,7 +1279,7 @@ button:disabled {
 }
 
 .compare__lead {
-  margin: -0.5rem 0.75rem 0;
+  margin: 0 0.75rem;
   color: #fff;
   font-size: 0.8125rem;
   text-shadow: 0 1px 2px rgb(46 13 6 / 45%);
@@ -1279,6 +1350,7 @@ button:disabled {
 
 .kpi__sub {
   align-self: end;
+  min-height: 2.5rem;
 }
 
 .kpi__note {
@@ -1456,6 +1528,10 @@ button:disabled {
   flex-wrap: wrap;
   gap: 0.5rem 2.5rem;
   margin: 0 0 0.875rem;
+}
+
+.compare__figures .kpi__unit {
+  margin-left: 0.25rem;
 }
 
 .compare__figures dd {

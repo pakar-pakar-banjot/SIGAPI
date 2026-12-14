@@ -83,8 +83,11 @@ function PeriodPanel({ title, period, result, retry, max }: PeriodPanelProps) {
               </div>
               {filters.province_code === null && (
                 <div className="kvl">
-                  <dt className="mu">Provinsi aktif</dt>
-                  <dd>{formatNumber(summary.active_provinces)}</dd>
+                  <dt className="mu">Provinsi dengan deteksi hotspot</dt>
+                  <dd>
+                    {formatNumber(summary.active_provinces)}
+                    <span className="kpi__unit">dari {formatNumber(meta.provinces.length)}</span>
+                  </dd>
                 </div>
               )}
             </dl>

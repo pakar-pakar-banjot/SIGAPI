@@ -25,7 +25,8 @@ export default function TimelineChart({ points, granularity, max: sharedMax }: P
   const max = niceMax(sharedMax ?? Math.max(0, ...points.map((p) => p.count ?? 0)));
   const band = PLOT_W / Math.max(points.length, 1);
   const barWidth = Math.max(band * 0.7, 0.5);
-  const radius = barWidth / 2;
+  // Sudut batang kecil (bukan kapsul): batang pendek tetap balok, bukan lingkaran.
+  const corner = (height: number) => Math.min(3, barWidth / 2, height / 2);
   const x = (index: number) => MARGIN.left + index * band + (band - barWidth) / 2;
   const y = (value: number) => MARGIN.top + PLOT_H - (value / max) * PLOT_H;
   const ticks = [0, max / 2, max];
@@ -78,7 +79,7 @@ export default function TimelineChart({ points, granularity, max: sharedMax }: P
               y={MARGIN.top}
               width={barWidth}
               height={PLOT_H}
-              rx={radius}
+              rx={corner(PLOT_H)}
             />
           ) : (
             point.count > 0 && (
@@ -92,7 +93,7 @@ export default function TimelineChart({ points, granularity, max: sharedMax }: P
                 y={y(point.count)}
                 width={barWidth}
                 height={Math.max(MARGIN.top + PLOT_H - y(point.count), 1)}
-                rx={radius}
+                rx={corner(Math.max(MARGIN.top + PLOT_H - y(point.count), 1))}
               />
             )
           )}
