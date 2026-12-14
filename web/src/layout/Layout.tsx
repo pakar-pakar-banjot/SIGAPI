@@ -83,7 +83,7 @@ export default function Layout() {
       <header className="app__header">
         <div className="brand">
           <h1>SIGAPI</h1>
-          <p className="brand__tagline">Sistem Informasi Geospasial Titip API</p>
+          <p className="brand__tagline">Sistem Informasi Geospasial Titik Api</p>
         </div>
         <nav aria-label="Halaman">
           <NavLink to="/" end>
