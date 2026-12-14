@@ -82,8 +82,15 @@ export default function Layout() {
       <SkipLink />
       <header className="app__header">
         <div className="brand">
-          <h1>SIGAPI</h1>
-          <p className="brand__tagline">Sistem Informasi Geospasial Titik Api</p>
+          <span className="brand__mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff">
+              <path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" />
+            </svg>
+          </span>
+          <div>
+            <h1>SIGAPI</h1>
+            <p className="brand__tagline">Sistem Informasi Geospasial Titik Api</p>
+          </div>
         </div>
         <nav aria-label="Halaman">
           <NavLink to="/" end>
