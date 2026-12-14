@@ -110,9 +110,8 @@ def connect_cassandra(env: Mapping[str, str] | None = None) -> Iterator[Cassandr
             sink = CassandraSink(
                 CassandraWriter(session), AggregateBuilder(session), RunLogStore(session)
             )
-        except (
-            Exception
-        ) as exc:  # no host, unknown keyspace, or unmigrated schema: stop before any request
+        except Exception as exc:
+            # No host, unknown keyspace, or unmigrated schema: stop before any request.
             raise ConfigError(
                 f"Cassandra not usable at {','.join(hosts)}:{port} keyspace {keyspace}: "
                 f"{type(exc).__name__}"

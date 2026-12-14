@@ -293,11 +293,24 @@ class RawZone:
     def poll_files(self, source_id: str, start: date, days: int) -> list[tuple[datetime, Path]]:
         """Stored poll files of one window, oldest first, ordered by the fetch time in the file name (the order
         the offline replay uses, 03-etl-spec §4)."""
-        return [
-            (fetched_at, path)
-            for fetched_at, file_start, file_days, path in self.all_poll_files(source_id)
-            if file_start == start and file_days == days
-        ]
+        folder = self._source_dir(source_id) / POLL_DIR
+        if not folder.is_dir():
+            return []
+        start_text = start.isoformat()
+        found = []
+        for path in folder.iterdir():
+            if not path.is_file():
+                continue
+            match = _POLL_NAME.fullmatch(path.name)
+            if not match or match[1] != start_text or int(match[2]) != days:
+                continue
+            try:
+                fetched_at = datetime.strptime(match[3], _POLL_STAMP).replace(tzinfo=UTC)
+            except ValueError as exc:
+                log.warning("ignoring poll file with invalid name %s (%s)", path.name, exc)
+                continue
+            found.append((fetched_at, path))
+        return sorted(found)
 
     def all_poll_files(self, source_id: str) -> list[tuple[datetime, date, int, Path]]:
         """Every stored poll file of a source as ``(fetched_at, DATE, N, path)``, oldest fetch first."""

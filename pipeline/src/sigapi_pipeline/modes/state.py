@@ -10,6 +10,7 @@ import threading
 import time
 from datetime import date, datetime
 from pathlib import Path
+from typing import Literal
 
 from sigapi_pipeline.raw_zone import write_atomic
 from sigapi_pipeline.runlog import append_jsonl, read_jsonl
@@ -58,13 +59,17 @@ class BackfillLock:
         self._owner_bytes: bytes | None = None
         self.warnings: tuple[str, ...] = ()
 
-    def _owns_lock(self) -> bool:
+    def _ownership(self) -> Literal["owned", "lost", "error"]:
         if self._owner_bytes is None:
-            return False
+            return "lost"
         try:
-            return self.path.read_bytes() == self._owner_bytes
-        except OSError:
-            return False
+            content = self.path.read_bytes()
+        except FileNotFoundError:
+            return "lost"
+        except OSError as exc:
+            log.warning("backfill lock could not be read: %s", exc)
+            return "error"
+        return "owned" if content == self._owner_bytes else "lost"
 
     def __enter__(self) -> "BackfillLock":
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -102,15 +107,18 @@ class BackfillLock:
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout=5)
-        if self._owns_lock():
+        if self._ownership() == "owned":
             self.path.unlink(missing_ok=True)
         self._owner_bytes = None
 
     def _keep_fresh(self) -> None:
         while not self._stop.wait(self._refresh):
-            if not self._owns_lock():
+            status = self._ownership()
+            if status == "lost":
                 log.warning("backfill lock is no longer owned by this process; stopping renewal")
                 return
+            if status == "error":
+                continue
             try:
                 os.utime(self.path)
             except OSError as exc:

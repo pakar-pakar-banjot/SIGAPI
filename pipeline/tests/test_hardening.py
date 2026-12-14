@@ -12,11 +12,13 @@ Covers critical/high/medium issues found during post-freeze triage of ``pipeline
 
 import json
 import logging
+import os
 import sys
 import time
 import types
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 from sigapi_pipeline import missing_data
@@ -373,6 +375,31 @@ def test_backfill_lock_renewal_stops_when_ownership_lost(tmp_path, caplog):
     assert lock_path.read_bytes() == other_owner
 
 
+def test_backfill_lock_retries_renewal_after_transient_read_error(tmp_path, monkeypatch, caplog):
+    data_dir = tmp_path / "data"
+    real_read_bytes = Path.read_bytes
+    failures_left = [1]
+
+    def flaky_read_bytes(self):
+        if self.name == "backfill.lock" and failures_left[0] > 0:
+            failures_left[0] -= 1
+            raise PermissionError("temporary lock file contention")
+        return real_read_bytes(self)
+
+    monkeypatch.setattr(Path, "read_bytes", flaky_read_bytes)
+
+    with caplog.at_level(logging.WARNING):
+        with BackfillLock(data_dir, refresh_seconds=0.01) as lock:
+            os.utime(lock.path, (0, 0))
+            deadline = time.monotonic() + 5
+            while lock.path.stat().st_mtime == 0 and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert lock.path.stat().st_mtime > 0
+            assert lock._thread.is_alive()
+    assert "could not be read" in caplog.text
+    assert "no longer owned" not in caplog.text
+
+
 @pytest.mark.parametrize(
     "payload",
     [
@@ -442,6 +469,14 @@ def test_poll_files_ignores_invalid_dates_days_and_subdirectories(tmp_path, capl
         found = raw_zone.all_poll_files(N20_NRT)
     assert [(s, d, p) for _t, s, d, p in found] == [(date(2026, 12, 9), 2, good_path)]
     assert "ignoring poll file with invalid name" in caplog.text
+
+    caplog.clear()
+    with caplog.at_level(logging.WARNING):
+        window_found = raw_zone.poll_files(N20_NRT, date(2026, 12, 9), 2)
+    assert [p for _t, p in window_found] == [good_path]
+    # Unrelated invalid windows (2026-02-30, 9d) must not trigger repeated warnings in poll_files.
+    assert "2026-02-30" not in caplog.text
+    assert "_9d_" not in caplog.text
 
 
 # --- 6. missing_data, mapkey_status, and UTC default range -------------------------------------------------
