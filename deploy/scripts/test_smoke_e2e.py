@@ -135,13 +135,20 @@ class ServicesTest(unittest.TestCase):
         for r in (
             {"Service": "cassandra", "State": "running", "Health": "healthy"},
             {"Service": "db-init", "State": "exited", "Health": "", "ExitCode": 0},
+            {"Service": "db-bootstrap", "State": "exited", "Health": "", "ExitCode": 0},
             {"Service": "api", "State": "running", "Health": "healthy"},
             {"Service": "web", "State": "running", "Health": "healthy"},
         )
     )
 
     def test_parses_ndjson_and_array(self) -> None:
-        want = {"cassandra": "healthy", "db-init": "exited(0)", "api": "healthy", "web": "healthy"}
+        want = {
+            "cassandra": "healthy",
+            "db-init": "exited(0)",
+            "db-bootstrap": "exited(0)",
+            "api": "healthy",
+            "web": "healthy",
+        }
         self.assertEqual(smoke.service_states(self.PS_LINES), want)
         array = json.dumps([json.loads(x) for x in self.PS_LINES.splitlines()])
         self.assertEqual(smoke.service_states(array), want)
@@ -158,7 +165,7 @@ class ServicesTest(unittest.TestCase):
         rep = smoke.Report()
         with contextlib.redirect_stdout(io.StringIO()):
             smoke.check_services(rep, {})
-        self.assertEqual(rep.failures, 4)
+        self.assertEqual(rep.failures, len(smoke.EXPECTED_STATE))
 
 
 class GuardTest(unittest.TestCase):

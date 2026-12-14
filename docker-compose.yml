@@ -7,8 +7,8 @@
 # Konfigurasi hanya lewat environment variable (NFR-32, ADR-002); semua punya
 # default aman untuk dev sehingga `.env` boleh hanya berisi FIRMS_MAP_KEY.
 # Port host hanya terikat ke 127.0.0.1 (NFR-21). Tag image eksplisit (NFR-30).
-# Override cloud (proxy HTTPS, tanpa port selain 80/443) menyusul di
-# docker-compose.cloud.yml (C-P3-003 / Fase 7).
+# Override cloud (proxy HTTPS, tanpa port selain 80/443): docker-compose.cloud.yml
+# (C-P7-002, runbook docs/08-delivery/api-deploy.md).
 
 name: nusafire
 
@@ -37,14 +37,36 @@ services:
     entrypoint: ["cqlsh", "cassandra", "9042", "-f", "/init/init-dev-keyspace.cql"]
     restart: "no"
 
-  api:
-    # API FastAPI (api/Dockerfile, Linux: cassandra-driver tidak bisa terhubung di Windows + Py 3.13).
-    # Endpoint data membaca Cassandra lewat repository C-P6-007 (LOCAL_ONE). Tabel skema v1 harus sudah
-    # dimigrasi (db/scripts/migrate.sh, B-P5-001); /ready hanya mengecek koneksi.
+  db-bootstrap:
+    # Satu kali jalan (C-P7-005): migrasi skema v1 (db/migrations, milik R2, idempoten) + seed 38 PROVINCE
+    # dan SYSTEM.boundary_version (RunLogStore milik R2) ke CASSANDRA_KEYSPACE, lalu keluar 0. Keyspace yang
+    # belum ada dilewati. Memakai image api (cassandra-driver sudah terpasang); paket sigapi_db dari db/src.
     build: ./api
     image: sigapi-api:dev
     depends_on:
       db-init:
+        condition: service_completed_successfully
+    environment:
+      CASSANDRA_HOSTS: ${CASSANDRA_HOSTS:-cassandra}
+      CASSANDRA_PORT: "9042"
+      CASSANDRA_KEYSPACE: ${CASSANDRA_KEYSPACE:-nusafire_dev}
+      PYTHONPATH: /db/src
+      MIGRATIONS_DIR: /db/migrations
+    volumes:
+      - ./db/migrations:/db/migrations:ro
+      - ./db/src:/db/src:ro
+      - ./deploy/scripts/db_bootstrap.py:/bootstrap/db_bootstrap.py:ro
+    command: ["python", "/bootstrap/db_bootstrap.py"]
+    restart: "no"
+
+  api:
+    # API FastAPI (api/Dockerfile, Linux: cassandra-driver tidak bisa terhubung di Windows + Py 3.13).
+    # Endpoint data membaca Cassandra lewat repository C-P6-007 (LOCAL_ONE). Skema v1 dan metadata
+    # PROVINCE/SYSTEM disiapkan db-bootstrap; /ready hanya mengecek koneksi.
+    build: ./api
+    image: sigapi-api:dev
+    depends_on:
+      db-bootstrap:
         condition: service_completed_successfully
     environment:
       CASSANDRA_HOSTS: ${CASSANDRA_HOSTS:-cassandra}

@@ -1,0 +1,66 @@
+# SIGAPI — override cloud (C-P7-002, ADR-003 §1, ADR-004). Dipakai BERSAMA docker-compose.yml:
+#
+#   python3 deploy/scripts/check_env.py --require-firms
+#   docker compose -f docker-compose.yml -f docker-compose.cloud.yml up -d --build --wait
+#
+# Yang berbeda dari lokal HANYA (ADR-002 butir 2):
+#   - proxy Caddy (HTTPS otomatis, HTTP → HTTPS) yang menyajikan build produksi web/ dan meneruskan
+#     /api/*, /health, /ready ke api; satu-satunya service dengan port host (80, 443);
+#   - `ports: !reset []` untuk cassandra dan api: tanpa port host (SEC-02, NFR-21);
+#   - server dev Vite (`web`) dimatikan lewat profil `local-dev`;
+#   - profil memori aplikasi Cassandra 2G/4g (NFR-34) dan `restart: unless-stopped`.
+# Image api dan cassandra sama dengan lokal (NFR-32). Butuh Docker Compose >= 2.24 (`!reset`).
+
+services:
+  cassandra:
+    ports: !reset []
+    environment:
+      MAX_HEAP_SIZE: ${CASSANDRA_MAX_HEAP:-2G}
+    mem_limit: ${CASSANDRA_MEM_LIMIT:-4g}
+    restart: unless-stopped
+
+  api:
+    ports: !reset []
+    environment:
+      # Web dan API satu origin di belakang proxy; CORS hanya untuk origin HTTPS situs ini (SEC-09).
+      # Sengaja tidak membaca API_CORS_ORIGINS dari .env (nilai dev localhost tidak boleh terbawa).
+      API_CORS_ORIGINS: https://${SITE_DOMAIN:-localhost}
+    restart: unless-stopped
+
+  web:
+    # Server dev Vite tidak dipakai di cloud; web disajikan sebagai berkas statis oleh proxy.
+    profiles: ["local-dev"]
+    ports: !reset []
+
+  proxy:
+    build:
+      context: ./web
+      dockerfile: ../deploy/cloud/proxy.Dockerfile
+      additional_contexts:
+        cloud: ./deploy/cloud
+    image: sigapi-proxy:cloud
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      # Nama DNS publik VM (mis. label DNS Azure <label>.southeastasia.cloudapp.azure.com).
+      # `localhost` = uji lokal dengan sertifikat internal Caddy (bukan Let's Encrypt).
+      SITE_DOMAIN: ${SITE_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    healthcheck:
+      # Admin API Caddy hanya terikat ke localhost di dalam container (tidak dipublikasikan).
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+volumes:
+  caddy_data:
+  caddy_config:
