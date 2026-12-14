@@ -29,14 +29,14 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 | Bagian | P1 | P2 | P3 | P4 | P5 | P6 | P7 | P8 | Semua |
 |---|---|---|---|---|---|---|---|---|---|
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 10 / 10 / 10 | · | 4 / 4 / 4 | 0 / 0 / 2 | **29 / 29 / 31** |
-| Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 2 / 2 | 7 / 7 / 7 | · | 0 / 2 / 4 | 0 / 0 / 1 | **14 / 17 / 20** |
+| Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 2 / 2 | 7 / 7 / 7 | · | 0 / 3 / 4 | 0 / 0 / 1 | **14 / 18 / 20** |
 | Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 4 / 4 / 5 | 2 / 2 / 2 | **24 / 24 / 25** |
 | Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 3 / 3 / 3 | 0 / 0 / 3 | **20 / 20 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **7 / 7 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 11 / 13 / 18 | 2 / 2 / 10 | **94 / 97 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 11 / 14 / 18 | 2 / 2 / 10 | **94 / 98 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4, GATE-G5, GATE-G6.
-Menunggu persetujuan manusia: B-P4-002, B-P7-001, B-P7-002.
+Menunggu persetujuan manusia: B-P4-002, B-P7-001, B-P7-002, B-P7-003.
 <!-- progress:summary:end -->
 
 ## Gerbang
@@ -125,7 +125,7 @@ Menunggu persetujuan manusia: B-P4-002, B-P7-001, B-P7-002.
 ### P4 — Development Harness
 
 - [x] **B-P4-001** Konfigurasi Cassandra single-node untuk dev · R2 · bukti: db/docker/, db/scripts/, db/README.md; wait-for-cassandra.sh exit 0 (63s), Heap 1024.00 MB, cqlsh describe keyspaces OK (2026-11-26) · disetujui: Zita (R3), 2026-11-29, approve PR #21 di GitHub
-- [x] **B-P4-002** Smoke test 3 node di laptop (dokumen 07 §4) (Should) · R2 · bukti: branch `b/B-P4-002-three-node-smoke-test` (2026-12-14, dikerjakan Lanang/R1 atas delegasi Abi Funn/R2): `experiments/env-3node/docker-compose.3node.yml` + `SMOKE.md`; WSL2 8,73 GiB / 6 CPU; startup berurutan 3 node `cassandra:5.0.9` 288,5s → 3/3 `UN`; beban tulis sampel 610s (>10 mnt, 3.040 baris, RF=3 `LOCAL_QUORUM`), puncak memori 4,51 GiB (sisa 4,22 GiB ≥ 1 GB), `RestartCount=0`, `OOMKilled=false`; stop `cassandra-3` (`DN`) → start pulih 3/3 `UN` dalam 29,8s; 4 `WriteTimeout` sementara dicatat untuk `B-P7-003` · disetujui: —
+- [x] **B-P4-002** Smoke test 3 node di laptop (dokumen 07 §4) (Should) · R2 · bukti: branch `b/B-P4-002-three-node-smoke-test` (2026-12-14, dikerjakan Lanang/R1 atas delegasi Abi Funn/R2): `experiments/env-3node/docker-compose.3node.yml` + `SMOKE.md`; WSL2 8,73 GiB / 6 CPU; startup berurutan 3 node `cassandra:5.0.9` 288,5s → 3/3 `UN`; beban tulis sampel 610s (>10 mnt, 3.040 baris, RF=3 `LOCAL_QUORUM`), puncak memori 4,51 GiB (sisa 4,22 GiB ≥ 1 GB), `RestartCount=0`, `OOMKilled=false`; stop `cassandra-3` (`DN`) → start pulih 3/3 `UN` dalam 29,8s; 4 `WriteTimeout` sementara dicatat untuk `B-P7-003` · disetujui: Lanang (R1), 2026-12-14, sesi Claude Code; dicatat Abi Funn (R2)
 
 ### P5 — ETL & Cassandra Implementation
 
@@ -141,7 +141,7 @@ Menunggu persetujuan manusia: B-P4-002, B-P7-001, B-P7-002.
 
 - [x] **B-P7-001** Eksekusi eksperimen bucketing (Must) · R2 · bukti: PR #130: harness `experiments/exp_a_partition/` + eksekusi penuh Eksperimen A di `cassandra:5.0.9` (`experiments/results/exp_a/20261214T102304Z/`: 142.033 baris [Kalteng `2026-10` 141.914 + Jambi `2024-02` 119], kesetaraan V1=V2=V3 PASS pada `peak_1d`=13.217/`peak_7d`=44.217/`typical_7d`=33, partisi maks V1 4,64 MiB / V2 59,59 MiB / V3 6,68 MiB, 5 repetisi × 200 kueri = 9.000 pengukuran di `raw_latencies.csv` + `summary.json`), 10/10 unit test lulus, 2026-12-14 · disetujui: —
 - [x] **B-P7-002** Laporan eksperimen · R2 · bukti: `experiments/bucketing/REPORT.md` (analisis H1–H3, tabel ukuran partisi & latensi p50/p95/p99/mean/stdev dari `experiments/results/exp_a/20261214T102304Z/`, catatan outlier 58,4 s & rekomendasi mempertahankan V1 untuk HD-26); dimulai atas izin eksplisit Abi Funn (R2, 2026-12-14) · disetujui: —
-- [ ] **B-P7-003** Eksperimen replikasi/konsistensi/failure 3 node (Should) (Should) · R2 · bukti: — · disetujui: —
+- [x] **B-P7-003** Eksperimen replikasi/konsistensi/failure 3 node (Should) (Should) · R2 · bukti: `experiments/replication/REPORT.md` + artefak `experiments/results/exp_b/20261214T163547Z/` (run final) dan `…T163415Z/` (run 1), 2026-12-14, klaster 3 node `cassandra:5.0.9` RF=3 di Docker (R2); H4 terbukti (1.800 operasi LOCAL_ONE/LOCAL_QUORUM saat `cassandra-3` mati, 0 gagal, kedua run); H5 terbukti sebagian (p50 LOCAL_QUORUM > LOCAL_ONE di semua perbandingan; p95 tulis tidak konsisten antar-run; 300+300 baris S2 terbaca utuh di LOCAL_QUORUM dan ALL); H6 terbukti (40/40 ALL gagal, `NoHostAvailable(Unavailable)`); pemulihan 9,8 s dan 13,5 s; 0 restart/OOM; sisa memori Docker ±0,8 GiB (< 1 GB spek 07 saat stack dev ikut jalan); 15 unit test `experiments/exp_b_replication`; dimulai atas izin R2 dan persetujuan B-P4-002 (Lanang, 2026-12-14; PR persetujuan belum di `main`) · disetujui: —
 - [ ] **B-P7-004** Hardening & perbaikan bug DB (time-box) · R2 · bukti: berjalan (2026-12-14), PR #144 branch `b/B-P7-004-db-hardening`: triase 11 sumber di `db/README.md` §8 (0 bug kritis terbuka yang terdokumentasi, `ASSUMPTION`; butir 2 tombstone `dq_flags` dan butir 3 duplikasi writer/runlog terbuka sebagai non-kritis, menunggu klasifikasi tim); retry tulis berbackoff untuk semua tulis idempoten di `writer.py`/`aggregates.py`/`runlog.py` (mitigasi insiden B-P5-006 §4.2) + 4 test pelindung; `uv run --locked pytest -q` di `db/`: 38 passed, 14 skipped (integrasi Cassandra tidak dijalankan lokal); belum `[x]` karena daftar bug resmi tidak ada di repo dan retry belum diuji dengan timeout nyata · disetujui: —
 
 ### P8 — Documentation & Final Delivery
