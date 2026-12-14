@@ -24,7 +24,7 @@ STALE = "MISSING_DATA_STALE"
 # Satellite names of the table -> satellite code of the source files.
 SATELLITE_NAMES = {"NOAA-20 (VIIRS)": "N20", "NOAA-21 (VIIRS)": "N21"}
 
-_CELL = re.compile(r"<td>(.*?)</td>", re.DOTALL)
+_CELL = re.compile(r"<td\b[^>]*>(.*?)</td>", re.IGNORECASE | re.DOTALL)
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 log = logging.getLogger(__name__)

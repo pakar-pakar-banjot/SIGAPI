@@ -192,7 +192,13 @@ class FirmsAdapter:
                 f"mapkey_status HTTP {response.status}: {self._snippet(response.body)}",
             )
         try:
-            return int(json.loads(response.body)["current_transactions"])
+            raw_value = json.loads(response.body)["current_transactions"]
+            if isinstance(raw_value, bool):
+                raise TypeError("boolean is not a transaction count")
+            value = int(raw_value)
+            if value < 0:
+                raise ValueError("negative transaction count")
+            return value
         except (ValueError, KeyError, TypeError):
             raise _AttemptFailed(
                 "FIRMS_ERROR", f"mapkey_status unreadable: {self._snippet(response.body)}"

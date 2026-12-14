@@ -54,7 +54,23 @@ def source_status(run: dict, previous: dict | None) -> dict:
     """`upsert_source_status` record after ``run`` (§8). ``previous`` is the stored status of the source."""
     previous = previous or {}
     failed = run["status"] == "FAILED"
-    failures = previous.get("consecutive_failures", 0) + 1 if failed else 0
+    raw_failures = previous.get("consecutive_failures")
+    prev_failures = (
+        raw_failures
+        if isinstance(raw_failures, int)
+        and not isinstance(raw_failures, bool)
+        and raw_failures >= 0
+        else 0
+    )
+    failures = prev_failures + 1 if failed else 0
+    # A FAILED run (e.g. S7 WRITER_ERROR or S6 ACCOUNTING_MISMATCH) must never advance
+    # latest_acq_datetime_utc: its detections may not have reached Cassandra, and the store
+    # updates this timestamp monotonically (B-P5-004).
+    latest_acq = (
+        previous.get("latest_acq_datetime_utc")
+        if failed
+        else (run["latest_acq_datetime_utc"] or previous.get("latest_acq_datetime_utc"))
+    )
     return {
         "source_id": run["source_id"],
         "last_poll_at_utc": run["started_at_utc"],
@@ -64,7 +80,7 @@ def source_status(run: dict, previous: dict | None) -> dict:
         "consecutive_failures": failures,
         "state": "degraded" if failures >= DEGRADED_AFTER else "ok",
         # The store never moves this value backwards (B-P5-004).
-        "latest_acq_datetime_utc": run["latest_acq_datetime_utc"],
+        "latest_acq_datetime_utc": latest_acq,
     }
 
 
