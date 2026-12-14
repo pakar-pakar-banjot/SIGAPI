@@ -159,6 +159,25 @@ class MemorySink:
                 raise ValueError("only INSIDE events may be written")
             self.events[event["detection_id"]] = dict(event)
 
+    def delete_events_for_source_date(
+        self, satellite, source_acq_date_utc, *, processing_level=None
+    ) -> int:
+        day = (
+            source_acq_date_utc.isoformat()
+            if hasattr(source_acq_date_utc, "isoformat")
+            else str(source_acq_date_utc)
+        )
+        victims = [
+            det_id
+            for det_id, ev in self.events.items()
+            if ev["satellite"] == satellite
+            and ev["source_acq_date_utc"] == day
+            and (processing_level is None or ev["processing_level"] == processing_level)
+        ]
+        for det_id in victims:
+            del self.events[det_id]
+        return len(victims)
+
     def recompute_aggregates(self, satellite, local_dates) -> None:
         dates = {day.isoformat() for day in local_dates}
         for key in [k for k in self.aggregates if k[0] == satellite and k[1] in dates]:

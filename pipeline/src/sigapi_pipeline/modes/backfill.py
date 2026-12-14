@@ -1,9 +1,13 @@
-"""Backfill and offline poll replay (03-etl-spec §4; ETL-01, ETL-02, ETL-09), and the command line.
+"""Backfill, offline poll replay, NRT->SP reconcile, and the command line (03-etl-spec §4, §5, §13).
 
     python -m sigapi_pipeline backfill [--satellite N20|N21|all] [--from D] [--to D] [--force]
     python -m sigapi_pipeline replay-poll [--satellite N20|N21|all] [--from D] [--to D]
     python -m sigapi_pipeline poll [--once]
+<<<<<<< Updated upstream
     python -m sigapi_pipeline dq-report [--data-dir DIR] [--run-id ID] [--last N] [--output PATH|-]
+=======
+    python -m sigapi_pipeline reconcile --satellite N20|N21 --from D --to D [--new-sp-end D] [--confirm-delete-nrt]
+>>>>>>> Stashed changes
 
 Backfill works through fixed 5-day units, N20 first. A unit that succeeded is skipped on the next start, so an
 interrupted backfill is continued by running the same command again; ``--force`` ignores the checkpoint.
@@ -27,6 +31,7 @@ from sigapi_pipeline import dedup, missing_data, region
 from sigapi_pipeline.canonical_event import SOURCES
 from sigapi_pipeline.config import Config, ConfigError, load_config
 from sigapi_pipeline.modes.incremental import Poller
+from sigapi_pipeline.modes.reconcile import run_reconcile
 from sigapi_pipeline.modes.state import (
     BackfillLock,
     BoundaryVersionChanged,
@@ -255,6 +260,26 @@ def build_parser() -> argparse.ArgumentParser:
         help="generate a Markdown data quality report from run log and rejected records",
     )
     add_report_arguments(dq_report)
+    reconcile = commands.add_parser(
+        "reconcile",
+        help="replace NRT detections with SP for a UTC date range (dry-run unless --confirm-delete-nrt)",
+    )
+    reconcile.add_argument("--satellite", choices=SATELLITES, required=True)
+    reconcile.add_argument(
+        "--from", dest="first", type=_iso_date, required=True, help="first UTC date"
+    )
+    reconcile.add_argument("--to", dest="last", type=_iso_date, required=True, help="last UTC date")
+    reconcile.add_argument(
+        "--new-sp-end",
+        dest="new_sp_end",
+        type=_iso_date,
+        help="new SP_END_DATE_<SAT> to record after success (default: max(current SP_END, --to))",
+    )
+    reconcile.add_argument(
+        "--confirm-delete-nrt",
+        action="store_true",
+        help="execute destructive NRT deletion and SP replacement (requires HD-27 approval)",
+    )
     return parser
 
 
@@ -296,6 +321,21 @@ def run_command(
             sleep=sleep,
         )
         return poller.run(once=args.once, monotonic=monotonic)
+    if args.command == "reconcile":
+        exit_code, _summary = run_reconcile(
+            config,
+            satellite=args.satellite,
+            first=args.first,
+            last=args.last,
+            new_sp_end=args.new_sp_end,
+            confirm_delete_nrt=args.confirm_delete_nrt,
+            connect=connect,
+            transport=transport,
+            boundaries=boundaries or _load_boundaries,
+            now=now,
+            sleep=sleep,
+        )
+        return exit_code
     satellites = SATELLITES if args.satellite == "all" else (args.satellite,)
     first, last = date_range(args.command, args.first, args.last, now().astimezone(UTC).date())
     if boundaries is None:
