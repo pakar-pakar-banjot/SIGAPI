@@ -203,7 +203,7 @@ export default function StatusPage() {
     <section className="page page--scroll" aria-labelledby="page-status">
       <h2 id="page-status">Status pipeline</h2>
       <div className="overview">
-        <p className="status-note">{LATENCY_NOTE}</p>
+        <p className="status-note page__lead">{LATENCY_NOTE}</p>
         <fieldset className="status-filter">
           <legend>Filter run</legend>
           <label>

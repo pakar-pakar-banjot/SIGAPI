@@ -5,14 +5,24 @@
  */
 
 /* ---------- token ---------- */
+/* Plus Jakarta Sans (SIL OFL, lihat assets/fonts/OFL.txt), subset latin, satu berkas variabel. */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./assets/fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+}
+
 :root {
-  --bg: #f8f1e9;
-  --bg-soft: #fdf8f2;
+  --bg: #f3f1ee;
+  --bg-soft: #faf7f3;
   --surface: #fffdfa;
-  --border: #eadccb;
+  --border: #e7e1d7;
   --border-strong: #d9c4ac;
-  --text: #3b2f2a;
-  --text-muted: #6f5f55;
+  --ink: #1b1210;
+  --text: #1b1210;
+  --text-muted: #6e6259;
   --accent: #c2410c;
   --accent-strong: #9a3412;
   --accent-deep: #7c2d12;
@@ -23,13 +33,16 @@
   --control-border: #8a7566;
   --danger: #b91c1c;
   --danger-soft: #fef2f2;
-  --radius: 0.75rem;
-  --radius-sm: 0.5rem;
-  --shadow: 0 1px 2px rgb(124 45 18 / 8%), 0 4px 14px rgb(124 45 18 / 6%);
+  --radius: 1.5rem;
+  --radius-sm: 0.875rem;
+  --shadow: 0 8px 30px rgb(60 20 5 / 8%);
+  --glass: rgb(255 255 255 / 90%);
+  --band: 27rem;
   --content-width: 86rem;
   --sidebar: 17.5rem;
   --header-h: 4.9rem;
   font-family:
+    'Plus Jakarta Sans',
     Inter,
     'Segoe UI',
     system-ui,
@@ -56,6 +69,12 @@ body {
 body {
   background: var(--bg);
   color: var(--text);
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.01em;
 }
 
 h1,
@@ -93,6 +112,14 @@ a:hover {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  /* Pita gradien hangat di bagian atas halaman, memudar ke latar netral. */
+  background:
+    linear-gradient(180deg, rgb(243 241 238 / 0%) 20rem, var(--bg) var(--band)) 0 0 / 100%
+      var(--band) no-repeat,
+    radial-gradient(55% 62% at 90% 60%, #ffb27d 0%, rgb(255 178 125 / 0%) 70%) 0 0 / 100%
+      var(--band) no-repeat,
+    linear-gradient(115deg, #2e0d06 0%, #842008 45%, #c8441a 100%) 0 0 / 100% var(--band) no-repeat,
+    var(--bg);
 }
 
 .app__header {
@@ -116,43 +143,73 @@ a:hover {
   box-shadow: 0 2px 10px rgb(124 45 18 / 25%);
 }
 
+/* Logo: pil putih dengan ikon api. */
+.brand {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.375rem 1.5rem 0.375rem 0.375rem;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.brand__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  background: linear-gradient(145deg, #ff8a5b, #c93a12);
+}
+
 .brand h1 {
   margin: 0;
-  font-size: 1.5rem;
-  letter-spacing: 0.08em;
+  font-size: 1.25rem;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  color: var(--ink);
 }
 
 .brand__tagline {
   margin: 0;
-  font-size: 0.8125rem;
-  color: #fff7ed;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
 .app__header nav {
   display: flex;
   gap: 0.25rem;
+  padding: 0.375rem;
+  border-radius: 999px;
+  background: #fff;
 }
 
 .app__header nav a {
-  padding: 0.4rem 0.9rem;
+  padding: 0.5rem 1.25rem;
   border-radius: 999px;
-  color: #fff;
+  color: #4a443c;
   text-decoration: none;
   font-weight: 500;
 }
 
 .app__header nav a:hover {
-  background: rgb(255 255 255 / 16%);
+  background: var(--accent-soft);
 }
 
 .app__header nav a[aria-current='page'] {
-  background: #fff;
-  color: var(--accent-deep);
-  font-weight: 700;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
 }
 
 .app__header :focus-visible {
-  outline-color: #fff;
+  outline-color: var(--ink);
+}
+
+.app__header .brand :focus-visible {
+  outline-color: var(--focus);
 }
 
 /* Badan halaman: filter di kiri (layar lebar), konten di kanan. */
@@ -222,17 +279,31 @@ a:hover {
 }
 
 .page > h2 {
-  margin: 1rem 0 0;
-  font-size: 1.375rem;
-  color: var(--accent-deep);
+  margin: 1.5rem 0 0;
+  font-size: 2.25rem;
+  line-height: 1.1;
+  color: #fff;
+}
+
+/* Kalimat pengantar di bawah judul halaman (di atas pita gradien). */
+.page > .page__lead,
+.overview > .page__lead {
+  max-width: 42rem;
+  margin: 0;
+  color: #ffe7da;
 }
 
 /* ---------- kesegaran (SH-3) ---------- */
 /* Kesegaran data (SH-3): satu chip per satelit; warna hanya tambahan, ikon dan teks selalu ada. */
 .freshness {
-  padding: 0.625rem max(1rem, calc((100% - var(--content-width)) / 2));
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  width: min(calc(100% - 2rem), var(--content-width));
+  margin: 1rem auto 0;
+  padding: 0.75rem 1.25rem;
+  background: var(--glass);
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
 }
 
 .freshness p {
@@ -319,11 +390,12 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 0.875rem;
-  padding: 1rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  padding: 1.25rem;
+  background: var(--glass);
+  border: 1px solid rgb(255 255 255 / 70%);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
 }
 
 .filter-bar::before {
@@ -357,9 +429,20 @@ a:hover {
   flex-wrap: wrap;
   gap: 0.25rem 0.875rem;
   margin: 0;
-  padding: 0.25rem 0.75rem 0.5rem;
+  padding: 0.25rem 0.875rem 0.625rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+}
+
+/* Tombol "Atur ulang": pil gelap seperti desain. */
+.filter-bar button {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.filter-bar button:hover:not(:disabled) {
+  background: var(--accent-deep);
 }
 
 .filter-bar legend {
@@ -387,10 +470,10 @@ a:hover {
 
 input[type='date'],
 select {
-  min-height: 2.25rem;
-  padding: 0.25rem 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.875rem;
   border: 1px solid var(--control-border);
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   background: #fff;
   color: var(--text);
   font: inherit;
@@ -409,9 +492,9 @@ button {
   align-items: center;
   justify-content: center;
   min-height: 2.5rem;
-  padding: 0.4rem 1rem;
+  padding: 0.4rem 1.25rem;
   border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   background: #fff;
   color: var(--accent-strong);
   font: inherit;
@@ -495,16 +578,17 @@ button:disabled {
 }
 
 .panel {
-  padding: 1rem 1.125rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  padding: 1.25rem 1.375rem;
+  background: var(--glass);
+  border: 1px solid rgb(255 255 255 / 70%);
+  backdrop-filter: blur(18px);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
 
 .panel h3 {
   margin: 0 0 0.75rem;
-  font-size: 1rem;
+  font-size: 1.125rem;
   color: var(--accent-deep);
 }
 
@@ -534,11 +618,26 @@ button:disabled {
 }
 
 .kpi__card {
-  padding: 0.75rem 1rem;
-  background: linear-gradient(160deg, var(--accent-wash), var(--surface));
-  border: 1px solid var(--border);
-  border-top: 4px solid var(--accent-bright);
-  border-radius: var(--radius-sm);
+  padding: 1.125rem 1.375rem;
+  background: var(--glass);
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+/* Kartu pertama (total deteksi) disorot dengan gradien aksen. */
+.kpi__card:first-child {
+  background:
+    radial-gradient(90% 90% at 90% 100%, #ff9c60 0%, rgb(255 156 96 / 0%) 60%),
+    linear-gradient(145deg, #c2410c, #7a1d06);
+  border-color: transparent;
+  color: #fff;
+}
+
+.kpi__card:first-child h4,
+.kpi__card:first-child .kpi__value,
+.kpi__card:first-child .kpi__note {
+  color: #fff;
 }
 
 .kpi__card h4 {
@@ -550,9 +649,10 @@ button:disabled {
 
 .kpi__value {
   margin: 0.125rem 0;
-  font-size: 2rem;
-  font-weight: 800;
-  line-height: 1.15;
+  font-size: 2.5rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
   color: var(--accent-deep);
 }
 
@@ -780,10 +880,10 @@ button:disabled {
   gap: 1rem;
   width: fit-content;
   margin: 0;
-  padding: 0.5rem 0.875rem;
-  border: 1px solid var(--border);
+  padding: 0.625rem 1.125rem 0.875rem;
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: var(--glass);
 }
 
 .status-filter legend {
@@ -824,7 +924,7 @@ button:disabled {
 }
 
 .status-table thead th {
-  background: var(--accent-wash);
+  background: #fbf9f6;
   font-size: 0.8125rem;
   color: var(--text-muted);
 }
@@ -859,9 +959,14 @@ button:disabled {
 
 /* ---------- footer (SH-4, SH-5) ---------- */
 .site-footer {
-  padding: 1rem max(1rem, calc((100% - var(--content-width)) / 2));
-  background: var(--accent-deep);
-  color: #f9e8d8;
+  width: min(calc(100% - 2rem), var(--content-width));
+  margin: 0 auto 1.5rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--glass);
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: var(--text-muted);
   font-size: 0.8125rem;
 }
 
@@ -871,15 +976,11 @@ button:disabled {
 }
 
 .site-footer a {
-  color: #fdba74;
+  color: var(--accent);
 }
 
 .site-footer a:hover {
-  color: #fff;
-}
-
-.site-footer :focus-visible {
-  outline-color: #fff;
+  color: var(--accent-deep);
 }
 
 /* ---------- Distribusi FRP (DB-8) ---------- */
@@ -948,6 +1049,11 @@ button:disabled {
   flex-wrap: wrap;
   gap: 1rem;
   align-items: end;
+  padding: 0.75rem 1.25rem 1rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--glass);
+  box-shadow: var(--shadow);
 }
 
 .compare__warning {
