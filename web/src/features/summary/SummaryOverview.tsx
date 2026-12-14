@@ -45,22 +45,22 @@ function KpiCards({ data }: { data: Summary }) {
       </article>
       {national && (
         <article className="kpi__card">
-          <h4>Provinsi dengan deteksi</h4>
+          <h4>Provinsi dengan deteksi hotspot</h4>
           <p className="kpi__value">
             {formatNumber(data.active_provinces)} dari {formatNumber(meta.provinces.length)}
           </p>
         </article>
       )}
       <article className="kpi__card">
-        <h4>Deteksi di luar provinsi</h4>
+        <h4>Deteksi hotspot di luar provinsi</h4>
         {data.outside_count === null ? (
           <p className="kpi__note">Tidak berlaku untuk satu provinsi.</p>
         ) : (
           <>
             <p className="kpi__value">{formatNumber(data.outside_count)}</p>
             <p className="kpi__note">
-              Di luar poligon {formatNumber(meta.provinces.length)} provinsi; tidak ikut total
-              provinsi maupun peringkat.
+              Di luar poligon {formatNumber(meta.provinces.length)} provinsi (dihitung per tanggal
+              UTC); tidak ikut total provinsi maupun peringkat.
             </p>
           </>
         )}

@@ -6,7 +6,13 @@ import App from './App';
 import { BASEMAP_ATTRIBUTION, BASEMAP_URL, INDONESIA_CENTER } from './constants';
 import { server } from './mocks/server';
 import { metaExample } from './test/fixtures';
-import { ATTRIBUTION_FIRMS, DISCLAIMER } from './features/status/texts';
+import {
+  ATTRIBUTION_BASEMAP,
+  ATTRIBUTION_BIG,
+  ATTRIBUTION_FIRMS,
+  DISCLAIMER,
+  LATENCY_NOTE,
+} from './features/status/texts';
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
@@ -51,12 +57,44 @@ describe('kerangka aplikasi (D-P6-001)', () => {
     );
   });
 
-  it('tidak memakai kata "kebakaran" di teks antarmuka (FR-G1)', async () => {
-    const { container } = renderApp();
-    await screen.findByLabelText('Peta dasar Indonesia');
-    expect((container.textContent ?? '').replace(DISCLAIMER, '').toLowerCase()).not.toContain(
-      'kebakaran',
-    );
+  it.each(['/', '/bandingkan', '/status'])(
+    'terminologi ilmiah, disclaimer, dan atribusi lengkap di %s (D-P7-002, FR-G1/G2/G5, AC-20.3)',
+    async (route) => {
+      const { container } = renderApp(route);
+      if (route === '/') await screen.findByRole('region', { name: 'Ringkasan' });
+      else if (route === '/bandingkan')
+        await screen.findByRole('heading', { name: 'Perbandingan periode' });
+      else {
+        await screen.findByRole('heading', { name: 'Status pipeline' });
+        await screen.findByText(/Data terakhir dimuat:/);
+      }
+
+      const text = container.textContent ?? '';
+      expect(text).toContain(DISCLAIMER);
+      expect(text).toContain(LATENCY_NOTE);
+      expect(text).toContain(ATTRIBUTION_FIRMS);
+      expect(text).toContain(ATTRIBUTION_BIG);
+      expect(text).toContain(ATTRIBUTION_BASEMAP);
+      expect(text).toContain('geoservices.big.go.id');
+      expect(text).toContain('Data terakhir dimuat:');
+
+      // Kata "kebakaran" hanya boleh muncul di dalam kalimat DISCLAIMER; "real-time" hanya di LATENCY_NOTE.
+      const withoutDisclaimers = text.replaceAll(DISCLAIMER, '').replaceAll(LATENCY_NOTE, '');
+      expect(withoutDisclaimers.toLowerCase()).not.toContain('kebakaran');
+      expect(withoutDisclaimers.toLowerCase()).not.toContain('real-time');
+      expect(withoutDisclaimers.toLowerCase()).not.toContain('realtime');
+    },
+  );
+
+  it('bantuan filter confidence dan satelit sesuai AC-08.2 dan AC-09.2', async () => {
+    renderApp('/');
+    const form = await screen.findByRole('form', { name: 'Filter' });
+    expect(
+      within(form).getByText(/Kelas low tidak muncul pada malam hari di Indonesia/i),
+    ).toBeInTheDocument();
+    expect(
+      within(form).getByText(/bergantung pada jumlah lintasan satelit.*2023-03-01/i),
+    ).toBeInTheDocument();
   });
 
   it('memuat getMeta lebih dulu dan menunjukkan status memuat', async () => {
