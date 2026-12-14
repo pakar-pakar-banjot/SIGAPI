@@ -262,7 +262,13 @@ def web_url() -> str:
 def compose(project: str, *args: str, timeout: int = 900) -> subprocess.CompletedProcess:
     cmd = ["docker", "compose", "-p", project, "-f", str(ROOT / "docker-compose.yml"), *args]
     return subprocess.run(
-        cmd, cwd=ROOT, env=compose_env(), capture_output=True, text=True, timeout=timeout
+        cmd,
+        cwd=ROOT,
+        env=compose_env(),
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
     )
 
 
@@ -278,7 +284,9 @@ def seed(project: str) -> subprocess.CompletedProcess:
         "-e", "UV_PROJECT_ENVIRONMENT=/tmp/venv", "-e", "UV_CACHE_DIR=/tmp/uvcache",
         PY_IMAGE, "sh", "-c", script,
     ]  # fmt: skip
-    return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=900)
+    return subprocess.run(
+        cmd, cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=900
+    )
 
 
 def _tail(proc: subprocess.CompletedProcess, n: int = 15) -> None:
@@ -287,7 +295,15 @@ def _tail(proc: subprocess.CompletedProcess, n: int = 15) -> None:
         print(f"         {line}")
 
 
+def use_utf8_output() -> None:
+    """Konsol Windows (cp1252) tidak punya `→`/`≥`; tanpa ini skrip crash saat mencetak hasil."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--project", default=PROJECT_PREFIX, help="nama proyek Compose smoke")
     parser.add_argument("--no-up", action="store_true", help="jangan menjalankan `up`")
