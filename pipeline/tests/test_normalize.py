@@ -11,9 +11,9 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from nusafire_pipeline import canonical_event as ce
-from nusafire_pipeline.canonical_event import RowRejected
-from nusafire_pipeline.normalize import (
+from sigapi_pipeline import canonical_event as ce
+from sigapi_pipeline.canonical_event import RowRejected
+from sigapi_pipeline.normalize import (
     PROCESSING_LEVELS,
     ZONES,
     SourceProduct,
@@ -30,10 +30,10 @@ from nusafire_pipeline.normalize import (
     utc_window,
     zone_of,
 )
-from nusafire_pipeline.region import BOUNDARY_VERSION
-from nusafire_pipeline.sources.base import FetchRequest
-from nusafire_pipeline.sources.firms import BBOX_BOUNDS
-from nusafire_pipeline.validate import HEADERS, SourceRow, validate_row
+from sigapi_pipeline.region import BOUNDARY_VERSION
+from sigapi_pipeline.sources.base import FetchRequest
+from sigapi_pipeline.sources.firms import BBOX_BOUNDS
+from sigapi_pipeline.validate import HEADERS, SourceRow, validate_row
 
 GOLDEN = [
     json.loads(line)

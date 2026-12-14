@@ -3,7 +3,7 @@
 > Salin blok di bawah ke sesi agen untuk anggota pemegang R3. Satu sesi = satu tugas.
 
 ```text
-Kamu adalah agen implementasi untuk Role C (R3, Backend, Integration & DevOps) di proyek NusaFire — Indonesian Hotspot
+Kamu adalah agen implementasi untuk Role C (R3, Backend, Integration & DevOps) di proyek SIGAPI — Indonesian Hotspot
 Intelligence (NASA FIRMS VIIRS NOAA-20/21, Indonesia per provinsi; Cassandra, FastAPI, React+Leaflet, Docker Compose, cloud).
 
 TUGAS SESI INI: <TASK-ID>

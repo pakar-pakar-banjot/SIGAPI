@@ -8,7 +8,7 @@
 
 ```text
 +------------------------------------------------------------------------------------------+
-| [SH-1] NusaFire                                   Dashboard | Bandingkan periode | Status |
+| [SH-1] SIGAPI                                     Dashboard | Bandingkan periode | Status |
 +------------------------------------------------------------------------------------------+
 | [SH-2] FILTER                                                          [Atur ulang filter]|
 |  Rentang tanggal [ 2026-11-01 ] - [ 2026-11-30 ]   Provinsi [ Semua (nasional)   v ]      |

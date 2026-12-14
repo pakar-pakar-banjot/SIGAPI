@@ -21,7 +21,7 @@ from referencing.jsonschema import DRAFT202012
 
 ROOT = Path(__file__).resolve().parents[4]
 SPEC = ROOT / "docs/03-specs/api/openapi.yaml"
-URI = "urn:nusafire:openapi"
+URI = "urn:sigapi:openapi"
 METHODS = {"get", "put", "post", "delete", "patch", "options", "head", "trace"}
 
 

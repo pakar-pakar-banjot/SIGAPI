@@ -9,8 +9,8 @@ import json
 from pathlib import Path
 
 import pytest
-from nusafire_pipeline import canonical_event as ce
-from nusafire_pipeline.region import BOUNDARY_VERSION
+from sigapi_pipeline import canonical_event as ce
+from sigapi_pipeline.region import BOUNDARY_VERSION
 
 FIX = Path(__file__).parent / "fixtures"
 FIXTURE_RUN_ID = "fixture-A-P4-001"

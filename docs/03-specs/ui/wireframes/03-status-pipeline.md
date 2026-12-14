@@ -4,7 +4,7 @@
 
 ```text
 +------------------------------------------------------------------------------------------+
-| [SH-1] NusaFire                                   Dashboard | Bandingkan periode | Status |
+| [SH-1] SIGAPI                                     Dashboard | Bandingkan periode | Status |
 +------------------------------------------------------------------------------------------+
 | [ST-1] KESEGARAN DATA PER SUMBER                                                         |
 |  NOAA-20 (SP)   data terbaru: <waktu lokal> (UTC <waktu>)  umur: <n> jam  [OK|PERINGATAN|BASI|TIDAK DIKETAHUI]|

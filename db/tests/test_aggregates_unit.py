@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from nusafire_db import PROVINCE_CODES, AggregateBuilder, frp_to_bin
+from sigapi_db import PROVINCE_CODES, AggregateBuilder, frp_to_bin
 
 
 class _FakePrepared:

@@ -17,12 +17,12 @@ from typing import Any
 import pytest
 from cassandra.cluster import EXEC_PROFILE_DEFAULT, Cluster, ExecutionProfile, Session
 from cassandra.policies import DCAwareRoundRobinPolicy, TokenAwarePolicy
-from nusafire_db import AggregateBuilder, CassandraWriter
+from sigapi_db import AggregateBuilder, CassandraWriter
 
 pytestmark = pytest.mark.integration
 
 _RUN_INTEGRATION = os.environ.get("CASSANDRA_INTEGRATION") == "1"
-_TEST_KEYSPACE = "nusafire_agg_test"
+_TEST_KEYSPACE = "sigapi_agg_test"
 _MIGRATION_FILE = Path(__file__).resolve().parents[1] / "migrations" / "0001_schema_v1.cql"
 
 

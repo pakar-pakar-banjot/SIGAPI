@@ -16,14 +16,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from nusafire_db import AggregateBuilder, CassandraWriter, RunLogStore
-from nusafire_db.runlog import DEFAULT_BOUNDARY_VERSION, DEFAULT_SOURCE_METADATA, PROVINCE_METADATA
+from sigapi_db import AggregateBuilder, CassandraWriter, RunLogStore
+from sigapi_db.runlog import DEFAULT_BOUNDARY_VERSION, DEFAULT_SOURCE_METADATA, PROVINCE_METADATA
 
 if TYPE_CHECKING:
     from cassandra.cluster import Session
 
 _RUN_INTEGRATION = os.environ.get("CASSANDRA_INTEGRATION") == "1"
-_TEST_KEYSPACE = "nusafire_ap_test"
+_TEST_KEYSPACE = "sigapi_ap_test"
 _DB_ROOT = Path(__file__).resolve().parents[1]
 _MIGRATION_FILE = _DB_ROOT / "migrations" / "0001_schema_v1.cql"
 _FORBIDDEN_CLAUSE_RE = re.compile(r"\bALLOW\s+" + r"FILTERING\b", re.IGNORECASE)

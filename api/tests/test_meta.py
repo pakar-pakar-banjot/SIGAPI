@@ -6,8 +6,8 @@ import dataclasses
 import datetime as dt
 
 from fastapi.testclient import TestClient
-from nusafire_api import create_app
-from nusafire_api.repositories import CoverageRow
+from sigapi_api import create_app
+from sigapi_api.repositories import CoverageRow
 
 
 def _get(settings, probe, repo):

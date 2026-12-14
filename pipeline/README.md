@@ -1,9 +1,9 @@
-# pipeline/ — ETL NusaFire (Role A, R1)
+# pipeline/ — ETL SIGAPI (Role A, R1)
 
-Paket ETL `nusafire-pipeline` (Python 3.13, `uv`) untuk menarik deteksi hotspot VIIRS 375 m
+Paket ETL `sigapi-pipeline` (Python 3.13, `uv`) untuk menarik deteksi hotspot VIIRS 375 m
 (NOAA-20 dan NOAA-21, produk SP dan NRT) dari NASA FIRMS, memvalidasi dan menormalkan baris,
 menetapkan provinsi dari snapshot batas BIG, melakukan deduplikasi deterministik, dan memuatnya
-secara idempoten ke Cassandra lewat writer milik Role B (`nusafire-db`).
+secara idempoten ke Cassandra lewat writer milik Role B (`sigapi-db`).
 
 > **Integritas ilmiah:** hotspot ≠ kebakaran terkonfirmasi. Jangan membandingkan jumlah deteksi
 > antar sensor.
@@ -43,12 +43,12 @@ bash db/scripts/migrate.sh        # di Windows: jalankan dari Git Bash
 
 ### 2. Instalasi Python lokal (Linux/macOS, atau Windows untuk unit test)
 
-Membutuhkan Python **3.13** (`>=3.13,<3.14`) dan `uv`. Paket `nusafire-db` terpasang sebagai
+Membutuhkan Python **3.13** (`>=3.13,<3.14`) dan `uv`. Paket `sigapi-db` terpasang sebagai
 path dependency lokal (`../db`), sehingga folder `db/` di repo harus ada. Dari root repo:
 
 ```bash
 uv sync --project pipeline --locked
-uv run --project pipeline python -m nusafire_pipeline --help
+uv run --project pipeline python -m sigapi_pipeline --help
 ```
 
 ## Panduan cepat: menjalankan backfill kecil
@@ -79,7 +79,7 @@ docker run --rm --network nusafire_default --env-file .env \
   -e UV_PROJECT_ENVIRONMENT=/venv -e DATA_DIR=/data \
   -e CASSANDRA_HOSTS=cassandra -e CASSANDRA_PORT=9042 \
   -w /repo/pipeline python:3.13.14-slim \
-  sh -c 'pip install -q uv==0.11.19 && uv sync --locked --no-dev && /venv/bin/python -m nusafire_pipeline backfill --satellite N20 --from 2023-01-01 --to 2023-01-05'
+  sh -c 'pip install -q uv==0.11.19 && uv sync --locked --no-dev && /venv/bin/python -m sigapi_pipeline backfill --satellite N20 --from 2023-01-01 --to 2023-01-05'
 ```
 
 Versi **PowerShell (Windows)**:
@@ -90,7 +90,7 @@ docker run --rm --network nusafire_default --env-file .env `
   -e UV_PROJECT_ENVIRONMENT=/venv -e DATA_DIR=/data `
   -e CASSANDRA_HOSTS=cassandra -e CASSANDRA_PORT=9042 `
   -w /repo/pipeline python:3.13.14-slim `
-  sh -c "pip install -q uv==0.11.19 && uv sync --locked --no-dev && /venv/bin/python -m nusafire_pipeline backfill --satellite N20 --from 2023-01-01 --to 2023-01-05"
+  sh -c "pip install -q uv==0.11.19 && uv sync --locked --no-dev && /venv/bin/python -m sigapi_pipeline backfill --satellite N20 --from 2023-01-01 --to 2023-01-05"
 ```
 
 > Bila semua unit sudah ada di `data/firms/raw/` dan tidak punya `.env`, hapus `--env-file .env`.
@@ -99,7 +99,7 @@ docker run --rm --network nusafire_default --env-file .env `
 
 ```bash
 set -a; source .env; set +a
-CASSANDRA_HOSTS=127.0.0.1 uv run --project pipeline python -m nusafire_pipeline backfill \
+CASSANDRA_HOSTS=127.0.0.1 uv run --project pipeline python -m sigapi_pipeline backfill \
   --satellite N20 --from 2023-01-01 --to 2023-01-05
 ```
 
@@ -122,16 +122,16 @@ CASSANDRA_HOSTS=127.0.0.1 uv run --project pipeline python -m nusafire_pipeline 
 
 ## Mode pipeline
 
-Semua mode memakai jalur S2–S8 yang sama (`nusafire_pipeline.run`) dan satu perintah CLI:
+Semua mode memakai jalur S2–S8 yang sama (`sigapi_pipeline.run`) dan satu perintah CLI:
 
 ```
-python -m nusafire_pipeline {backfill,replay-poll,poll} ...
+python -m sigapi_pipeline {backfill,replay-poll,poll} ...
 ```
 
 ### 1. `backfill` — Muat rentang tanggal UTC (arsip SP & NRT)
 
 ```
-python -m nusafire_pipeline backfill [--satellite N20|N21|all] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--force]
+python -m sigapi_pipeline backfill [--satellite N20|N21|all] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--force]
 ```
 
 | Opsi | Default | Keterangan |
@@ -163,7 +163,7 @@ Perilaku penting ([03-etl-spec §4](../docs/03-specs/data/03-etl-spec.md#4-mode-
 ### 2. `replay-poll` — Proses ulang berkas poll dari raw zone (offline)
 
 ```
-python -m nusafire_pipeline replay-poll [--satellite N20|N21|all] [--from YYYY-MM-DD] [--to YYYY-MM-DD]
+python -m sigapi_pipeline replay-poll [--satellite N20|N21|all] [--from YYYY-MM-DD] [--to YYYY-MM-DD]
 ```
 
 | Opsi | Default | Keterangan |
@@ -182,7 +182,7 @@ Perilaku penting (CR-06):
 ### 3. `poll` — Poller incremental NRT
 
 ```
-python -m nusafire_pipeline poll [--once]
+python -m sigapi_pipeline poll [--once]
 ```
 
 | Opsi | Default | Keterangan |
@@ -221,7 +221,7 @@ Perilaku penting ([03-etl-spec §5](../docs/03-specs/data/03-etl-spec.md#5-mode-
 
 ## Konfigurasi (variabel environment)
 
-> **Penting:** `nusafire_pipeline` membaca konfigurasi hanya dari environment proses (`os.environ`)
+> **Penting:** `sigapi_pipeline` membaca konfigurasi hanya dari environment proses (`os.environ`)
 > dan **tidak** membaca file `.env` secara otomatis. Teruskan `.env` lewat `docker run --env-file .env`
 > atau `set -a; source .env; set +a` di shell.
 
@@ -237,10 +237,10 @@ Perilaku penting ([03-etl-spec §5](../docs/03-specs/data/03-etl-spec.md#5-mode-
 | `CASSANDRA_HOSTS` | `127.0.0.1` | semua mode | Daftar host dipisah koma. Di jaringan Docker Compose: `cassandra`. |
 | `CASSANDRA_PORT` | `9042` | semua mode | Bilangan bulat port CQL. Di jaringan Docker Compose selalu `9042`. |
 | `CASSANDRA_KEYSPACE` | `nusafire_dev` | semua mode | Keyspace Cassandra yang skemanya sudah dimigrasi (`db/scripts/migrate.sh`). |
-| `CASSANDRA_INTEGRATION` | *(kosong)* | `pytest` saja | Set `1` untuk menjalankan test integrasi Cassandra (memakai keyspace terpisah `nusafire_pipeline_test`, bukan `nusafire_dev`). |
+| `CASSANDRA_INTEGRATION` | *(kosong)* | `pytest` saja | Set `1` untuk menjalankan test integrasi Cassandra (memakai keyspace terpisah `sigapi_pipeline_test`, bukan `nusafire_dev`). |
 
 Catatan tambahan:
-- `LOG_LEVEL` di `.env.example` saat ini belum dibaca oleh CLI `nusafire_pipeline` (level log tetap `INFO`).
+- `LOG_LEVEL` di `.env.example` saat ini belum dibaca oleh CLI `sigapi_pipeline` (level log tetap `INFO`).
 - Konstanta kode (bukan variabel env): bounding box ekstraksi `94,-11.5,141.5,6.5`, biaya transaksi
   `2 tx/hari` (`10 tx` per unit 5 hari), versi batas BIG `BIG-2026-06-g0.001-0382eeeeb559`, dan
   tanggal awal proyek (`N20`: `2023-01-01`, `N21`: `2023-03-01`).
@@ -364,7 +364,7 @@ Test tambahan yang butuh lingkungan lokal:
   ```
 - **Test integrasi Cassandra (harness idempotensi I-1…I-5 pada Cassandra nyata):** jalankan di Linux
   atau container dengan `CASSANDRA_INTEGRATION=1` dan `CASSANDRA_HOSTS`. Test memakai keyspace
-  khusus `nusafire_pipeline_test` (dibuat & di-truncate otomatis, tidak menyentuh `nusafire_dev`):
+  khusus `sigapi_pipeline_test` (dibuat & di-truncate otomatis, tidak menyentuh `nusafire_dev`):
   ```bash
   CASSANDRA_INTEGRATION=1 CASSANDRA_HOSTS=cassandra uv run --project pipeline pytest pipeline -m integration
   ```

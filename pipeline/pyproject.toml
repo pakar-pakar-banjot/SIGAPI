@@ -1,15 +1,15 @@
-# Paket pipeline ETL NusaFire (Role A, R1). Tugas A-P4-001.
+# Paket pipeline ETL SIGAPI (Role A, R1). Tugas A-P4-001.
 # Python 3.13 sesuai ADR-001; dependensi di-lock di uv.lock (NFR-30). Tambah dependensi lewat PR dengan alasan.
 
 [project]
-name = "nusafire-pipeline"
+name = "sigapi-pipeline"
 version = "0.1.0"
-description = "NusaFire ETL: NASA FIRMS VIIRS hotspots -> canonical events -> Cassandra (via R2 writer)"
+description = "SIGAPI ETL: NASA FIRMS VIIRS hotspots -> canonical events -> Cassandra (via R2 writer)"
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
-# nusafire-db: the R2 writer (contract B); it brings cassandra-driver (ADR-001). A-P5-006.
+# sigapi-db: the R2 writer (contract B); it brings cassandra-driver (ADR-001). A-P5-006.
 dependencies = [
-    "nusafire-db",
+    "sigapi-db",
 ]
 
 [dependency-groups]
@@ -27,4 +27,4 @@ markers = [
 ]
 
 [tool.uv.sources]
-nusafire-db = { path = "../db", editable = true }
+sigapi-db = { path = "../db", editable = true }

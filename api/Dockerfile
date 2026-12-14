@@ -1,4 +1,4 @@
-# Image API NusaFire (C-P6-001). Linux wajib: di Windows + Python 3.13, cassandra-driver 3.30.1 tidak punya
+# Image API SIGAPI (C-P6-001). Linux wajib: di Windows + Python 3.13, cassandra-driver 3.30.1 tidak punya
 # event loop (libev tidak ada, asyncore dihapus di 3.12); di image ini driver memakai LibevConnection.
 FROM python:3.13.14-slim
 
@@ -23,4 +23,4 @@ USER api
 
 ENV PATH="/opt/venv/bin:$PATH"
 EXPOSE 8000
-CMD ["python", "-m", "nusafire_api"]
+CMD ["python", "-m", "sigapi_api"]

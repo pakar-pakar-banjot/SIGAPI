@@ -26,7 +26,7 @@ Berkas: `provinces-simplified.geojson` di folder ini. Pemilik: Role A (R1). Pene
 
 ## 3. Cara dibuat
 
-Skrip [`pipeline/scripts/build_province_boundaries.py`](../../scripts/build_province_boundaries.py), logika di [`nusafire_pipeline/web_boundaries.py`](../../src/nusafire_pipeline/web_boundaries.py), hanya pustaka standar.
+Skrip [`pipeline/scripts/build_province_boundaries.py`](../../scripts/build_province_boundaries.py), logika di [`sigapi_pipeline/web_boundaries.py`](../../src/sigapi_pipeline/web_boundaries.py), hanya pustaka standar.
 
 Batas kab/kota di snapshot digeneralisasi per fitur, sehingga dua kab/kota bertetangga tidak berbagi titik sudut yang sama. Uji 2026-12-09: setelah sisi yang identik dibatalkan, masih tersisa 240.750 dari 345.123 sisi, dan pembulatan koordinat tidak mengubahnya. Akibatnya union poligon butuh pustaka geometri. Sebagai gantinya dipakai tiga langkah:
 

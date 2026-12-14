@@ -5,11 +5,11 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from nusafire_pipeline.canonical_event import SOURCES
-from nusafire_pipeline.raw_zone import RawZoneError, count_data_rows
-from nusafire_pipeline.sources.base import ERROR_DETAIL_MAX, FetchRequest, SourceAdapter
-from nusafire_pipeline.sources.firms import BBOX, BBOX_BOUNDS
-from nusafire_pipeline.validate import (
+from sigapi_pipeline.canonical_event import SOURCES
+from sigapi_pipeline.raw_zone import RawZoneError, count_data_rows
+from sigapi_pipeline.sources.base import ERROR_DETAIL_MAX, FetchRequest, SourceAdapter
+from sigapi_pipeline.sources.firms import BBOX, BBOX_BOUNDS
+from sigapi_pipeline.validate import (
     HEADERS,
     NRT_HEADER,
     SP_HEADER,

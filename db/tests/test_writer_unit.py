@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from cassandra import ConsistencyLevel
 from cassandra.query import BatchStatement, BatchType, PreparedStatement
-from nusafire_db import CassandraWriter, WriterConfig
+from sigapi_db import CassandraWriter, WriterConfig
 
 
 class _FakeBound:

@@ -19,14 +19,14 @@ from typing import Any
 import pytest
 from cassandra import ConsistencyLevel
 from fastapi.testclient import TestClient
-from nusafire_api import create_app
-from nusafire_api.repositories import (
+from sigapi_api import create_app
+from sigapi_api.repositories import (
     CoverageRow,
     HotspotRepository,
     InMemoryRepository,
     RepositoryUnavailable,
 )
-from nusafire_api.repositories.cassandra import (
+from sigapi_api.repositories.cassandra import (
     LOCAL_ONE,
     LOCAL_QUORUM,
     QUERIES,

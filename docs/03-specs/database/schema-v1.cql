@@ -1,4 +1,4 @@
--- NusaFire — Spesifikasi Skema Cassandra v1 (B-P3-002)
+-- SIGAPI — Spesifikasi Skema Cassandra v1 (B-P3-002)
 -- Target: Apache Cassandra 5.0.9 (ADR-001)
 -- Aturan: Tanpa counter table, tanpa ALLOW FILTERING, idempoten (IF NOT EXISTS).
 -- Penggunaan: jalankan terhadap keyspace target (yang sudah dibuat oleh init-dev-keyspace.cql

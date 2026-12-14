@@ -1,6 +1,6 @@
 ---
 name: task-explain
-description: "Menjelaskan satu tugas WBS NusaFire dengan bahasa sederhana. Isinya tujuan, konteks sistem dan masalah yang sudah ada, apa yang sudah tersedia, apa yang harus dikerjakan, file yang dibuat atau diubah, cara tahu tugas selesai, dan kesiapan mulai. Hanya membaca. Pakai saat anggota tim bertanya \"tugas X itu apa?\" atau mengetik /task-explain <ID>."
+description: "Menjelaskan satu tugas WBS SIGAPI dengan bahasa sederhana. Isinya tujuan, konteks sistem dan masalah yang sudah ada, apa yang sudah tersedia, apa yang harus dikerjakan, file yang dibuat atau diubah, cara tahu tugas selesai, dan kesiapan mulai. Hanya membaca. Pakai saat anggota tim bertanya \"tugas X itu apa?\" atau mengetik /task-explain <ID>."
 argument-hint: "<TASK-ID>  (mis. A-P4-001)"
 allowed-tools: Read, Grep, Glob, Bash(python -I docs/10-execution-plan/tools/task.py:*), Bash(git status:*), Bash(git branch:*), Bash(git fetch:*), Bash(git ls-tree:*), Bash(git log:*), Bash(git worktree list:*), Bash(gh pr list:*), Bash(gh pr view:*)
 ---
@@ -44,7 +44,7 @@ Pemilik: <peran> (<nama dari STATUS.md>) · Fase P<N> · Prioritas · Target tan
 Apa tugas ini dan kenapa penting, tanpa jargon.
 
 ### Gambaran sistem yang perlu dipahami
-Bagian sistem NusaFire mana yang disentuh, bagaimana alurnya (sumber data → pipeline → Cassandra → API → web),
+Bagian sistem SIGAPI mana yang disentuh, bagaimana alurnya (sumber data → pipeline → Cassandra → API → web),
 dan posisi tugas ini di alur itu. 3–6 poin.
 
 ### Masalah / hal yang sudah diketahui

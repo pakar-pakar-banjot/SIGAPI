@@ -15,9 +15,9 @@ import datetime as dt
 
 import pytest
 from fastapi.testclient import TestClient
-from nusafire_api import create_app, services
-from nusafire_api.repositories import IngestRunRow, InMemoryRepository, RegistryRow, local_month
-from nusafire_api.repositories.fake import parse_utc
+from sigapi_api import create_app, services
+from sigapi_api.repositories import IngestRunRow, InMemoryRepository, RegistryRow, local_month
+from sigapi_api.repositories.fake import parse_utc
 
 NOW = dt.datetime(2026, 9, 19, 12, 0, tzinfo=dt.UTC)  # = server_time_utc contoh pipeline-status
 URL = "/api/v1/pipeline/status"

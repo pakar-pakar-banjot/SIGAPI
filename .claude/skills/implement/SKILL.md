@@ -1,6 +1,6 @@
 ---
 name: implement
-description: "Mengerjakan satu tugas WBS NusaFire mengikuti protokol AGENTS.md §1 langkah 1–9. Isinya cek kesiapan, worktree dan branch standar, kerja hanya di File tugas, verifikasi, cek lingkup, dan laporan. Belum mencentang tracker dan tidak commit, push, atau merge. Lanjutkan dengan /explain-implementation, /update-tracker, lalu /submit-pr."
+description: "Mengerjakan satu tugas WBS SIGAPI mengikuti protokol AGENTS.md §1 langkah 1–9. Isinya cek kesiapan, worktree dan branch standar, kerja hanya di File tugas, verifikasi, cek lingkup, dan laporan. Belum mencentang tracker dan tidak commit, push, atau merge. Lanjutkan dengan /explain-implementation, /update-tracker, lalu /submit-pr."
 argument-hint: "<TASK-ID>  (mis. A-P4-001)"
 disable-model-invocation: true
 ---

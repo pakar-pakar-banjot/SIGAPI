@@ -4,11 +4,11 @@
 # jangan diedit manual (jalankan ulang skripnya).
 openapi: 3.1.0
 info:
-  title: NusaFire API
+  title: SIGAPI API
   version: 1.0.3
   summary: API read-only deteksi hotspot VIIRS (NOAA-20/21) per provinsi Indonesia.
   description: |
-    API read-only untuk dashboard NusaFire. Angka adalah **jumlah deteksi hotspot** (SEM-00), bukan jumlah
+    API read-only untuk dashboard SIGAPI. Angka adalah **jumlah deteksi hotspot** (SEM-00), bukan jumlah
     kebakaran terkonfirmasi.
 
     Konvensi (kontrak D, 06-interface-contracts):

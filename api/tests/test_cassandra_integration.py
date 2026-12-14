@@ -1,7 +1,7 @@
 """C-P6-007: repository Cassandra vs fake untuk fixture yang sama, di Cassandra sungguhan.
 
 Kriteria penerimaan: "Hasil fake vs Cassandra konsisten untuk fixture yang sama".
-- Keyspace sementara (`nusafire_api_it_<acak>`) dibuat dari `db/migrations/0001_schema_v1.cql`, diisi tabel
+- Keyspace sementara (`sigapi_api_it_<acak>`) dibuat dari `db/migrations/0001_schema_v1.cql`, diisi tabel
   `InMemoryRepository` yang sama dengan fixture test endpoint (26 event canonical nyata + SOURCE, run,
   cakupan), lalu dihapus di akhir. Keyspace lain (mis. `nusafire_dev`) tidak disentuh.
 - INSERT hanya ada di test ini (seeding); repository sendiri hanya membaca.
@@ -20,10 +20,10 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from nusafire_api import create_app
-from nusafire_api.config import Settings
-from nusafire_api.repositories import CoverageRow, InMemoryRepository
-from nusafire_api.repositories.cassandra import CassandraRepository, from_settings
+from sigapi_api import create_app
+from sigapi_api.config import Settings
+from sigapi_api.repositories import CoverageRow, InMemoryRepository
+from sigapi_api.repositories.cassandra import CassandraRepository, from_settings
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("CASSANDRA_INTEGRATION") != "1",
@@ -73,7 +73,7 @@ def session(tables) -> Iterator[object]:
 
     hosts = os.environ.get("CASSANDRA_HOSTS", "127.0.0.1").split(",")
     port = int(os.environ.get("CASSANDRA_PORT", "9042"))
-    keyspace = f"nusafire_api_it_{uuid.uuid4().hex[:8]}"
+    keyspace = f"sigapi_api_it_{uuid.uuid4().hex[:8]}"
     cluster = Cluster(hosts, port=port, protocol_version=5)
     s = cluster.connect()
     s.execute(
@@ -108,7 +108,7 @@ def _cols(cls) -> list[str]:
 
 
 def _seed(s, t: InMemoryRepository) -> None:
-    from nusafire_api.repositories import (
+    from sigapi_api.repositories import (
         DetectionRow,
         FrpHistogramRow,
         IngestRunRow,

@@ -7,12 +7,12 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
-from nusafire_pipeline import canonical_event as ce
-from nusafire_pipeline.region import BOUNDARY_VERSION
-from nusafire_pipeline.sources.base import FetchRequest, RawFile
-from nusafire_pipeline.sources.firms import BBOX_BOUNDS
-from nusafire_pipeline.transform import transform_file
-from nusafire_pipeline.validate import (
+from sigapi_pipeline import canonical_event as ce
+from sigapi_pipeline.region import BOUNDARY_VERSION
+from sigapi_pipeline.sources.base import FetchRequest, RawFile
+from sigapi_pipeline.sources.firms import BBOX_BOUNDS
+from sigapi_pipeline.transform import transform_file
+from sigapi_pipeline.validate import (
     ROW_REASONS,
     SP_HEADER,
     RejectedStore,
@@ -278,7 +278,7 @@ def test_a_file_that_skipped_s3_fails_the_run_instead_of_filling_the_store(tmp_p
 def test_s4_logs_counts_only(run, caplog):
     with caplog.at_level(logging.DEBUG):
         run(body(GOOD, BAD_FRP))
-    messages = [r.getMessage() for r in caplog.records if r.name == "nusafire_pipeline.transform"]
+    messages = [r.getMessage() for r in caplog.records if r.name == "sigapi_pipeline.transform"]
     assert messages == [
         "S4 VIIRS_NOAA20_SP/2023-01-01_5d.csv: rows_read=2 events=1 rejected=1 {'NON_NUMERIC': 1}"
     ]

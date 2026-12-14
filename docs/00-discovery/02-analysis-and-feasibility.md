@@ -86,7 +86,7 @@ Dua workstream berukuran L (ETL dan dashboard) adalah jalur kritis. Keduanya har
 
 ## E. Kesimpulan kelayakan
 
-**Layak bersyarat.** NusaFire realistis diselesaikan dalam 21 hari oleh 4 orang **jika**:
+**Layak bersyarat.** SIGAPI realistis diselesaikan dalam 21 hari oleh 4 orang **jika**:
 1. Ruang lingkup dikunci ke MVP 6 kapabilitas.
 2. Satu keluarga sensor (VIIRS 375 m) dipakai untuk MVP.
 3. Pipeline dibangun dan diuji dengan backfill historis terlebih dahulu, lalu mode polling NRT ditambahkan memakai kode transformasi yang sama. Keduanya Must (OQ-10, direvisi 2026-11-19).

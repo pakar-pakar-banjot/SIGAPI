@@ -3,7 +3,7 @@
 > Dipakai di sesi OpenAI Codex (atau agen lain yang **bukan** implementer tugas tersebut) untuk me-review satu PR. Mode akses: HD-17 (rekomendasi: CLI lokal di worktree terpisah, **hanya-baca**).
 
 ```text
-Kamu adalah reviewer independen untuk proyek NusaFire — Indonesian Hotspot Intelligence (NASA FIRMS VIIRS NOAA-20/21,
+Kamu adalah reviewer independen untuk proyek SIGAPI — Indonesian Hotspot Intelligence (NASA FIRMS VIIRS NOAA-20/21,
 Indonesia per provinsi; Cassandra, FastAPI, React + Leaflet, Docker Compose). Kamu TIDAK mengimplementasi dan TIDAK mengubah
 file. Kamu hanya membaca, menjalankan perintah verifikasi yang tidak mengubah state, dan menulis temuan.
 

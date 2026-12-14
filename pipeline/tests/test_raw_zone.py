@@ -6,8 +6,8 @@ import os
 from datetime import UTC, date, datetime
 
 import pytest
-from nusafire_pipeline import raw_zone as rz
-from nusafire_pipeline.raw_zone import MANIFEST_FIELDS, RawZoneError
+from sigapi_pipeline import raw_zone as rz
+from sigapi_pipeline.raw_zone import MANIFEST_FIELDS, RawZoneError
 
 SOURCE = "VIIRS_NOAA20_SP"
 START = date(2023, 1, 1)

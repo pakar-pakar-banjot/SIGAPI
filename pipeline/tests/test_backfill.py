@@ -12,15 +12,15 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from nusafire_pipeline import load, missing_data, region
-from nusafire_pipeline.config import ConfigError, load_config
-from nusafire_pipeline.modes import backfill
-from nusafire_pipeline.modes.state import BackfillLock, LockHeld, state_dir
-from nusafire_pipeline.raw_zone import RawZone
-from nusafire_pipeline.runlog import read_jsonl, source_status
-from nusafire_pipeline.sources.base import FetchRequest
-from nusafire_pipeline.sources.firms import HttpResponse
-from nusafire_pipeline.validate import NRT_HEADER, SP_HEADER
+from sigapi_pipeline import load, missing_data, region
+from sigapi_pipeline.config import ConfigError, load_config
+from sigapi_pipeline.modes import backfill
+from sigapi_pipeline.modes.state import BackfillLock, LockHeld, state_dir
+from sigapi_pipeline.raw_zone import RawZone
+from sigapi_pipeline.runlog import read_jsonl, source_status
+from sigapi_pipeline.sources.base import FetchRequest
+from sigapi_pipeline.sources.firms import HttpResponse
+from sigapi_pipeline.validate import NRT_HEADER, SP_HEADER
 
 NOW = datetime(2026, 12, 10, 8, 0, 0, tzinfo=UTC)
 SP_END = {"N20": date(2026, 7, 31), "N21": date(2026, 7, 31)}

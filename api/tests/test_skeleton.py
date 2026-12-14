@@ -6,7 +6,7 @@ import logging
 
 import pytest
 from fastapi import Query
-from nusafire_api.config import ConfigError, Settings
+from sigapi_api.config import ConfigError, Settings
 
 FRONTEND = "http://localhost:5173"  # sama dengan conftest.FRONTEND
 LEAK_MARKERS = ("Traceback", "cassandra:9042", "SELECT ", "RuntimeError", "secret-host")
@@ -164,7 +164,7 @@ def test_settings_reject_invalid_values(env, name):
 
 
 def test_error_codes_match_contract_enum(contract):
-    from nusafire_api import errors
+    from sigapi_api import errors
 
     enum = contract.doc["components"]["schemas"]["Error"]["properties"]["error"]["properties"][
         "code"

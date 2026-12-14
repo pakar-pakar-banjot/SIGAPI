@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/pakar-pakar-banjot/apiwowok/docs/03-specs/data/samples/canonical-event.schema.json",
-  "title": "NusaFire canonical event",
+  "title": "SIGAPI canonical event",
   "description": "contract_version 1.0.0 (A-P3-001). Normative text: docs/03-specs/data/02-canonical-event-contract.md. One object = one FIRMS VIIRS 375 m detection after DQ and dedup.",
   "x-contract-version": "1.0.0",
   "type": "object",

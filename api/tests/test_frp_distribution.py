@@ -12,8 +12,8 @@ import hashlib
 
 import pytest
 from fastapi.testclient import TestClient
-from nusafire_api import create_app
-from nusafire_api.repositories import FRP_BINS, CoverageRow, InMemoryRepository, frp_bin
+from sigapi_api import create_app
+from sigapi_api.repositories import FRP_BINS, CoverageRow, InMemoryRepository, frp_bin
 
 D = dt.date.fromisoformat
 NOW = dt.datetime(2026, 9, 19, 12, 0, tzinfo=dt.UTC)  # = server_time_utc contoh pipeline-status

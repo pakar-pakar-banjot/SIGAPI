@@ -6,9 +6,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from nusafire_pipeline.raw_zone import RawZone
-from nusafire_pipeline.redact import Secret
-from nusafire_pipeline.sources.firms import FirmsAdapter, HttpResponse
+from sigapi_pipeline.raw_zone import RawZone
+from sigapi_pipeline.redact import Secret
+from sigapi_pipeline.sources.firms import FirmsAdapter, HttpResponse
 
 FIXTURES = Path(__file__).parent / "fixtures"
 # Made-up value with the shape of a real MAP_KEY (32 lowercase hex characters: 0..f twice). It is built here

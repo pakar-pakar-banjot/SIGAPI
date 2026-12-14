@@ -128,7 +128,7 @@ def main() -> None:
 
         top_partitions = sorted(by_prov_date.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
 
-        print("=== NusaFire Backfill Verification (B-P5-006) ===")
+        print("=== SIGAPI Backfill Verification (B-P5-006) ===")
         print(f"Keyspace                     : {keyspace}")
         print(f"Backfill windows (SUCCESS)   : {len(latest_run_by_window)}")
         print(f"ETL events_loaded (run log)  : {etl_events_loaded}")

@@ -1,4 +1,4 @@
-"""Shared task-status rules for the NusaFire execution plan (planning tool, not application code).
+"""Shared task-status rules for the SIGAPI execution plan (planning tool, not application code).
 
 Used by build_plan.py (status icons in 04-dependency-graph.mmd) and task.py (agent CLI), so the graph the team
 reads and the check an agent runs always apply the same rules. Stdlib only.

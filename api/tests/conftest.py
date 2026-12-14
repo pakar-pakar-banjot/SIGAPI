@@ -9,17 +9,17 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
-from nusafire_api import create_app
-from nusafire_api.config import Settings
-from nusafire_api.repositories import IngestRunRow, InMemoryRepository, RegistryRow
-from nusafire_api.repositories.fake import parse_utc
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
+from sigapi_api import create_app
+from sigapi_api.config import Settings
+from sigapi_api.repositories import IngestRunRow, InMemoryRepository, RegistryRow
+from sigapi_api.repositories.fake import parse_utc
 
 ROOT = Path(__file__).resolve().parents[2]
 OPENAPI = ROOT / "docs/03-specs/api/openapi.yaml"
 SAMPLES = ROOT / "docs/03-specs/data/samples"
-URI = "urn:nusafire:openapi"
+URI = "urn:sigapi:openapi"
 FRONTEND = "http://localhost:5173"
 
 
