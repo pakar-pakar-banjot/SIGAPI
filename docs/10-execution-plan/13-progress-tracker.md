@@ -28,15 +28,15 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 
 | Bagian | P1 | P2 | P3 | P4 | P5 | P6 | P7 | P8 | Semua |
 |---|---|---|---|---|---|---|---|---|---|
-| Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 10 / 10 / 10 | · | 0 / 0 / 4 | 0 / 0 / 2 | **25 / 25 / 31** |
+| Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 10 / 10 / 10 | · | 0 / 1 / 4 | 0 / 0 / 2 | **25 / 26 / 31** |
 | Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 2 / 2 | 7 / 7 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **14 / 15 / 20** |
 | Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 0 / 0 / 5 | 0 / 0 / 2 | **18 / 18 / 25** |
 | Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 0 / 0 / 3 | 0 / 0 / 3 | **17 / 17 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **7 / 7 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **81 / 82 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 0 / 1 / 18 | 0 / 0 / 10 | **81 / 83 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4, GATE-G5, GATE-G6.
-Menunggu persetujuan manusia: B-P4-002.
+Menunggu persetujuan manusia: B-P4-002, A-P7-001.
 <!-- progress:summary:end -->
 
 ## Gerbang
@@ -95,7 +95,7 @@ Menunggu persetujuan manusia: B-P4-002.
 
 ### P7 — Integration, Testing & Experiments
 
-- [ ] **A-P7-001** Uji idempotensi pada data nyata · R1 · bukti: — · disetujui: —
+- [x] **A-P7-001** Uji idempotensi pada data nyata · R1 · bukti: PR #121 (2026-12-14); pipeline/README.md + scripts/verify_real_idempotency.py — 0 selisih baris & agregat · disetujui: —
 - [ ] **A-P7-002** Laporan kualitas data per run · R1 · bukti: — · disetujui: —
 - [ ] **A-P7-003** Rekonsiliasi NRT→SP manual (Should) (Should) · R1 · bukti: — · disetujui: —
 - [ ] **A-P7-004** Hardening & perbaikan bug data (time-box) · R1 · bukti: — · disetujui: —
