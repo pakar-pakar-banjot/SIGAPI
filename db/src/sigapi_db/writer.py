@@ -77,6 +77,29 @@ class WriterConfig:
             raise ValueError(f"retry_backoff_s must be >= 0 (got {self.retry_backoff_s})")
 
 
+def execute_write_with_retry(
+    session: Session, config: WriterConfig, query: Any, params: Any = None
+) -> Any:
+    """Run an idempotent write, retrying `WriteTimeout`/`OperationTimedOut` with backoff.
+
+    Only for upserts/deletes keyed by primary key (safe to repeat). Waits
+    `retry_backoff_s * 2**attempt` seconds between attempts and re-raises the last
+    error after `max_write_retries` retries. Never use it for SELECTs or non-idempotent writes.
+    """
+    attempts = config.max_write_retries + 1
+    for attempt in range(attempts):
+        try:
+            if params is None:
+                return session.execute(query)
+            return session.execute(query, params)
+        except (WriteTimeout, OperationTimedOut):
+            if attempt + 1 >= attempts:
+                raise
+            delay = config.retry_backoff_s * (2**attempt)
+            if delay > 0:
+                time.sleep(delay)
+
+
 class CassandraWriter:
     """Idempotent writer for canonical events, run logs, coverage, and source status."""
 
@@ -246,20 +269,12 @@ class CassandraWriter:
             """,
         )
 
+    def _write(self, query: Any, params: Any = None) -> Any:
+        return self._execute_write_with_retry(query, params)
+
     def _execute_write_with_retry(self, query: Any, params: Any = None) -> Any:
         """Execute an idempotent write with bounded backoff on transient write timeouts."""
-        attempts = self._config.max_write_retries + 1
-        for attempt in range(attempts):
-            try:
-                if params is None:
-                    return self._session.execute(query)
-                return self._session.execute(query, params)
-            except (WriteTimeout, OperationTimedOut):
-                if attempt + 1 >= attempts:
-                    raise
-                delay = self._config.retry_backoff_s * (2**attempt)
-                if delay > 0:
-                    time.sleep(delay)
+        return execute_write_with_retry(self._session, self._config, query, params)
 
     def _execute_partition_batch(
         self, stmt: PreparedStatement, params_list: list[tuple[Any, ...]]
@@ -335,7 +350,7 @@ class CassandraWriter:
 
         # 1. Record source file provenance (CE-04)
         for sf, sample in file_meta.items():
-            self._session.execute(
+            self._write(
                 self._prepared["upsert_source_file"],
                 (
                     sf,
@@ -371,7 +386,7 @@ class CassandraWriter:
                     or float(old.frp) != frp_val
                     or _parse_datetime_utc(old.acq_datetime_utc) != acq_dt
                 ):
-                    self._session.execute(
+                    self._write(
                         self._prepared["delete_detail_row"],
                         (
                             old.province_code,
@@ -491,9 +506,7 @@ class CassandraWriter:
             self._execute_partition_batch(self._prepared["delete_detail_row"], params_list)
 
         if processing_level is None:
-            self._session.execute(
-                self._prepared["delete_source_date_partition"], (satellite, src_date)
-            )
+            self._write(self._prepared["delete_source_date_partition"], (satellite, src_date))
         else:
             index_deletes = [(satellite, src_date, row.detection_id) for row in target_rows]
             self._execute_partition_batch(self._prepared["delete_source_date_row"], index_deletes)
@@ -607,7 +620,7 @@ class CassandraWriter:
                     else now_utc
                 )
                 if count > 0:
-                    self._session.execute(
+                    self._write(
                         self._prepared["upsert_outside_count"],
                         (acq_year, src_date, sat, conf, count, veg_count, updated_at),
                     )
@@ -615,7 +628,7 @@ class CassandraWriter:
                     written += 1
 
             for stale_conf in existing_confs - new_confs:
-                self._session.execute(
+                self._write(
                     self._prepared["delete_outside_count"],
                     (acq_year, src_date, sat, stale_conf),
                 )
@@ -640,7 +653,7 @@ class CassandraWriter:
                 if rec.get("recorded_at_utc")
                 else now_utc
             )
-            self._session.execute(
+            self._write(
                 self._prepared["upsert_coverage"],
                 (
                     acq_date.year,
@@ -668,7 +681,7 @@ class CassandraWriter:
         )
         window_start = _parse_date(run["window_start"]) if run.get("window_start") else None
 
-        self._session.execute(
+        self._write(
             self._prepared["upsert_run"],
             (
                 run_month,
@@ -727,7 +740,7 @@ class CassandraWriter:
         )
         now_utc = datetime.now(UTC)
 
-        self._session.execute(
+        self._write(
             self._prepared["upsert_source_status"],
             (
                 source_id,

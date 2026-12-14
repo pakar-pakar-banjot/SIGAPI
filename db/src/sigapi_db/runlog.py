@@ -14,7 +14,12 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
-from sigapi_db.writer import WriterConfig, _parse_date, _parse_datetime_utc
+from sigapi_db.writer import (
+    WriterConfig,
+    _parse_date,
+    _parse_datetime_utc,
+    execute_write_with_retry,
+)
 
 if TYPE_CHECKING:
     from cassandra.cluster import Session
@@ -189,6 +194,10 @@ class RunLogStore:
         self._prepared: dict[str, PreparedStatement] = {}
         self._prepare_statements()
 
+    def _write(self, query: Any, params: Any = None) -> Any:
+        """Idempotent write with bounded retry on transient timeouts (see `execute_write_with_retry`)."""
+        return execute_write_with_retry(self._session, self._config, query, params)
+
     def _prepare(self, name: str, cql: str) -> PreparedStatement:
         stmt = self._session.prepare(cql)
         stmt.consistency_level = self._config.consistency_level
@@ -331,7 +340,7 @@ class RunLogStore:
         )
         window_start = _parse_date(run["window_start"]) if run.get("window_start") else None
 
-        self._session.execute(
+        self._write(
             self._prepared["upsert_run"],
             (
                 run_month,
@@ -456,7 +465,7 @@ class RunLogStore:
         )
         now_utc = datetime.now(UTC)
 
-        self._session.execute(
+        self._write(
             self._prepared["upsert_source_status"],
             (
                 source_id,
@@ -480,7 +489,7 @@ class RunLogStore:
                     else None
                 )
                 if cur_n20 is None or new_latest > cur_n20:
-                    self._session.execute(
+                    self._write(
                         self._prepared["upsert_system_latest_n20"],
                         (new_latest, now_utc),
                     )
@@ -491,7 +500,7 @@ class RunLogStore:
                     else None
                 )
                 if cur_n21 is None or new_latest > cur_n21:
-                    self._session.execute(
+                    self._write(
                         self._prepared["upsert_system_latest_n21"],
                         (new_latest, now_utc),
                     )
@@ -511,14 +520,14 @@ class RunLogStore:
         now_utc = datetime.now(UTC)
         prov_count = 0
         for code, name, tz in provinces:
-            self._session.execute(
+            self._write(
                 self._prepared["upsert_province_metadata"],
                 (code, name, tz, boundary_version, now_utc),
             )
             prov_count += 1
 
         src_count = self.seed_source_metadata(sources) if sources is not None else 0
-        self._session.execute(
+        self._write(
             self._prepared["upsert_system_boundary"],
             (boundary_version, now_utc),
         )
@@ -531,7 +540,7 @@ class RunLogStore:
         for src in sources:
             avail = _parse_date(src["available_from"]) if src.get("available_from") else None
             sp_end = _parse_date(src["sp_end_date"]) if src.get("sp_end_date") else None
-            self._session.execute(
+            self._write(
                 self._prepared["upsert_source_metadata"],
                 (str(src["source_id"]), avail, sp_end, now_utc),
             )
