@@ -30,10 +30,10 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 |---|---|---|---|---|---|---|---|---|---|
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 10 / 10 / 10 | · | 4 / 4 / 4 | 0 / 0 / 2 | **29 / 29 / 31** |
 | Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 2 / 2 | 7 / 7 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **14 / 15 / 20** |
-| Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 1 / 1 / 5 | 0 / 0 / 2 | **19 / 19 / 25** |
+| Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 3 / 3 / 5 | 0 / 0 / 2 | **21 / 21 / 25** |
 | Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 1 / 1 / 3 | 0 / 0 / 3 | **18 / 18 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **7 / 7 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 6 / 6 / 18 | 0 / 0 / 10 | **87 / 88 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 8 / 8 / 18 | 0 / 0 / 10 | **89 / 90 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4, GATE-G5, GATE-G6.
 Menunggu persetujuan manusia: B-P4-002.
@@ -186,8 +186,8 @@ Menunggu persetujuan manusia: B-P4-002.
 ### P7 — Integration, Testing & Experiments
 
 - [x] **C-P7-001** Skrip smoke E2E stack penuh · R3 · bukti: PR #122 (2026-12-14): `deploy/scripts/smoke_e2e.py` + 27 unit test; job CI `smoke E2E (stack penuh)` run 49247962409 (commit c73d090): stack sehat → `HASIL: LULUS` (exit 0, summary 10/6/l3-n7 = fixture); `api`/`web`/`cassandra` dimatikan → `HASIL: GAGAL` (exit ≠ 0), pulih → LULUS · disetujui: Lanang (R1), 2026-12-14, sesi agen AI; dicatat Lanang (R1)
-- [ ] **C-P7-002** Provisioning cloud + deploy pertama · R3 · bukti: — · disetujui: —
-- [ ] **C-P7-003** Poller di cloud + monitoring + restart · R3 · bukti: — · disetujui: —
+- [x] **C-P7-002** Provisioning cloud + deploy pertama · R3 · bukti: kontingensi R-23 (HD-28, 2026-12-14): deployment cloud/luar ditunda sesuai ADR-003 §4; demo memakai stack lokal; artefak deploy cloud di PR #119 disimpan sebagai referensi dan penundaan cloud dicatat sebagai keterbatasan di Fase 8 · disetujui: Lanang (R1), 2026-12-14, sesi agen AI (kontingensi R-23 / HD-28); dicatat Lanang (R1)
+- [x] **C-P7-003** Poller di cloud + monitoring + restart · R3 · bukti: kontingensi R-23 (HD-28, 2026-12-14): poller cloud ditunda sesuai ADR-003 §4 karena tidak ada deployment luar; poller lokal (A-P5-007) sudah terverifikasi nyata ke NASA FIRMS pada G5/G6 · disetujui: Lanang (R1), 2026-12-14, sesi agen AI (kontingensi R-23 / HD-28); dicatat Lanang (R1)
 - [ ] **C-P7-004** Checklist keamanan + verifikasi · R3 · bukti: — · disetujui: —
 - [ ] **C-P7-005** Hardening & perbaikan bug API/deploy (time-box) · R3 · bukti: berjalan (2026-12-14), branch `c/C-P7-005-api-deploy-hardening`: bug #1 (keyspace baru tanpa skema/PROVINCE/SYSTEM → `/meta` 503 walau data ada) diperbaiki dengan service `db-bootstrap` + 17 unit test, diuji lokal (migrasi 10 tabel, 38 PROVINCE + SYSTEM, idempoten); bug web→API diperbaiki di PR #122; kalibrasi p99 `/timeline` menunggu ukuran B-P7-004 · disetujui: —
 

@@ -4,7 +4,7 @@
 > File ini adalah **ringkasan dan penunjuk**. Sumber kebenaran tetap dokumen yang dirujuk. Jika ada konflik, dokumen yang dirujuk yang berlaku, dan file ini wajib diperbaiki.
 > Diperbarui setiap kali melewati gerbang fase atau ada keputusan baru.
 
-Terakhir diperbarui: **2026-12-14** (CR-11 SIGAPI, GATE-G5, GATE-G6, HD-08 balasan BIG, dan HD-25 disetujui tim 4/4).
+Terakhir diperbarui: **2026-12-14** (kontingensi R-23 / HD-28: demo memakai stack lokal tanpa deployment cloud; `C-P7-001` ✅, PR #123 `db-bootstrap` di `main`).
 
 ## 1. Posisi saat ini
 
@@ -62,7 +62,7 @@ Sumber kebenaran: [04-open-questions-register.md](00-discovery/04-open-questions
 | Titik di luar provinsi | Simpan dengan status wilayah khusus; keluarkan dari ranking; laporkan jumlahnya | OQ-11 |
 | Sumber statis | Pakai field `type` bila ada; jika tidak ada, nyatakan sebagai keterbatasan | OQ-12 |
 | Eksperimen | Bucketing partisi = Must; replikasi/failure 3 node = Should (boleh di laptop sesuai [07](00-discovery/07-three-node-laptop-spec.md)) | OQ-13, OQ-14 |
-| Hosting | Lokal dulu, lalu cloud (Must setelah integrasi lokal D13) | OQ-21 |
+| Hosting | **Kontingensi R-23 aktif (HD-28, 2026-12-14):** demo memakai stack lokal (tanpa deployment cloud/luar); artefak cloud di PR #119 disimpan sebagai referensi, penundaan cloud dicatat sebagai keterbatasan (ADR-003 §4) | OQ-21, HD-28 |
 | MVP | 6 kapabilitas + hosting (#11) + ingestion NRT (#12) | [charter §6](00-discovery/01-project-charter.md#6-ruang-lingkup-awal-dan-mvp) |
 | Skema Cassandra | `schema-v1.cql` 10 tabel; partisi detail `(province_code, local_date)`, agregat `(local_month)`, timeline `(scope_key, granularity)`, run `(run_month)`; agregat absolut + rebuild A/B; tanpa TTL | HD-37 (keputusan G3), [03-specs/database](03-specs/database/) |
 | Stack | Python 3.13, Node 24 LTS, Cassandra 5.0.9, `cassandra-driver` 3.30.1, React 19 + Vite 8, Leaflet, **Recharts** (grafik), TypeScript + Vitest + Playwright; image sama lokal/cloud | HD-14, HD-38 (keputusan G3), ADR-001/002 |
@@ -94,8 +94,7 @@ Detail lengkap dan tautan sumber: [08 §7](00-discovery/08-data-source-alternati
 
 | Item | Kapan |
 |---|---|
-| Otomasi `RunLogStore.seed_provinces_and_system()` saat migrasi/startup (temuan E2E G6 2026-12-14: tanpa baris `PROVINCE`/`SYSTEM.boundary_version`, `/api/v1/meta` menjawab 503 di keyspace baru) | Fase 7 (`C-P7-002` / hardening) |
-| Kalibrasi latensi p99 `/timeline` terhadap target NFR (temuan `D-P6-007`) dan retry/ukuran batch puncak writer (temuan `B-P5-006`) | Fase 7 (`B-P7-004` / `C-P7-005`) |
+| Kalibrasi latensi p99 `/timeline` terhadap target NFR (temuan `D-P6-007`) dan retry/ukuran batch puncak writer (temuan `B-P5-006`) | Fase 7 (`C-P7-005` / `B-P7-004`) |
 | `B-P4-002` (smoke test 3 node di laptop, *Should*): didelegasikan ke R1 (Lanang) untuk membuka `B-P7-003` | Sebelum `B-P7-003` |
 | Laptop yang pernah menjalankan Cassandra B-P4-001 sendiri: `docker rm -f nusafire-cassandra-dev` sekali (lihat [deploy/README §3](../deploy/README.md#3-pemecahan-masalah)) | Setiap anggota |
 
@@ -133,3 +132,4 @@ Batasan Fase 1:
 | 2026-12-05 | **Keputusan G3 disetujui** (4/4: Lanang, Abi Funn, Zita, Abigail; grup WA tim; disampaikan Lanang di sesi Claude Code): isi kontrak B–E dan dokumen Fase 3, skema & partisi (HD-37), ADR-001/002 (HD-38), keputusan UI O-UI-1/2/3/6/7 (HD-39), HD-14 (Recharts), HD-15, HD-17, HD-18, HD-19, HD-21, serta HD-16 + ADR-003/004 (melewati tenggat D12). B-P3-003 disetujui Lanang dan di-merge (PR #55). Laporan konsistensi X-P3-901 (agen Claude Code atas izin Abi Funn, dijalankan bersama Lanang): 0 ketidakcocokan nama/tipe field, 4 ketidakcocokan terbuka → CR-05…CR-08. **GATE-G3 belum tercatat** sampai CR tersebut diterapkan. |
 | 2026-12-06 | **GATE-G3 dicatat.** Laporan konsistensi X-P3-901: 0 ketidakcocokan terbuka setelah CR-05…CR-09 (PR #57, #58, #59, #60). CR-07 disetujui Zita (R3) lewat jawaban tertulis (disampaikan Lanang); persetujuan skema Zita bersyarat kolom `veg_outside_count` di `daily_outside_counts`, dipenuhi PR #60 (skema Abi, ETL 1.2.0 Lanang, OpenAPI 1.0.2 izin Zita, review APPROVED Zita); HD-37 dikoreksi. Tag `g3-approved` dipasang `gate-tag.yml`. |
 | 2026-12-14 | **Rebranding SIGAPI (`CR-11`, PR #116) & penutupan GATE-G5 + GATE-G6** (tim 4/4: Lanang, Abi Funn, Zita, Abigail, pertemuan offline). Paket Python (`sigapi_api`/`sigapi_db`/`sigapi_pipeline`), `web` (`sigapi-web`), spesifikasi, dan dokumen diseragamkan ke SIGAPI (Opsi 2, non-breaking ke volume/keyspace dev). `B-P5-005`, `B-P5-006`, `B-P5-007` disetujui; `poll --once` nyata ke NASA FIRMS (`VIIRS_NOAA20_NRT` 1.496 loaded, `VIIRS_NOAA21_NRT` 1.383 loaded, 0 rejected) dan seluruh 9 endpoint API lokal terhadap `nusafire_dev` lulus HTTP 200. **HD-08 selesai (`VERIFIED`):** balasan email resmi BIG mengizinkan pemanfaatan nonkomersial/akademik & *dissolve*/visualisasi tanpa izin khusus (tidak didistribusikan ulang sebagai data resmi; wajib atribusi `geoservices.big.go.id` + keterangan pengolahan). **HD-25** disetujui; `A-P7-003` dilanjutkan; `B-P4-002` didelegasikan ke R1 (Lanang); `ADR-001` dan typo UI spec dirapikan. Tag `g5-approved` & `g6-approved` dipasang otomatis oleh `gate-tag.yml`. |
+| 2026-12-14 | **Kontingensi R-23 aktif (`HD-28`):** diputuskan demo memakai stack lokal tanpa deployment cloud/luar sesuai [ADR-003 §4](03-specs/architecture/adr/ADR-003-deployment.md#4-prosedur-deploy-garis-besar-runbook-rinci-di-c-p7). `C-P7-002` (artefak PR #119 disimpan sebagai referensi) dan `C-P7-003` (poller lokal `A-P5-007` sudah terverifikasi) ditutup lewat R-23 agar tidak memblokir `X-P7-901` / `GATE-G7`; `C-P7-004` difokuskan ke kontrol keamanan lokal. `C-P7-001` disetujui (PR #131) dan PR #123 (`db-bootstrap`, bug #1 `C-P7-005`) di-merge ke `main`. |
