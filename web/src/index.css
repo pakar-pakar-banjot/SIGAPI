@@ -204,6 +204,20 @@ a:hover {
   font-weight: 600;
 }
 
+/* Ponsel: menu pil selebar layar (tanpa ini 366 px di layar 360 px dan halaman meluap ke samping). */
+@media (max-width: 30rem) {
+  .app__header nav {
+    width: 100%;
+    gap: 0.125rem;
+  }
+
+  .app__header nav a {
+    flex: 1 1 auto;
+    padding: 0.5rem 0.5rem;
+    text-align: center;
+  }
+}
+
 .app__header :focus-visible {
   outline-color: var(--ink);
 }
@@ -920,6 +934,8 @@ button:disabled {
 }
 
 .table-scroll {
+  /* `relative` agar elemen absolut di dalam tabel (teks tersembunyi) ikut terpotong, bukan melebarkan halaman. */
+  position: relative;
   overflow-x: auto;
 }
 
@@ -1028,6 +1044,11 @@ button:disabled {
   text-align: left;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
+}
+
+/* Judul kolom (bukan label baris) boleh membungkus: "Jumlah deteksi hotspot" selebar 196 px melebarkan tabel di layar 320 px. */
+.frp thead th {
+  white-space: normal;
 }
 
 .frp__bar-cell {
