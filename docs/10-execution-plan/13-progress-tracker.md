@@ -125,7 +125,7 @@ Menunggu persetujuan manusia: B-P4-002, B-P7-001, B-P7-002, B-P7-003.
 ### P4 — Development Harness
 
 - [x] **B-P4-001** Konfigurasi Cassandra single-node untuk dev · R2 · bukti: db/docker/, db/scripts/, db/README.md; wait-for-cassandra.sh exit 0 (63s), Heap 1024.00 MB, cqlsh describe keyspaces OK (2026-11-26) · disetujui: Zita (R3), 2026-11-29, approve PR #21 di GitHub
-- [x] **B-P4-002** Smoke test 3 node di laptop (dokumen 07 §4) (Should) · R2 · bukti: branch `b/B-P4-002-three-node-smoke-test` (2026-12-14, dikerjakan Lanang/R1 atas delegasi Abi Funn/R2): `experiments/env-3node/docker-compose.3node.yml` + `SMOKE.md`; WSL2 8,73 GiB / 6 CPU; startup berurutan 3 node `cassandra:5.0.9` 288,5s → 3/3 `UN`; beban tulis sampel 610s (>10 mnt, 3.040 baris, RF=3 `LOCAL_QUORUM`), puncak memori 4,51 GiB (sisa 4,22 GiB ≥ 1 GB), `RestartCount=0`, `OOMKilled=false`; stop `cassandra-3` (`DN`) → start pulih 3/3 `UN` dalam 29,8s; 4 `WriteTimeout` sementara dicatat untuk `B-P7-003` · disetujui: —
+- [x] **B-P4-002** Smoke test 3 node di laptop (dokumen 07 §4) (Should) · R2 · bukti: branch `b/B-P4-002-three-node-smoke-test` (2026-12-14, dikerjakan Lanang/R1 atas delegasi Abi Funn/R2): `experiments/env-3node/docker-compose.3node.yml` + `SMOKE.md`; WSL2 8,73 GiB / 6 CPU; startup berurutan 3 node `cassandra:5.0.9` 288,5s → 3/3 `UN`; beban tulis sampel 610s (>10 mnt, 3.040 baris, RF=3 `LOCAL_QUORUM`), puncak memori 4,51 GiB (sisa 4,22 GiB ≥ 1 GB), `RestartCount=0`, `OOMKilled=false`; stop `cassandra-3` (`DN`) → start pulih 3/3 `UN` dalam 29,8s; 4 `WriteTimeout` sementara dicatat untuk `B-P7-003` · disetujui: Lanang (R1), 2026-12-14, sesi Claude Code; dicatat Abi Funn (R2)
 
 ### P5 — ETL & Cassandra Implementation
 
