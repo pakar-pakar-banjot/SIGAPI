@@ -179,3 +179,33 @@ test.describe('halaman lain', () => {
     expect(problems).toEqual([]);
   });
 });
+
+/**
+ * Regresi D-P7-003: pada layar ponsel halaman tidak boleh meluap ke samping. Menu navigasi pernah
+ * 366 px di layar 360 px (seluruh halaman), dan teks tersembunyi di tabel Status melebarkan
+ * halaman sampai 651 px. Lebar yang diuji: ponsel kecil, ponsel umum, dan tablet.
+ */
+test.describe('tata letak responsif', () => {
+  for (const width of [320, 360, 390, 768]) {
+    for (const [name, url] of [
+      ['Dashboard', `/?${RANGE}`],
+      ['Bandingkan', '/bandingkan'],
+      ['Status', '/status'],
+    ]) {
+      test(`${name} tidak meluap ke samping pada lebar ${width}px`, async ({ page }) => {
+        const problems = watchProblems(page);
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(url);
+        await expect(page.getByRole('heading', { level: 1, name: 'SIGAPI' })).toBeVisible();
+        await expect(page.getByRole('contentinfo')).toBeVisible();
+        await page.waitForLoadState('networkidle');
+
+        const overflow = await page
+          .locator('html')
+          .evaluate((root) => root.scrollWidth - root.clientWidth);
+        expect(overflow, `${name} @${width}px meluap ${overflow}px`).toBeLessThanOrEqual(0);
+        expect(problems).toEqual([]);
+      });
+    }
+  }
+});
