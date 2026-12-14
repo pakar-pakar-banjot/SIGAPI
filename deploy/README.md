@@ -11,6 +11,8 @@ Skrip environment, smoke E2E, dan konfigurasi cloud. **Tanpa secret.**
 | [`../.env.example`](../.env.example) | Daftar variabel environment, placeholder saja | C-P4-004 |
 | [`scripts/check_env.py`](scripts/check_env.py) | Validasi `.env` tanpa mencetak nilai | C-P4-004 |
 | [`scripts/test_check_env.py`](scripts/test_check_env.py) | Unit test skrip di atas | C-P4-004 |
+| [`scripts/smoke_e2e.py`](scripts/smoke_e2e.py) | Smoke E2E stack penuh: up → isi fixture → cek API → cek UI | C-P7-001 |
+| [`scripts/test_smoke_e2e.py`](scripts/test_smoke_e2e.py) | Unit test smoke (tanpa Docker/jaringan) | C-P7-001 |
 
 ## 1. Menjalankan stack lokal
 
@@ -45,6 +47,7 @@ Prioritas sama dengan Docker Compose: environment shell > `.env` > default di `d
 | `API_PORT` | `8000` | api (port host) | 1–65535 |
 | `API_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | api (C-P6-001) | Origin http(s), tanpa `*` (NFR-23) |
 | `WEB_PORT` | `5173` | web (port host) | 1–65535 |
+| `VITE_API_BASE_URL` | `http://127.0.0.1:${API_PORT}` | web dev (alamat API yang dipanggil browser) | Satu origin http(s), tanpa path. Biasanya tidak perlu diisi; `check_env.py` memakai `http://127.0.0.1:8000` sebagai default |
 | `POLL_INTERVAL_MINUTES` | `15` | poller (Fase 5) | Bilangan bulat ≥ 1 |
 | `LOG_LEVEL` | `INFO` | api, pipeline | `DEBUG`/`INFO`/`WARNING`/`ERROR` |
 
@@ -65,4 +68,34 @@ Profil memori Cassandra (ADR-002): **dev** `1G`/`2g` (default) dan **aplikasi** 
 
 - `api` dibangun dari `api/Dockerfile` (C-P6-007) dan membaca Cassandra. Skema v1 dan metadata provinsi disiapkan otomatis oleh `db-bootstrap`. Tanpa data, endpoint menjawab 503 "Data belum tersedia" sampai pipeline mengisi tabel.
 - Service `poller`/`pipeline` belum ada (Fase 5, R1). Skema tabel menyusul di B-P3-002/B-P5.
-- `web` adalah server dev Vite, bukan build statis produksi. Override cloud (`docker-compose.cloud.yml`: proxy HTTPS, tanpa port selain 80/443) menyusul setelah ADR-003/004 (C-P3-003).
+- `web` adalah server dev Vite, bukan build statis produksi; browser memanggil API langsung di `VITE_API_BASE_URL` (default `http://127.0.0.1:${API_PORT}`). Override cloud (`docker-compose.cloud.yml`: proxy HTTPS, tanpa port selain 80/443) menyusul setelah ADR-003/004 (C-P3-003).
+
+## 5. Smoke E2E stack penuh (C-P7-001)
+
+Satu perintah dari root repo (Docker aktif; tanpa `.env`, tanpa `FIRMS_MAP_KEY`, tanpa API FIRMS):
+
+```bash
+python deploy/scripts/smoke_e2e.py           # up → isi fixture → cek; stack smoke dibiarkan jalan
+python deploy/scripts/smoke_e2e.py --down    # sama, lalu stack smoke + volumenya dihapus
+```
+
+| Langkah | Isi |
+|---|---|
+| Up | `docker compose -p sigapi-smoke up -d --build --wait`: proyek Compose **terpisah** dari stack dev (volume sendiri), port host 19042/18000/15173, keyspace `nusafire_demo`. Stack dev dan `nusafire_dev` tidak disentuh |
+| Isi fixture | [`api/scripts/seed_demo.py`](../api/scripts/seed_demo.py) di container `python:3.13.14-slim`: migrasi skema v1 + 26 event canonical nyata (`docs/03-specs/data/samples/`) + registry |
+| Cek service | `cassandra`, `api`, `web` healthy; `db-init` exit 0 |
+| Cek API | `/health`, `/ready`, `/api/v1/meta` → 200; **asersi jumlah**: `summary` 2026-08-01..07 (`total_detections`, `active_provinces`, `by_confidence`) dan jumlah fitur `detections` satu provinsi sama dengan hitungan langsung dari fixture |
+| Cek UI | halaman aplikasi, `src/main.tsx`, batas provinsi → 200; web dikonfigurasi ke API stack ini (`VITE_API_BASE_URL`) dan API mengizinkan origin UI (CORS) |
+
+Kode keluar: `0` semua lulus, `1` ada cek gagal, `2` argumen/prasyarat salah. `--project` wajib berawalan `sigapi-smoke`.
+
+**Uji komponen mati** (kriteria penerimaan; CI menjalankannya otomatis untuk `api`, `web`, `cassandra` di job `smoke E2E`):
+
+```bash
+python deploy/scripts/smoke_e2e.py                               # exit 0
+docker compose -p sigapi-smoke -f docker-compose.yml stop api
+python deploy/scripts/smoke_e2e.py --no-up --no-seed             # exit 1
+python deploy/scripts/smoke_e2e.py --no-seed --down              # pulih (exit 0), lalu dihapus
+```
+
+Run pertama beberapa menit (build image `api`, `npm ci` di `web`, unduhan paket Python untuk seed). Di laptop dengan antivirus yang memeriksa HTTPS, langkah build/seed bisa gagal karena sertifikat (lihat §3).
