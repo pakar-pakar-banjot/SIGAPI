@@ -29,14 +29,14 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 | Bagian | P1 | P2 | P3 | P4 | P5 | P6 | P7 | P8 | Semua |
 |---|---|---|---|---|---|---|---|---|---|
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 10 / 10 / 10 | · | 4 / 4 / 4 | 0 / 0 / 2 | **29 / 29 / 31** |
-| Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 2 / 2 | 7 / 7 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **14 / 15 / 20** |
+| Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 2 / 2 | 7 / 7 / 7 | · | 0 / 1 / 4 | 0 / 0 / 1 | **14 / 16 / 20** |
 | Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 4 / 4 / 5 | 1 / 1 / 2 | **23 / 23 / 25** |
 | Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 2 / 3 / 3 | 0 / 0 / 3 | **19 / 20 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **7 / 7 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 10 / 11 / 18 | 1 / 1 / 10 | **92 / 94 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 10 / 12 / 18 | 1 / 1 / 10 | **92 / 95 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4, GATE-G5, GATE-G6.
-Menunggu persetujuan manusia: B-P4-002, D-P7-003.
+Menunggu persetujuan manusia: B-P4-002, B-P7-001, D-P7-003.
 <!-- progress:summary:end -->
 
 ## Gerbang
@@ -139,7 +139,7 @@ Menunggu persetujuan manusia: B-P4-002, D-P7-003.
 
 ### P7 — Integration, Testing & Experiments
 
-- [ ] **B-P7-001** Eksekusi eksperimen bucketing (Must) · R2 · bukti: — · disetujui: —
+- [x] **B-P7-001** Eksekusi eksperimen bucketing (Must) · R2 · bukti: PR #130: harness `experiments/exp_a_partition/` + eksekusi penuh Eksperimen A di `cassandra:5.0.9` (`experiments/results/exp_a/20261214T102304Z/`: 142.033 baris [Kalteng `2026-10` 141.914 + Jambi `2024-02` 119], kesetaraan V1=V2=V3 PASS pada `peak_1d`=13.217/`peak_7d`=44.217/`typical_7d`=33, partisi maks V1 4,64 MiB / V2 59,59 MiB / V3 6,68 MiB, 5 repetisi × 200 kueri = 9.000 pengukuran di `raw_latencies.csv` + `summary.json`), 10/10 unit test lulus, 2026-12-14 · disetujui: —
 - [ ] **B-P7-002** Laporan eksperimen · R2 · bukti: — · disetujui: —
 - [ ] **B-P7-003** Eksperimen replikasi/konsistensi/failure 3 node (Should) (Should) · R2 · bukti: — · disetujui: —
 - [ ] **B-P7-004** Hardening & perbaikan bug DB (time-box) · R2 · bukti: — · disetujui: —
