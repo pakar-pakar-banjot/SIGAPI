@@ -299,9 +299,43 @@ jobs:
           docker compose config --quiet
           rm .env
 
+  smoke-e2e:
+    # C-P7-001: stack penuh (cassandra, db-init, api, web) + fixture canonical → cek API & UI.
+    # Lalu setiap komponen dimatikan bergantian: smoke WAJIB gagal, dan lulus lagi setelah pulih.
+    name: smoke E2E (stack penuh)
+    needs: changes
+    if: needs.changes.outputs.compose == 'true' || needs.changes.outputs.web == 'true' || contains(needs.changes.outputs.python, 'api')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SMOKE: python -I deploy/scripts/smoke_e2e.py
+      DC: docker compose -p sigapi-smoke -f docker-compose.yml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Stack sehat → exit 0
+        run: $SMOKE
+      - name: Komponen mati → exit ≠ 0, pulih → exit 0
+        run: |
+          set -u
+          for svc in api web cassandra; do
+            $DC stop "$svc"
+            if $SMOKE --no-up --no-seed; then
+              echo "::error::smoke tetap lulus walau $svc mati"
+              exit 1
+            fi
+            echo "OK: smoke gagal (exit ≠ 0) saat $svc mati"
+            $SMOKE --no-seed
+          done
+      - name: Hapus stack smoke
+        if: always()
+        run: $DC down --volumes
+
   ci-ok:
     name: ci-ok
-    needs: [changes, pre-commit, python, integration, integration-pipeline, web, compose]
+    needs: [changes, pre-commit, python, integration, integration-pipeline, web, compose, smoke-e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2

@@ -70,6 +70,10 @@ services:
     volumes:
       - ./web:/web
       - web_node_modules:/web/node_modules
+    environment:
+      # Browser memanggil API langsung di port host-nya (server dev Vite tanpa proksi); origin UI
+      # sudah ada di API_CORS_ORIGINS default. Tanpa ini UI memanggil /api ke server Vite sendiri.
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://127.0.0.1:${API_PORT:-8000}}
     command: ["sh", "-c", "npm ci --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 5173 --strictPort"]
     ports:
       - "127.0.0.1:${WEB_PORT:-5173}:5173"

@@ -185,7 +185,7 @@ Menunggu persetujuan manusia: B-P4-002.
 
 ### P7 — Integration, Testing & Experiments
 
-- [ ] **C-P7-001** Skrip smoke E2E stack penuh · R3 · bukti: — · disetujui: —
+- [ ] **C-P7-001** Skrip smoke E2E stack penuh · R3 · bukti: sebagian (2026-12-14): `deploy/scripts/smoke_e2e.py` + 24 unit test lulus + job CI `smoke E2E` (stack sehat → 0; api/web/cassandra mati → ≠0) di branch `c/C-P7-001-smoke-e2e`; menunggu hasil run CI di PR · disetujui: —
 - [ ] **C-P7-002** Provisioning cloud + deploy pertama · R3 · bukti: — · disetujui: —
 - [ ] **C-P7-003** Poller di cloud + monitoring + restart · R3 · bukti: — · disetujui: —
 - [ ] **C-P7-004** Checklist keamanan + verifikasi · R3 · bukti: — · disetujui: —
