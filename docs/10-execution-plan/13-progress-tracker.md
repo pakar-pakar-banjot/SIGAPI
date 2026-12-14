@@ -193,7 +193,7 @@ Menunggu persetujuan manusia: B-P4-002.
 
 ### P8 — Documentation & Final Delivery
 
-- [ ] **C-P8-001** Panduan instalasi & reproduksibilitas + uji fresh clone · R3 · bukti: — · disetujui: —
+- [ ] **C-P8-001** Panduan instalasi & reproduksibilitas + uji fresh clone · R3 · bukti: berjalan (2026-12-14): README instalasi ditulis; diuji agen dari clone bersih (compose up, seed demo, API 200, Playwright 6/6), dengan CA antivirus lokal; uji fresh clone oleh anggota lain BELUM dilakukan · disetujui: —
 - [ ] **C-P8-002** Dokumentasi API, deployment, ADR final · R3 · bukti: — · disetujui: —
 
 ## Role D (R4)

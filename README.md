@@ -29,20 +29,80 @@ Kepemilikan lengkap: [07-file-ownership-matrix](docs/10-execution-plan/07-file-o
 
 Template PR: [`.github/pull_request_template.md`](.github/pull_request_template.md).
 
-## Setup lokal
+## Instalasi dari nol (stack lokal)
 
-Prasyarat: Docker Engine + Docker Compose v2 (≥ 2.24), Python ≥ 3.11 (hanya untuk skrip cek env), RAM ≥ 8 GB.
+Proyek berjalan di laptop sendiri; deployment cloud ditunda (HD-28, lihat [dokumentasi API & deployment](docs/08-delivery/api-deploy.md)).
+
+### 1. Prasyarat
+
+| Alat | Catatan |
+|---|---|
+| Git | Untuk clone |
+| Docker Desktop, atau Docker Engine + Compose v2 ≥ 2.24 | Harus sedang berjalan |
+| Python ≥ 3.11 | Hanya untuk skrip cek `.env` (di Linux/macOS perintahnya `python3`) |
+| RAM ≥ 8 GB | Cassandra memakai sampai 2 GB |
+
+Port `9042`, `8000`, dan `5173` harus kosong. Run pertama butuh internet (unduh image dan dependensi) dan beberapa menit.
+
+### 2. Clone dan jalankan
 
 ```bash
-cp .env.example .env                  # isi FIRMS_MAP_KEY bila menjalankan poller/backfill
-python deploy/scripts/check_env.py    # validasi .env tanpa mencetak nilai
-docker compose up -d --wait           # cassandra, db-init, db-bootstrap, api, web → healthy
+git clone https://github.com/pakar-pakar-banjot/SIGAPI.git
+cd SIGAPI
+cp .env.example .env
+python deploy/scripts/check_env.py
+docker compose up -d --wait
+docker compose ps -a
 ```
 
-| Service | Alamat (hanya `127.0.0.1`) | Isi saat ini |
-|---|---|---|
-| `cassandra` | `127.0.0.1:9042` | Cassandra 5.0.9 single-node, keyspace `nusafire_dev` |
-| `api` | http://127.0.0.1:8000/health, `/ready` | Placeholder sampai C-P6-001 |
-| `web` | http://127.0.0.1:5173 | Server dev Vite |
+Berhasil bila `cassandra`, `api`, dan `web` berstatus `healthy`, serta `db-init` dan `db-bootstrap` `Exited (0)`. `FIRMS_MAP_KEY` di `.env` boleh tetap placeholder (muncul `WARN`) selama tidak mengambil data dari NASA.
 
-Berhenti: `docker compose down` (tambah `-v` untuk menghapus data). File `.env` tidak pernah di-commit. Detail variabel, pemecahan masalah, dan batasan: [`deploy/README.md`](deploy/README.md).
+### 3. Isi data contoh
+
+Clone baru belum punya data: dashboard dan endpoint data menjawab "Data belum tersedia" (503). Isi keyspace terpisah `nusafire_demo` dengan data contoh, lalu arahkan API ke sana.
+
+Linux, macOS, atau Git Bash (di Git Bash, jalankan dulu `export MSYS_NO_PATHCONV=1`):
+
+```bash
+docker run --rm --network nusafire_default -v "$(pwd):/repo:ro" -w /repo/api \
+  -e CASSANDRA_HOSTS=cassandra -e UV_PROJECT_ENVIRONMENT=/tmp/venv -e UV_CACHE_DIR=/tmp/uvcache \
+  python:3.13.14-slim sh -c 'pip install -q "uv==0.11.19" && uv sync --locked -q && uv run --locked --no-sync python scripts/seed_demo.py'
+CASSANDRA_KEYSPACE=nusafire_demo docker compose up -d --wait api
+```
+
+PowerShell:
+
+```powershell
+docker run --rm --network nusafire_default -v "${PWD}:/repo:ro" -w /repo/api `
+  -e CASSANDRA_HOSTS=cassandra -e UV_PROJECT_ENVIRONMENT=/tmp/venv -e UV_CACHE_DIR=/tmp/uvcache `
+  python:3.13.14-slim sh -c 'pip install -q uv==0.11.19 && uv sync --locked -q && uv run --locked --no-sync python scripts/seed_demo.py'
+$env:CASSANDRA_KEYSPACE='nusafire_demo'; docker compose up -d --wait api
+```
+
+Keluaran seed yang diharapkan: `keyspace nusafire_demo terisi: 20 deteksi INSIDE, 43 baris registry`.
+
+### 4. Buka dashboard
+
+Buka http://127.0.0.1:5173 dan pilih rentang tanggal **2026-08-01 sampai 2026-08-07** (data contoh berupa potongan kecil, bukan statistik). API: http://127.0.0.1:8000/ready.
+
+Garis batas provinsi tidak ikut di repo (lisensi BIG belum jelas, HD-08). Tanpa berkas itu peta tetap jalan dengan pemberitahuan "Lapisan batas provinsi tidak tersedia"; cara memasangnya ada di [web/README.md](web/README.md).
+
+Data nyata (NASA FIRMS) membutuhkan `FIRMS_MAP_KEY` dan pipeline: ikuti [pipeline/README.md](pipeline/README.md).
+
+### 5. Berhenti
+
+```bash
+docker compose down
+```
+
+Data Cassandra tetap tersimpan. **Jangan** menambah `-v` bila sudah memuat data nyata: volumenya ikut terhapus.
+
+### 6. Bila gagal
+
+| Gejala | Yang dilakukan |
+|---|---|
+| `UnknownIssuer` atau `UNABLE_TO_VERIFY_LEAF_SIGNATURE` saat build/`npm ci` | Antivirus/proxy memeriksa HTTPS. Matikan sementara pemindaian HTTPS saat run pertama. Jangan mematikan verifikasi TLS |
+| Port sudah dipakai | Ubah `CASSANDRA_PORT`, `API_PORT`, atau `WEB_PORT` di `.env` |
+| `cassandra` tidak `healthy` | Tutup aplikasi lain (RAM kurang), lalu ulangi `docker compose up -d --wait` |
+
+Detail variabel dan pemecahan masalah lain: [`deploy/README.md`](deploy/README.md). Menguji seluruh stack sekaligus: `python deploy/scripts/smoke_e2e.py`.
