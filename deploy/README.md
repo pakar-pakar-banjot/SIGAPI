@@ -6,7 +6,8 @@ Skrip environment, smoke E2E, dan konfigurasi cloud. **Tanpa secret.**
 
 | Path | Isi | Tugas |
 |---|---|---|
-| [`../docker-compose.yml`](../docker-compose.yml) | Stack dev lokal: `cassandra`, `db-init`, `api` (image `api/`), `web` | C-P4-004 |
+| [`../docker-compose.yml`](../docker-compose.yml) | Stack dev lokal: `cassandra`, `db-init`, `db-bootstrap`, `api` (image `api/`), `web` | C-P4-004, C-P7-005 |
+| [`scripts/db_bootstrap.py`](scripts/db_bootstrap.py) + [`test_db_bootstrap.py`](scripts/test_db_bootstrap.py) | Migrasi skema v1 + seed PROVINCE/SYSTEM saat stack naik | C-P7-005 |
 | [`../.env.example`](../.env.example) | Daftar variabel environment, placeholder saja | C-P4-004 |
 | [`scripts/check_env.py`](scripts/check_env.py) | Validasi `.env` tanpa mencetak nilai | C-P4-004 |
 | [`scripts/test_check_env.py`](scripts/test_check_env.py) | Unit test skrip di atas | C-P4-004 |
@@ -17,12 +18,13 @@ Skrip environment, smoke E2E, dan konfigurasi cloud. **Tanpa secret.**
 cp .env.example .env
 python deploy/scripts/check_env.py
 docker compose up -d --wait
-docker compose ps -a        # cassandra/api/web: healthy; db-init: Exited (0)
+docker compose ps -a        # cassandra/api/web: healthy; db-init, db-bootstrap: Exited (0)
 ```
 
 - `--wait` membuat perintah gagal (exit ≠ 0) bila ada service yang tidak healthy.
-- Urutan start dijaga `depends_on`: `cassandra` healthy → `db-init` selesai (exit 0) → `api`. `web` berjalan sendiri.
+- Urutan start dijaga `depends_on`: `cassandra` healthy → `db-init` selesai (exit 0) → `db-bootstrap` selesai (exit 0) → `api`. `web` berjalan sendiri.
 - `db-init` membuat keyspace `nusafire_dev` dari [`db/docker/init-dev-keyspace.cql`](../db/docker/init-dev-keyspace.cql) (milik R2) secara idempoten; aman dijalankan ulang di setiap `up`.
+- `db-bootstrap` (C-P7-005) menerapkan migrasi `db/migrations/*.cql` (milik R2, `IF NOT EXISTS`) ke `CASSANDRA_KEYSPACE`, lalu men-seed 38 baris PROVINCE dan `SYSTEM.boundary_version` lewat `RunLogStore.seed_provinces_and_system(sources=None)` (milik R2). Idempoten; baris SOURCE dan `data_updated_at` tidak disentuh, jadi tanpa data `/api/v1/meta` tetap 503 "Data belum tersedia". Keyspace yang belum ada dilewati (exit 0, tidak ada yang dibuat). `db/scripts/migrate.sh` tidak perlu lagi dijalankan manual untuk stack Compose.
 - Service `cassandra` memakai fragmen R2 [`db/docker/docker-compose.cassandra.yml`](../db/docker/docker-compose.cassandra.yml) lewat `extends`. Yang ditimpa di sini hanya port (`127.0.0.1`, NFR-21) dan profil memori lewat env (ADR-002).
 - `!override` pada `ports` butuh Docker Compose ≥ 2.24.
 - Compose ini adalah **satu-satunya** cara menjalankan stack dev, termasuk Cassandra saja (`docker compose up -d --wait cassandra db-init`). Fragmen di `db/docker/` tidak dijalankan sendiri.
@@ -61,6 +63,6 @@ Profil memori Cassandra (ADR-002): **dev** `1G`/`2g` (default) dan **aplikasi** 
 
 ## 4. Batasan saat ini
 
-- `api` dibangun dari `api/Dockerfile` (C-P6-007) dan membaca Cassandra. Endpoint data butuh tabel skema v1 di keyspace: jalankan `db/scripts/migrate.sh` (B-P5-001) sekali setelah `db-init`. Tanpa data, endpoint menjawab 503 "Data belum tersedia" sampai pipeline mengisi tabel.
+- `api` dibangun dari `api/Dockerfile` (C-P6-007) dan membaca Cassandra. Skema v1 dan metadata provinsi disiapkan otomatis oleh `db-bootstrap`. Tanpa data, endpoint menjawab 503 "Data belum tersedia" sampai pipeline mengisi tabel.
 - Service `poller`/`pipeline` belum ada (Fase 5, R1). Skema tabel menyusul di B-P3-002/B-P5.
 - `web` adalah server dev Vite, bukan build statis produksi. Override cloud (`docker-compose.cloud.yml`: proxy HTTPS, tanpa port selain 80/443) menyusul setelah ADR-003/004 (C-P3-003).

@@ -36,7 +36,7 @@ Prasyarat: Docker Engine + Docker Compose v2 (≥ 2.24), Python ≥ 3.11 (hanya 
 ```bash
 cp .env.example .env                  # isi FIRMS_MAP_KEY bila menjalankan poller/backfill
 python deploy/scripts/check_env.py    # validasi .env tanpa mencetak nilai
-docker compose up -d --wait           # cassandra, db-init, api, web → healthy
+docker compose up -d --wait           # cassandra, db-init, db-bootstrap, api, web → healthy
 ```
 
 | Service | Alamat (hanya `127.0.0.1`) | Isi saat ini |
