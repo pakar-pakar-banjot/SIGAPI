@@ -1337,3 +1337,171 @@ button:disabled {
     height: 22rem;
   }
 }
+
+/* ---------- penyamaan desain: Dashboard dan Bandingkan (mengikuti pola halaman Status) ---------- */
+/* Filter: bilah kaca horizontal di atas konten (bukan kolom samping). */
+@media (min-width: 64rem) {
+  .app__body--with-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app__sidebar {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+.filter-bar {
+  flex-flow: row wrap;
+  gap: 0.875rem 1.25rem;
+  align-items: flex-end;
+  padding: 1rem 1.375rem;
+  border-radius: var(--radius);
+}
+
+.filter-bar::before {
+  display: none;
+}
+
+.filter-bar select,
+.filter-bar input[type='date'] {
+  width: 11.5rem;
+  min-height: 2.75rem;
+}
+
+.filter-bar > label,
+.filter-bar fieldset {
+  min-width: 0;
+}
+
+.filter-bar fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.875rem;
+  align-items: center;
+  margin: 0;
+  padding: 0.25rem 1rem 0.5rem;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  background: #fff;
+}
+
+.filter-bar legend {
+  padding: 0 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.filter-bar fieldset label {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+}
+
+.filter-bar__help {
+  flex-basis: auto;
+  margin: 0;
+}
+
+.filter-bar button[type='button']:last-child {
+  width: auto;
+  min-height: 2.75rem;
+  margin-left: auto;
+  padding: 0 1.5rem;
+  border-color: var(--ink);
+  border-radius: 1.125rem;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.8125rem;
+}
+
+.filter-bar button[type='button']:last-child:hover:not(:disabled) {
+  background: #3a2c27;
+}
+
+/* KPI: angka besar, tanpa tebal berlebih. */
+.kpi__card {
+  border-radius: var(--radius);
+}
+
+.kpi__value {
+  font-size: 2.75rem;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+/* Linimasa: pilihan granularitas berbentuk segmented pil. */
+.timeline__granularity {
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.timeline__granularity label {
+  padding: 0.375rem 1rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.timeline__granularity label:has(input:checked) {
+  background: var(--brand);
+  color: #fff;
+}
+
+/* Peringkat: baris berbentuk pil. */
+.ranking {
+  border-collapse: separate;
+  border-spacing: 0 0.375rem;
+}
+
+.ranking th,
+.ranking td {
+  border-bottom: 0;
+}
+
+.ranking tbody td {
+  background: rgb(255 255 255 / 75%);
+}
+
+.ranking tbody td:first-child {
+  padding-left: 1rem;
+  border-radius: 999px 0 0 999px;
+}
+
+.ranking tbody td:last-child {
+  padding-right: 1.25rem;
+  border-radius: 0 999px 999px 0;
+}
+
+.ranking tbody tr:hover td {
+  background: #fff;
+}
+
+.ranking__row--selected td {
+  background: #fff3eb;
+}
+
+/* Peta dan perbandingan. */
+.base-map {
+  border: 0;
+  border-radius: 1.375rem;
+}
+
+.compare__picker {
+  border-radius: var(--radius);
+  border: 1px solid rgb(255 255 255 / 70%);
+  backdrop-filter: blur(18px);
+}
+
+.compare__figures dd {
+  font-size: 2.75rem;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
