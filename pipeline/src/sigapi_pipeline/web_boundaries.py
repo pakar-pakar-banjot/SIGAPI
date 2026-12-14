@@ -31,7 +31,9 @@ from pathlib import Path
 from sigapi_pipeline.canonical_event import PROVINCE_NAME
 
 ATTRIBUTION = (
-    "Batas wilayah: Badan Informasi Geospasial (BIG), Batas Wilayah Administrasi edisi Juni 2026"
+    "Sumber batas wilayah: Basis Data Batas Wilayah Nasional Tahun 2026, "
+    "Badan Informasi Geospasial (BIG) — diunduh melalui geoservices.big.go.id, "
+    "dengan pengolahan lanjutan berupa dissolve dan penyederhanaan geometri untuk visualisasi"
 )
 
 # Size limit for the committed file (A-P5-009 "Ukuran <= batas NFR"). No NFR names the boundary layer; the

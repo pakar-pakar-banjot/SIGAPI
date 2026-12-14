@@ -4,18 +4,18 @@
 > File ini adalah **ringkasan dan penunjuk**. Sumber kebenaran tetap dokumen yang dirujuk. Jika ada konflik, dokumen yang dirujuk yang berlaku, dan file ini wajib diperbaiki.
 > Diperbarui setiap kali melewati gerbang fase atau ada keputusan baru.
 
-Terakhir diperbarui: **2026-12-06** (GATE-G3 disetujui; CR-05…CR-09 diterapkan).
+Terakhir diperbarui: **2026-12-14** (CR-11 SIGAPI, GATE-G5, GATE-G6, HD-08 balasan BIG, dan HD-25 disetujui tim 4/4).
 
 ## 1. Posisi saat ini
 
 | Item | Nilai |
 |---|---|
-| Fase aktif | **Fase 5–6 — implementasi** (ETL & Cassandra; backend & frontend). **Fase 3 ditutup: G3 disetujui** (tim 4/4 2026-12-05; dicatat 2026-12-06 setelah 0 ketidakcocokan terbuka): kontrak B–E di [docs/03-specs/](03-specs/README.md), keputusan HD-14…HD-19, HD-21, HD-37…HD-39, CR-05…CR-09 diterapkan. **Fase 4 ditutup: G4 disetujui 2026-12-03.** Syarat G3 **dan** G4 untuk tugas Fase 5–6 ([10 §3 DoR 5](10-execution-plan/10-phase-gates.md#3-definition-of-ready--definition-of-done)) terpenuhi; cek kesiapan per tugas dengan `task.py check`. Fase 2 ditutup: requirements di [docs/02-requirements/](02-requirements/). |
-| Gerbang terakhir | **G3 (spesifikasi & kontrak) disetujui** (4/4, 2026-12-05; dicatat 2026-12-06); G4 (harness) 2026-12-03; sebelumnya G2 2026-11-29, G1 2026-11-22, GATE-EP dan G0 2026-11-19 |
+| Fase aktif | **Fase 7 — Integrasi, Pengujian & Eksperimen** (serta smoke test `B-P4-002` yang didelegasikan ke R1). **Fase 5 & 6 ditutup: G5 dan G6 disetujui** (tim 4/4, 2026-12-14, pertemuan offline): ETL dua mode + Cassandra 2,23 juta baris + `poll --once` nyata ke NASA FIRMS, API FastAPI (`sigapi-api`) + dashboard React (`SIGAPI`) terverifikasi E2E lokal. Seluruh tugas Fase 1–6 selesai kecuali `B-P4-002` (*Should*). |
+| Gerbang terakhir | **G5 (ETL + Cassandra) & G6 (integrasi E2E lokal) disetujui** (4/4, 2026-12-14); sebelumnya G3 2026-12-06, G4 2026-12-03, G2 2026-11-29, G1 2026-11-22, GATE-EP & G0 2026-11-19 |
 | Kalender kerja | D1 = 2026-11-19 … D21 = 2026-12-09 (asumsi A-22; presentasi diasumsikan 2026-12-10, HD-23). Jadwal yang berlaku: [05-project-schedule](10-execution-plan/05-project-schedule.md) (CR-04): G1 D3 · G2 D7 · G3/G4 D8 · G5/G6 D14 · freeze D17 · G7 D18 · G8 D20 |
 | Tim | R1/A **Lanang** (Data/ETL; GitHub `r3gulus-4rcturus`) · R2/B **Abi Funn** (Cassandra + **koordinator**; `Benhanan14406`) · R3/C **Zita** (Backend & DevOps; `nayraarr`) · R4/D **Abigail** (Frontend & Delivery; `namarabigail`). 4 jam/hari; R1 & R3 ±5 jam/hari pada D9–D15 ([01-role-charters](10-execution-plan/01-role-charters.md)) |
 | Repo | `github.com/pakar-pakar-banjot/apiwowok`. Fase 0, rencana eksekusi, Fase 1, dan G1 sudah di `main` (PR #1). **PR tugas langsung ke `main`; pengelompokan per fase lewat GitHub Milestone `P1`…`P8`** ([AGENTS.md §5a](../AGENTS.md#5a-branch-pr-dan-milestone-wajib)); tag `g<N>-approved` di `main` saat gerbang disetujui. Branch fase (`phase/p2-requirements`, `phase/p4-harness`) tidak dipakai lagi sejak 2026-11-26. |
-| Kode aplikasi | Harness Fase 4 saja: skeleton `pipeline/` (tahap S1–S8 + fixtures data nyata), scaffold `web/` + mock API, Cassandra dev lewat `docker-compose.yml` root (satu-satunya cara, sejak PR #53), CI per komponen. Logika ETL, API, dan dashboard menyusul di Fase 5–6. |
+| Kode aplikasi | Implementasi lengkap Fase 5–6 di `main` (nama proyek **SIGAPI**, `CR-11`, PR #116): `pipeline/` (`sigapi_pipeline` S1–S8 backfill/replay-poll/poll), `db/` (`sigapi_db` migrasi v1, writer, builder agregat, run log), `api/` (`sigapi_api` FastAPI 9 endpoint + `CassandraRepository`), `web/` (`sigapi-web` Dashboard/Bandingkan/Status + peta Leaflet + histogram FRP Recharts). |
 
 ## 1a. Rencana eksekusi & progres
 
@@ -51,7 +51,7 @@ Sumber kebenaran: [04-open-questions-register.md](00-discovery/04-open-questions
 | Mode ingestion | **Satu pipeline, dua mode, keduanya Must:** backfill (arsip SP) + incremental (polling NRT micro-batch). **Interval polling 15 menit** (Lanang/R1, 2026-11-21; angka NFR final di C-P2-001). Tanpa Kafka/Airflow. Penggantian NRT oleh SP = *Should*. | OQ-10 |
 | Periode | **2023-01-01 sampai sekarang**, NOAA-20 + NOAA-21 (NOAA-21 mulai 2023-03-01). SP sampai akhir ketersediaan SP, NRT sesudahnya. | OQ-05, HD-09 (G1) |
 | Cakupan | Seluruh Indonesia, tingkat provinsi (kabupaten = *Could*) | OQ-06 |
-| Batas wilayah | **BIG `BATAS_KABKOTA_AR` edisi Juni 2026** (38 provinsi), snapshot tergeneralisasi 0,001° + checksum. Lisensi `UNKNOWN`: konfirmasi ke BIG sebelum hosting publik; cadangan **B5** (38 provinsi, dievaluasi dulu) | OQ-07, A-20, HD-08 (G1) |
+| Batas wilayah | **BIG `BATAS_KABKOTA_AR` edisi Juni 2026** (38 provinsi), snapshot tergeneralisasi 0,001° + checksum. **Lisensi `VERIFIED` (balasan resmi BIG, 2026-12-14):** data publik untuk nonkomersial/akademik tanpa izin khusus; *dissolve* & visualisasi diizinkan selama tidak didistribusikan ulang sebagai data batas resmi; wajib atribusi `geoservices.big.go.id` + keterangan pengolahan. | OQ-07, A-20, HD-08 |
 | Tumpang tindih NRT/SP | Satu produk per (satelit, tanggal UTC): SP bila tersedia, NRT sesudahnya; penggantian NRT→SP per tanggal, bukan per deteksi | HD-10 (G1) |
 | Kualitas data | DQ-01 … DQ-15: tolak hanya yang rusak, sisanya diberi flag. Tipe non-vegetasi dihitung semua + filter opsional (periode SP); tanpa snapping titik tepi | HD-11 (G1), [06](01-dataset/06-data-quality-rules.md) |
 | Zona waktu | Simpan UTC; tanggal agregasi/tampilan per zona waktu provinsi (WIB/WITA/WIT) | OQ-08 |
@@ -94,9 +94,9 @@ Detail lengkap dan tautan sumber: [08 §7](00-discovery/08-data-source-alternati
 
 | Item | Kapan |
 |---|---|
-| Tindak lanjut HD-08: konfirmasi lisensi BIG (siapa yang menghubungi BIG belum ditetapkan); evaluasi B5 bila BIG tidak memadai | Sebelum hosting publik (OQ-21) |
-| ADR-001: catat Recharts (HD-14) dan catatan `cassandra-driver` tidak bisa terhubung langsung di Windows + Python 3.13, sehingga API/ETL dijalankan di container (janji Zita di keputusan G3) | R3 (Zita), tidak menghalangi G3 |
-| Tindak lanjut G4: review patch `cross-spawn` 7.0.6 → 7.1.2 (GHSA-ghv9-86vm-4v8m, dev lewat eslint; hanya `web/package-lock.json`) yang ikut di PR #54 atas permintaan Lanang | R4 (Abigail, pemilik `web/`), sebelum PR #54 di-merge |
+| Otomasi `RunLogStore.seed_provinces_and_system()` saat migrasi/startup (temuan E2E G6 2026-12-14: tanpa baris `PROVINCE`/`SYSTEM.boundary_version`, `/api/v1/meta` menjawab 503 di keyspace baru) | Fase 7 (`C-P7-002` / hardening) |
+| Kalibrasi latensi p99 `/timeline` terhadap target NFR (temuan `D-P6-007`) dan retry/ukuran batch puncak writer (temuan `B-P5-006`) | Fase 7 (`B-P7-004` / `C-P7-005`) |
+| `B-P4-002` (smoke test 3 node di laptop, *Should*): didelegasikan ke R1 (Lanang) untuk membuka `B-P7-003` | Sebelum `B-P7-003` |
 | Laptop yang pernah menjalankan Cassandra B-P4-001 sendiri: `docker rm -f nusafire-cassandra-dev` sekali (lihat [deploy/README §3](../deploy/README.md#3-pemecahan-masalah)) | Setiap anggota |
 
 ## 7. Rencana Fase 1 (Dataset Feasibility)
@@ -132,3 +132,4 @@ Batasan Fase 1:
 | 2026-12-03 | **G4 disetujui** (4/4: Lanang, Abi Funn, Zita, Abigail; 23.28 WIB; disampaikan Lanang di sesi Claude Code). Paket: 9 tugas masuk ✅, AGENTS.md lengkap (D-P4-003), CI `main` hijau. Uji fresh clone X-P4-901 dijalankan agen Claude Code atas izin Lanang dan **diterima tim sebagai bukti**, menyimpang dari kriteria "oleh anggota bukan pemilik harness" ([10 §G4](10-execution-plan/10-phase-gates.md)). Hambatan uji diperbaiki sebelum persetujuan: PR #52 (`.gitattributes`, LF untuk Git for Windows) dan PR #53 (Cassandra dev hanya lewat compose root, tanpa `container_name`, peringatan `down -v`); keduanya disetujui tim via WA 23.13 WIB. Patch `cross-spawn` 7.1.2 (`npm audit` 0) ikut di PR #54 atas permintaan Lanang, menunggu review Abigail (R4). |
 | 2026-12-05 | **Keputusan G3 disetujui** (4/4: Lanang, Abi Funn, Zita, Abigail; grup WA tim; disampaikan Lanang di sesi Claude Code): isi kontrak B–E dan dokumen Fase 3, skema & partisi (HD-37), ADR-001/002 (HD-38), keputusan UI O-UI-1/2/3/6/7 (HD-39), HD-14 (Recharts), HD-15, HD-17, HD-18, HD-19, HD-21, serta HD-16 + ADR-003/004 (melewati tenggat D12). B-P3-003 disetujui Lanang dan di-merge (PR #55). Laporan konsistensi X-P3-901 (agen Claude Code atas izin Abi Funn, dijalankan bersama Lanang): 0 ketidakcocokan nama/tipe field, 4 ketidakcocokan terbuka → CR-05…CR-08. **GATE-G3 belum tercatat** sampai CR tersebut diterapkan. |
 | 2026-12-06 | **GATE-G3 dicatat.** Laporan konsistensi X-P3-901: 0 ketidakcocokan terbuka setelah CR-05…CR-09 (PR #57, #58, #59, #60). CR-07 disetujui Zita (R3) lewat jawaban tertulis (disampaikan Lanang); persetujuan skema Zita bersyarat kolom `veg_outside_count` di `daily_outside_counts`, dipenuhi PR #60 (skema Abi, ETL 1.2.0 Lanang, OpenAPI 1.0.2 izin Zita, review APPROVED Zita); HD-37 dikoreksi. Tag `g3-approved` dipasang `gate-tag.yml`. |
+| 2026-12-14 | **Rebranding SIGAPI (`CR-11`, PR #116) & penutupan GATE-G5 + GATE-G6** (tim 4/4: Lanang, Abi Funn, Zita, Abigail, pertemuan offline). Paket Python (`sigapi_api`/`sigapi_db`/`sigapi_pipeline`), `web` (`sigapi-web`), spesifikasi, dan dokumen diseragamkan ke SIGAPI (Opsi 2, non-breaking ke volume/keyspace dev). `B-P5-005`, `B-P5-006`, `B-P5-007` disetujui; `poll --once` nyata ke NASA FIRMS (`VIIRS_NOAA20_NRT` 1.496 loaded, `VIIRS_NOAA21_NRT` 1.383 loaded, 0 rejected) dan seluruh 9 endpoint API lokal terhadap `nusafire_dev` lulus HTTP 200. **HD-08 selesai (`VERIFIED`):** balasan email resmi BIG mengizinkan pemanfaatan nonkomersial/akademik & *dissolve*/visualisasi tanpa izin khusus (tidak didistribusikan ulang sebagai data resmi; wajib atribusi `geoservices.big.go.id` + keterangan pengolahan). **HD-25** disetujui; `A-P7-003` dilanjutkan; `B-P4-002` didelegasikan ke R1 (Lanang); `ADR-001` dan typo UI spec dirapikan. Tag `g5-approved` & `g6-approved` dipasang otomatis oleh `gate-tag.yml`. |

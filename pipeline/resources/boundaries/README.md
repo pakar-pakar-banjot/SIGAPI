@@ -2,7 +2,7 @@
 
 Berkas: `provinces-simplified.geojson` di folder ini. Pemilik: Role A (R1). Penerima: Role D (R4), untuk lapisan batas di peta D-P6-004.
 
-> **Berkas ini TIDAK ada di git.** Isinya geometri turunan BIG, dan lisensi BIG masih `UNKNOWN` (HD-08). Repo ini publik, jadi commit sama dengan distribusi. Berkas dibuat lokal dari snapshot BIG di `data/` (§5) dan diabaikan oleh [`.gitignore`](.gitignore) di folder ini. Yang di-commit hanya kode, test, dan README ini.
+> **Berkas ini TIDAK di-commit ke git.** Berdasarkan balasan resmi BIG (2026-12-14, HD-08), data batas wilayah BIG bersifat publik untuk tujuan nonkomersial/penelitian akademik dan pengolahan (*dissolve* + visualisasi) diperbolehkan **sepanjang hasil olahan tidak didistribusikan ulang sebagai data batas wilayah resmi**. Karena repo ini publik, berkas tetap dibangun lokal dari snapshot BIG di `data/` (§5) dan diabaikan oleh [`.gitignore`](.gitignore) agar tidak terdistribusi ulang sebagai berkas batas resmi. Yang di-commit hanya kode, test, dan README ini.
 
 ## 1. Isi berkas
 
@@ -18,11 +18,11 @@ Berkas: `provinces-simplified.geojson` di folder ini. Pemilik: Role A (R1). Pene
 ## 2. Sumber, lisensi, dan atribusi
 
 - Sumber: snapshot BIG `BATAS_KABKOTA_AR` edisi Juni 2026, generalisasi 0,001°, 541 fitur kab/kota, SHA-256 `0382eeeeb559991a41dbb9ba84d593740c4cea7614703f4c2a93d10495f3e478` ([05-boundary-sources](../../../docs/01-dataset/05-boundary-sources.md) §4–5). Snapshot itu sendiri **tidak** di-commit (tetap di `DATA_DIR/boundaries/`).
-- Lisensi BIG: **`UNKNOWN`** (HD-08, belum ada konfirmasi dari BIG). Sementara itu berlaku `ASSUMPTION` dari 05-boundary-sources §5: penggunaan akademik non-komersial dengan atribusi diperbolehkan.
-- **Tidak di-commit (HD-08):** keputusan tim G1 (4/4) hanya mengizinkan snapshot lokal sampai BIG menjawab. Review PR #83 (Zita, R3) mengingatkan bahwa commit ke repo publik sudah merupakan distribusi. Lanang (R1) memilih opsi "bangun lokal, jangan commit" pada 2026-12-10. Bila BIG mengizinkan, cukup hapus aturan di `.gitignore` folder ini lalu commit berkasnya. NFR-27 tetap berlaku: **hosting publik tidak boleh aktif sebelum HD-08 dijawab atau cadangan B5 dipakai.**
-- Teks atribusi wajib (05-boundary-sources §5 butir 2; FR-G5), juga ada di anggota `attribution`:
+- Lisensi BIG: **`VERIFIED`** (balasan email resmi BIG, 2026-12-14, HD-08): data publik, dapat dimanfaatkan di NKRI untuk nonkomersial/penelitian akademik tanpa izin khusus; *dissolve* dan visualisasi diizinkan sepanjang hasil olahan tidak didistribusikan ulang sebagai data batas wilayah resmi; wajib mencantumkan sumber (`geoservices.big.go.id`) dan keterangan pengolahan. Aman untuk hosting publik (NFR-27 terpenuhi).
+- **Tetap tidak di-commit:** agar mematuhi poin 2 balasan BIG (tidak mendistribusikan ulang berkas hasil olahan sebagai data batas resmi di repo publik), `provinces-simplified.geojson` tetap dibangun lokal/di server deploy dari snapshot BIG dan hanya dipakai sebagai layer visualisasi peta.
+- Teks atribusi wajib (balasan resmi BIG 2026-12-14; FR-G5), juga ada di anggota `attribution`:
 
-  > Batas wilayah: Badan Informasi Geospasial (BIG), Batas Wilayah Administrasi edisi Juni 2026
+  > Sumber batas wilayah: Basis Data Batas Wilayah Nasional Tahun 2026, Badan Informasi Geospasial (BIG) — diunduh melalui geoservices.big.go.id, dengan pengolahan lanjutan berupa dissolve dan penyederhanaan geometri untuk visualisasi
 
 ## 3. Cara dibuat
 
