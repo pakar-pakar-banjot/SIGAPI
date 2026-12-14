@@ -7,7 +7,8 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from sigapi_db import RunLogStore
+from cassandra import WriteTimeout, WriteType
+from sigapi_db import RunLogStore, WriterConfig
 
 
 class _FakePrepared:
@@ -370,7 +371,7 @@ def test_upsert_source_status_syncs_system_latest_monotonically_per_satellite() 
     assert not any("latest_acq_n20_utc" in cql for cql, _ in session.executed if "INSERT" in cql)
 
 
-def test_get_last_successful_run_rolls_over_january_to_december() -> None:
+def test_get_last_successful_run_looks_back_from_january_into_december() -> None:
     session = _FakeRunLogSession()
     store = RunLogStore(session)
     store.record_run(
@@ -402,3 +403,32 @@ def test_get_last_successful_run_rolls_over_january_to_december() -> None:
     )
     assert last_ok is not None
     assert last_ok["run_id"] == "run-dec"
+
+
+def test_record_run_retries_a_timed_out_write() -> None:
+    class _FlakyRunLogSession(_FakeRunLogSession):
+        def __init__(self) -> None:
+            super().__init__()
+            self.timeouts_left = 1
+
+        def execute(self, query: Any, params: Any = None) -> list[Any]:
+            if "INSERT INTO ingest_runs" in query.cql and self.timeouts_left:
+                self.timeouts_left -= 1
+                raise WriteTimeout("timeout", write_type=WriteType.SIMPLE)
+            return super().execute(query, params)
+
+    session = _FlakyRunLogSession()
+    store = RunLogStore(session, config=WriterConfig(retry_backoff_s=0))
+    store.record_run(
+        {
+            "run_id": "run-retry",
+            "started_at_utc": "2026-10-22T08:00:00Z",
+            "mode": "incremental",
+            "source_id": "VIIRS_NOAA20_NRT",
+            "processing_level": "NRT",
+            "satellite": "N20",
+            "status": "SUCCESS",
+        }
+    )
+    assert session.timeouts_left == 0
+    assert any("INSERT INTO ingest_runs" in cql for cql, _ in session.executed)
