@@ -7,8 +7,9 @@ import { expect, test, type Page } from '@playwright/test';
  * stack nyata (`E2E_BASE_URL`) hanya struktur dan perilaku yang dicek.
  */
 const MOCK = !process.env.E2E_BASE_URL;
-// Rentang bawaan cocok dengan mock. Pada stack nyata, isi `E2E_DATE_FROM`/`E2E_DATE_TO` dengan
-// rentang yang ada di `data_range` API (tanggal di luar rentang itu diganti nilai bawaan oleh UI).
+// Rentang bawaan (7 hari) cocok dengan mock maupun keyspace `nusafire_demo`. Pada stack nyata lain,
+// isi `E2E_DATE_FROM`/`E2E_DATE_TO` (disarankan ≤ 7 hari, agar sejalan dengan sub-rentang peta) di
+// dalam `data_range` API (tanggal di luar rentang itu diganti nilai bawaan oleh UI).
 const FROM = process.env.E2E_DATE_FROM ?? '2026-08-01';
 const TO = process.env.E2E_DATE_TO ?? '2026-08-07';
 const RANGE = `date_from=${FROM}&date_to=${TO}`;
@@ -130,12 +131,18 @@ test.describe('filter', () => {
   });
 
   test('tautan dengan filter yang sama memberi tampilan yang sama (AC-G6.2)', async ({ page }) => {
+    const problems = watchProblems(page);
     await page.goto(`/?${RANGE}&satellite=N21&confidence=h`);
     const filter = page.getByRole('form', { name: 'Filter' });
     await expect(filter.getByLabel('NOAA-21')).toBeChecked();
     await expect(filter.getByLabel('high')).toBeChecked();
     await expect(filter.getByLabel('low')).not.toBeChecked();
     await expect(filter.getByLabel('Dari')).toHaveValue(FROM);
+    const summary = page.getByRole('region', { name: 'Ringkasan' });
+    await expect(summary.getByText('Total deteksi hotspot')).toBeVisible();
+    await expect(summary.getByRole('alert')).toHaveCount(0);
+
+    expect(problems).toEqual([]);
   });
 });
 
