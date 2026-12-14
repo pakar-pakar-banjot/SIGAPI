@@ -1,0 +1,36 @@
+# Caddy untuk SIGAPI cloud (C-P7-002, ADR-003 §1, ADR-004 SEC-05/SEC-06).
+# SITE_DOMAIN dari environment (docker-compose.cloud.yml). Dengan nama DNS publik, Caddy mengambil
+# sertifikat Let's Encrypt otomatis dan mengalihkan HTTP → HTTPS. `localhost` memakai CA internal Caddy.
+
+{
+	admin 127.0.0.1:2019
+}
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Hanya path API yang ada di openapi.yaml + probe kesehatan; dokumentasi interaktif tidak dibuka.
+	@api path /api/* /health /ready
+	handle @api {
+		reverse_proxy api:8000
+	}
+
+	# SPA: path yang bukan berkas dikembalikan ke index.html (react-router).
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

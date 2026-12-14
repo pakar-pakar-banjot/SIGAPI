@@ -13,6 +13,10 @@ Skrip environment, smoke E2E, dan konfigurasi cloud. **Tanpa secret.**
 | [`scripts/test_check_env.py`](scripts/test_check_env.py) | Unit test skrip di atas | C-P4-004 |
 | [`scripts/smoke_e2e.py`](scripts/smoke_e2e.py) | Smoke E2E stack penuh: up → isi fixture → cek API → cek UI | C-P7-001 |
 | [`scripts/test_smoke_e2e.py`](scripts/test_smoke_e2e.py) | Unit test smoke (tanpa Docker/jaringan) | C-P7-001 |
+| [`../docker-compose.cloud.yml`](../docker-compose.cloud.yml) | Override cloud: proxy Caddy HTTPS, tanpa port host untuk cassandra/api | C-P7-002 |
+| [`cloud/`](cloud/) | Dockerfile proxy + `Caddyfile`, `cloud-init.yaml`, `provision-azure.sh`, `verify-external.sh`, `verify-host.sh` | C-P7-002 |
+
+Deploy cloud (Azure, HD-16): ikuti runbook [`docs/08-delivery/api-deploy.md`](../docs/08-delivery/api-deploy.md).
 
 ## 1. Menjalankan stack lokal
 
@@ -48,6 +52,7 @@ Prioritas sama dengan Docker Compose: environment shell > `.env` > default di `d
 | `API_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | api (C-P6-001) | Origin http(s), tanpa `*` (NFR-23) |
 | `WEB_PORT` | `5173` | web (port host) | 1–65535 |
 | `VITE_API_BASE_URL` | `http://127.0.0.1:${API_PORT}` | web dev (alamat API yang dipanggil browser) | Satu origin http(s), tanpa path. Biasanya tidak perlu diisi; `check_env.py` memakai `http://127.0.0.1:8000` sebagai default |
+| `SITE_DOMAIN` | `localhost` | proxy cloud (sertifikat HTTPS, origin CORS) | Nama host saja, tanpa skema/port/path |
 | `POLL_INTERVAL_MINUTES` | `15` | poller (Fase 5) | Bilangan bulat ≥ 1 |
 | `LOG_LEVEL` | `INFO` | api, pipeline | `DEBUG`/`INFO`/`WARNING`/`ERROR` |
 

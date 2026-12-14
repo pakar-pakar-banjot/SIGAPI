@@ -7,8 +7,8 @@
 # Konfigurasi hanya lewat environment variable (NFR-32, ADR-002); semua punya
 # default aman untuk dev sehingga `.env` boleh hanya berisi FIRMS_MAP_KEY.
 # Port host hanya terikat ke 127.0.0.1 (NFR-21). Tag image eksplisit (NFR-30).
-# Override cloud (proxy HTTPS, tanpa port selain 80/443) menyusul di
-# docker-compose.cloud.yml (C-P3-003 / Fase 7).
+# Override cloud (proxy HTTPS, tanpa port selain 80/443): docker-compose.cloud.yml
+# (C-P7-002, runbook docs/08-delivery/api-deploy.md).
 
 name: nusafire
 

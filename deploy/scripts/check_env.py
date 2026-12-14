@@ -78,6 +78,13 @@ def _cors(v: str) -> str | None:
     return None
 
 
+def _domain(v: str) -> str | None:
+    # Nama DNS untuk sertifikat Caddy (docker-compose.cloud.yml): tanpa skema, port, atau path.
+    if "://" in v or ":" in v or "/" in v or not HOST_RE.match(v):
+        return "harus nama host saja, mis. sigapi.southeastasia.cloudapp.azure.com (tanpa https:// atau port)"
+    return None
+
+
 def _origin(v: str) -> str | None:
     u = urlparse(v)
     if u.scheme not in ("http", "https") or not u.netloc or u.path not in ("", "/"):
@@ -123,6 +130,7 @@ SPECS: tuple[Spec, ...] = (
     Spec("API_PORT", "8000", _port),
     Spec("API_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173", _cors),
     Spec("WEB_PORT", "5173", _port),
+    Spec("SITE_DOMAIN", "localhost", _domain),
     Spec("VITE_API_BASE_URL", "http://127.0.0.1:8000", _origin),
     Spec("POLL_INTERVAL_MINUTES", "15", _poll),
     Spec("LOG_LEVEL", "INFO", _log_level),
