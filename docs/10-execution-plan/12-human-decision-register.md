@@ -27,7 +27,7 @@ Tim menyetujui semua rekomendasi di bawah pada 2026-11-19 (D1). Keputusan disamp
 | HD-09 | Periode historis final (OQ-05) | 2023-01-01 sampai sekarang ([07 §1](../01-dataset/07-dataset-recommendation.md#1-periode-hd-09)) | **tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-11-22; suara Zita & Abigail disampaikan Lanang di sesi Claude Code:** 2023-01-01 sampai sekarang, NOAA-20 + NOAA-21 |
 | HD-10 | Aturan tumpang tindih NRT/SP NOAA-21 (P1-09) | Satu produk per (satelit, tanggal UTC) ([04 §2](../01-dataset/04-nrt-vs-sp-and-latency.md#2-aturan-tumpang-tindih-nrtsp-yang-diusulkan-keputusan-hd-10)) | **tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-11-22; suara Zita & Abigail disampaikan Lanang di sesi Claude Code:** SP bila tersedia, NRT sesudahnya; penggantian NRT→SP per tanggal |
 | HD-11 | Aturan kualitas data awal | DQ-01 … DQ-15 ([06](../01-dataset/06-data-quality-rules.md)) | **tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-11-22; suara Zita & Abigail disampaikan Lanang di sesi Claude Code:** DQ-01 … DQ-15; tipe non-vegetasi dihitung semua + filter opsional; tanpa snapping tepi |
-| HD-08 | Lisensi BIG: boleh dipakai di aplikasi publik dan di-commit? (A-11, OQ-07) | Konfirmasi ke BIG/tanahair.indonesia.go.id; sampai ada jawaban: snapshot lokal, cadangan HDX | **tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-11-22; suara Zita & Abigail disampaikan Lanang di sesi Claude Code:** konfirmasi ke BIG sebelum hosting publik; snapshot lokal; cadangan **B5** (38 provinsi, bukan HDX; usulan Lanang 2026-11-21), dievaluasi dulu sebelum dipakai. Jawaban BIG masih ditunggu; siapa yang menghubungi belum ditetapkan. |
+| HD-08 | Lisensi BIG: boleh dipakai di aplikasi publik dan di-commit? (A-11, OQ-07) | Konfirmasi ke BIG/tanahair.indonesia.go.id; sampai ada jawaban: snapshot lokal, cadangan HDX | **tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-11-22** (menunggu konfirmasi BIG). **Selesai 2026-12-14 (`VERIFIED`, balasan email resmi BIG):** (1) data batas wilayah BIG bersifat publik dan dapat dimanfaatkan di NKRI untuk tujuan nonkomersial/penelitian akademik tanpa izin khusus; (2) pengolahan lanjutan (*dissolve*) dan visualisasi diperbolehkan **sepanjang hasil olahan tidak didistribusikan ulang sebagai data batas wilayah resmi** (berkas `provinces-simplified.geojson` tetap tidak di-commit ke repo publik); (3) wajib mencantumkan sumber (`geoservices.big.go.id`) dan keterangan pengolahan lanjutan (atribusi diperbarui di `texts.ts` & `web_boundaries.py`). Aman untuk hosting publik Fase 7 tanpa perlu beralih ke cadangan B5. |
 
 ## Dibutuhkan di G2–G4 (D5–D8)
 
@@ -78,7 +78,14 @@ Keputusan isi spesifikasi Fase 3 ([indeks & laporan konsistensi X-P3-901](../03-
 
 | ID | Keputusan | Kapan | Diputuskan |
 |---|---|---|---|
-| HD-25 | Teks final disclaimer ilmiah di UI | D-P6-005 | |
+| HD-25 | Teks final disclaimer ilmiah di UI | D-P6-005 | **tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-12-14, pertemuan offline tim:** disetujui memakai teks di `web/src/features/status/texts.ts` (`DISCLAIMER` dan `ATTRIBUTION_FIRMS`), dengan `ATTRIBUTION_BIG` disesuaikan ke format resmi balasan email BIG 2026-12-14 (mencantumkan `geoservices.big.go.id` dan keterangan pengolahan *dissolve* + penyederhanaan geometri). |
 | HD-26 | Kesimpulan analitis laporan eksperimen | B-P7-002 | |
-| HD-27 | Eksekusi rekonsiliasi NRT→SP (menghapus NRT) | A-P7-003 | |
+| HD-27 | Eksekusi rekonsiliasi NRT→SP (menghapus NRT) | A-P7-003 | **tim 4/4, 2026-12-14 (pertemuan offline):** ruang lingkup `A-P7-003` tetap dilanjutkan (tidak di-descope); eksekusi hapus NRT tetap menunggu persetujuan sebelum dijalankan. |
 | HD-28 | Feature freeze & kontingensi R-23 | X-P7-901 | |
+
+## Diputuskan di G5 & G6 (2026-12-14, pertemuan offline tim)
+
+Tim 4/4 (Lanang, Abi Funn, Zita, Abigail) menyetujui penutupan **GATE-G5** (`X-P5-901`) dan **GATE-G6** (`X-P6-901`) serta persetujuan tugas `B-P5-005`, `B-P5-006`, `B-P5-007` pada pertemuan offline 2026-12-14, setelah verifikasi poller nyata `python -m sigapi_pipeline poll --once` dan seluruh 9 endpoint API lokal terhadap `nusafire_dev`. Keputusan tambahan yang disepakati:
+- **Rebranding (`CR-11`):** NusaFire → **SIGAPI** (Opsi 2, PR #116).
+- **`B-P4-002` (smoke test 3 node):** tetap dikerjakan (didelegasikan ke Lanang/R1 karena R2 berhalangan sementara).
+- **Tindak lanjut teknis Fase 7:** (a) otomasi `RunLogStore.seed_provinces_and_system()` pada migrasi/startup agar `/api/v1/meta` tidak 503 di keyspace baru; (b) kalibrasi p99 `/timeline` terhadap NFR; (c) catatan Recharts & Windows `cassandra-driver` di `ADR-001` serta perbaikan typo UI spec diterapkan sekarang.

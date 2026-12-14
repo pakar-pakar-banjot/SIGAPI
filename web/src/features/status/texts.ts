@@ -13,6 +13,6 @@ export const ATTRIBUTION_FIRMS =
   'Data deteksi hotspot: NASA FIRMS (Fire Information for Resource Management System), produk VIIRS NOAA-20 dan NOAA-21.';
 export const FIRMS_URL = 'https://www.earthdata.nasa.gov/data/tools/firms';
 export const ATTRIBUTION_BASEMAP = 'Peta dasar: © OpenStreetMap contributors.';
-/** Teks BIG dari README A-P5-009 §2 (wajib, FR-G5). */
+/** Teks BIG sesuai balasan resmi BIG 2026-12-14 (HD-08, FR-G5). */
 export const ATTRIBUTION_BIG =
-  'Batas wilayah: Badan Informasi Geospasial (BIG), Batas Wilayah Administrasi edisi Juni 2026';
+  'Sumber batas wilayah: Basis Data Batas Wilayah Nasional Tahun 2026, Badan Informasi Geospasial (BIG) — diunduh melalui geoservices.big.go.id, dengan pengolahan lanjutan berupa dissolve dan penyederhanaan geometri untuk visualisasi';

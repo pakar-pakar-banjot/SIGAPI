@@ -42,7 +42,7 @@
 
 | ID | Elemen | Perilaku |
 |---|---|---|
-| SH-1 | Header + navigasi | Judul "SIGAPI" (Sistem Informasi Geospasial Titip API); tautan ke 3 halaman |
+| SH-1 | Header + navigasi | Judul "SIGAPI" (Sistem Informasi Geospasial Titik Api); tautan ke 3 halaman |
 | SH-2 | Bar filter global (Dashboard dan Perbandingan) | Lihat §4. Halaman Status tidak punya filter global |
 | SH-3 | Indikator kesegaran data | Lihat §6 |
 | SH-4 | Disclaimer ilmiah | Terlihat tanpa interaksi (AC-G2.1); teks usulan di §8 |

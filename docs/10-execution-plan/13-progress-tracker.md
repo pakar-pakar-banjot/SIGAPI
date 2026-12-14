@@ -29,14 +29,14 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 | Bagian | P1 | P2 | P3 | P4 | P5 | P6 | P7 | P8 | Semua |
 |---|---|---|---|---|---|---|---|---|---|
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 10 / 10 / 10 | · | 0 / 0 / 4 | 0 / 0 / 2 | **25 / 25 / 31** |
-| Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 1 / 2 | 4 / 7 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **11 / 14 / 20** |
+| Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 1 / 2 | 7 / 7 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **14 / 14 / 20** |
 | Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 0 / 0 / 5 | 0 / 0 / 2 | **18 / 18 / 25** |
 | Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 0 / 0 / 3 | 0 / 0 / 3 | **17 / 17 / 23** |
-| Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 1 | 0 / 0 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **5 / 5 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 10 / 11 | 14 / 17 / 18 | 19 / 19 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **76 / 79 / 110** |
+| Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **7 / 7 / 11** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 10 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 0 / 0 / 18 | 0 / 0 / 10 | **81 / 81 / 110** |
 
-Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4.
-Menunggu persetujuan manusia: B-P5-005, B-P5-006, B-P5-007.
+Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4, GATE-G5, GATE-G6.
+Menunggu persetujuan manusia: tidak ada.
 <!-- progress:summary:end -->
 
 ## Gerbang
@@ -46,8 +46,8 @@ Menunggu persetujuan manusia: B-P5-005, B-P5-006, B-P5-007.
 - [x] **GATE-G2** G2 — requirements, NFR, semantik data, MVP terkunci · bukti: paket G2 = D-P2-001…003, C-P2-001, A-P2-001, B-P2-001 (semua ✅); keputusan di 12 (HD-12, HD-13, HD-20, HD-29…HD-36) + STATUS §1/§6/§8 (X-P2-901) · disetujui: tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-11-29 15.00 WIB; disampaikan Lanang di sesi Claude Code (2026-11-30)
 - [x] **GATE-G3** G3 — kontrak canonical event, access patterns, model data, OpenAPI, UI spec, ADR · bukti: paket G3 = A-P3-001/002, B-P3-001/002/003, C-P3-001/002, D-P3-001 (semua ✅); laporan konsistensi X-P3-901 ([03-specs/README](../03-specs/README.md) §2): 0 ketidakcocokan terbuka setelah CR-05, CR-06, CR-08 (PR #57), CR-07 (PR #58, #59) dan CR-09 `veg_outside_count` (PR #60); keputusan G3 di 12 (HD-14…19, HD-21, HD-37…39) + STATUS §1/§3/§6/§8 · disetujui: tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-12-05, grup WA tim; persetujuan skema Zita bersyarat `veg_outside_count`, syarat terpenuhi PR #60 2026-12-06 (review APPROVED Zita); disampaikan Lanang di sesi Claude Code
 - [x] **GATE-G4** G4 — harness: repo, AGENTS.md, Compose, CI hijau · bukti: paket G4 = A-P4-001/002, B-P4-001, C-P4-001/004/005, D-P4-001/002/003 (semua ✅); uji fresh clone X-P4-901 dari `main` `7816ac7` (2026-12-03) setelah PR #52 (LF) dan #53 (satu compose dev); AGENTS.md lengkap (D-P4-003 ✅); CI `main` hijau; patch cross-spawn 7.1.2 ikut di PR #54 atas permintaan Lanang (review Abigail, R4, pemilik web/) + STATUS §1/§6/§8 · disetujui: tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-12-03 23.28 WIB; disampaikan Lanang di sesi Claude Code
-- [ ] **GATE-G5** G5 — ETL dua mode + Cassandra berisi data nyata, test DB & ETL lulus · bukti: — · disetujui: —
-- [ ] **GATE-G6** G6 — API + dashboard berjalan di data nyata secara lokal (integrasi lokal pertama) · bukti: — · disetujui: —
+- [x] **GATE-G5** G5 — ETL dua mode + Cassandra berisi data nyata, test DB & ETL lulus · bukti: paket G5 = A-P5-001…010 dan B-P5-001…007 (semua ✅); backfill 2023-01-01…2026-11-18 2.233.526 baris (B-P5-006); poller nyata `python -m sigapi_pipeline poll --once` terhadap NASA FIRMS + Cassandra `nusafire_dev` 2026-12-14 (`VIIRS_NOAA20_NRT` 1.692 read / 1.496 loaded / 196 outside; `VIIRS_NOAA21_NRT` 1.581 read / 1.383 loaded / 198 outside; 0 rejected, exit 0); harness idempotensi I-1…I-5 + Q-01…Q-08 lulus di Cassandra 5.0.9 + CI hijau (PR #116) · disetujui: tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-12-14, pertemuan offline tim; dicatat di STATUS.md §8
+- [x] **GATE-G6** G6 — API + dashboard berjalan di data nyata secara lokal (integrasi lokal pertama) · bukti: paket G6 = C-P6-001…010 dan D-P6-001…009 (semua ✅) + G5 ✅; checklist mock-to-real D-P6-007 ✅; verifikasi E2E lokal X-P6-901 2026-12-14 (`docker compose up -d --wait --build api` image `sigapi-api:dev` + `poll --once` nyata + seluruh 9 endpoint `/ready`, `/meta`, `/summary`, `/timeline`, `/provinces/ranking`, `/provinces/{code}`, `/detections`, `/frp/distribution`, `/pipeline/status` HTTP 200 dengan 2.879 deteksi & 394 outside); tindak lanjut Fase 7: otomasi `seed_provinces_and_system()` & kalibrasi p99 `/timeline` · disetujui: tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-12-14, pertemuan offline tim; dicatat di STATUS.md §8
 - [ ] **GATE-G7** G7 — test, idempotensi, eksperimen, deploy cloud, feature freeze dipatuhi · bukti: — · disetujui: —
 - [ ] **GATE-G8** G8 — dokumentasi teknis final, checklist penerimaan · bukti: — · disetujui: —
 
@@ -133,9 +133,9 @@ Menunggu persetujuan manusia: B-P5-005, B-P5-006, B-P5-007.
 - [x] **B-P5-002** Writer adapter Cassandra (idempoten) · R2 · bukti: branch `b/B-P5-002-cassandra-writer` (2026-12-12): `db/src/nusafire_db/writer.py`, unit 13/13 + integrasi Cassandra 5.0.9 16/16 lulus (termasuk 26 sampel kanonis & tulis 2× idempoten), `ruff==0.17.6` lulus, 0 ALLOW FILTERING · disetujui: Zita (R3), 2026-12-13, approve PR #87 di GitHub; dicatat Zita (R3); setelah uji ulang integrasi 18/18 + probe orphan; MINOR (row_count, window_dates, test perubahan kunci, catatan Windows) dibawa ke serah-terima A-P5-006/B-P5-003
 - [x] **B-P5-003** Builder read model/agregat · R2 · bukti: db/src/nusafire_db/aggregates.py, db/tests/test_aggregates_*.py (18 unit + 1 integration passed, ruff 0.17.6 OK, 2026-12-13) · disetujui: Zita (R3), 2026-12-13, approve PR #89 di GitHub (pullrequestreview-6314666107); dicatat Zita (R3); setelah uji ulang integrasi 23/23 + uji silang writer→builder→repository API (26 sampel identik dengan fake); MINOR (test syarat SP pada veg, import Session di TYPE_CHECKING) dan temuan lintas tugas baris PROVINCE/SYSTEM metadata_registry dibawa ke koordinator
 - [x] **B-P5-004** Tabel run log & checkpoint + writer · R2 · bukti: db/src/nusafire_db/runlog.py, db/tests/test_runlog_*.py (18 unit + 1 integration passed, 2026-12-13) · disetujui: Zita (R3), 2026-12-13, approve PR #90 di GitHub (pullrequestreview-6314666309); dicatat Zita (R3); setelah uji ulang integrasi db 28/28 (writer + builder + run log) di Cassandra 5.0.9; MINOR (duplikasi record_run/upsert_source_status dengan writer.py, test rollover Januari & checkpoint saat run terbaru gagal, import Session di TYPE_CHECKING) dibawa ke serah-terima A-P5-006
-- [x] **B-P5-005** Test database per access pattern · R2 · bukti: db/tests/test_access_patterns.py, db/src/nusafire_db/runlog.py (24 unit + 8 Q-01..Q-08 integration passed, 0 ALLOW FILTERING, 2026-12-13) · disetujui: —
-- [x] **B-P5-006** Load backfill penuh + inspeksi ukuran partisi · R2 · bukti: db/README.md §4; backfill 2023-01-01…2026-11-18, 556 unit SUCCESS; `inspect_backfill.py` PASS (detail = indeks = agregat = run log `events_loaded` = 2.233.526); partisi maks 3.379.391 B (±3,2 MiB, 13.217 baris) vs estimasi ±4–5 MB (nodetool tablestats/tablehistograms, 2026-12-13) · disetujui: —
-- [x] **B-P5-007** Dokumentasi database · R2 · bukti: PR #114: `db/README.md` (setup, migrasi, ringkasan 10 tabel, contoh query cqlsh Q-01…Q-08, prosedur rebuild agregat A & B); 10/10 perintah cqlsh Q-01…Q-08 diuji langsung oleh Role A pada Cassandra 5.0.9 (`exit 0`, 0 error, 2026-12-13); dimulai dengan izin eksplisit Abi Funn (R2, 2026-12-13) · disetujui: —
+- [x] **B-P5-005** Test database per access pattern · R2 · bukti: db/tests/test_access_patterns.py, db/src/nusafire_db/runlog.py (24 unit + 8 Q-01..Q-08 integration passed, 0 ALLOW FILTERING, 2026-12-13) · disetujui: tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-12-14, pertemuan offline tim
+- [x] **B-P5-006** Load backfill penuh + inspeksi ukuran partisi · R2 · bukti: db/README.md §4; backfill 2023-01-01…2026-11-18, 556 unit SUCCESS; `inspect_backfill.py` PASS (detail = indeks = agregat = run log `events_loaded` = 2.233.526); partisi maks 3.379.391 B (±3,2 MiB, 13.217 baris) vs estimasi ±4–5 MB (nodetool tablestats/tablehistograms, 2026-12-13) · disetujui: tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-12-14, pertemuan offline tim
+- [x] **B-P5-007** Dokumentasi database · R2 · bukti: PR #114: `db/README.md` (setup, migrasi, ringkasan 10 tabel, contoh query cqlsh Q-01…Q-08, prosedur rebuild agregat A & B); 10/10 perintah cqlsh Q-01…Q-08 diuji langsung oleh Role A pada Cassandra 5.0.9 (`exit 0`, 0 error, 2026-12-13); dimulai dengan izin eksplisit Abi Funn (R2, 2026-12-13) · disetujui: tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-12-14, pertemuan offline tim
 
 ### P7 — Integration, Testing & Experiments
 
@@ -263,11 +263,11 @@ Menunggu persetujuan manusia: B-P5-005, B-P5-006, B-P5-007.
 
 ### P5 — ETL & Cassandra Implementation
 
-- [ ] **X-P5-901** Checkpoint D10 (R-14) + paket G5 · Koordinator (R2) · bukti: — · disetujui: —
+- [x] **X-P5-901** Checkpoint D10 (R-14) + paket G5 · Koordinator (R2) · bukti: checklist G5 lengkap 2026-12-14: A-P5-001…010 & B-P5-001…007 semua ✅; backfill penuh 2.233.526 baris (B-P5-006); uji poller nyata `python -m sigapi_pipeline poll --once` terhadap NASA FIRMS + Cassandra lokal (`VIIRS_NOAA20_NRT` 1.692/1.496/196, `VIIRS_NOAA21_NRT` 1.581/1.383/198, 0 rejected, exit 0); harness idempotensi I-1…I-5 (44/44 integrasi) & Q-01…Q-08 (14/14 integrasi) lulus; tidak perlu kontingensi R-14; dicatat di STATUS.md §8 · disetujui: tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-12-14, pertemuan offline tim
 
 ### P6 — Backend & Frontend Implementation
 
-- [ ] **X-P6-901** Integrasi E2E lokal pertama (D13) + paket G6 · Koordinator (R2) · bukti: — · disetujui: —
+- [x] **X-P6-901** Integrasi E2E lokal pertama (D13) + paket G6 · Koordinator (R2) · bukti: checklist G6 lengkap 2026-12-14: C-P6-001…010 & D-P6-001…009 semua ✅ + G5 ✅; checklist mock-to-real D-P6-007 ✅; verifikasi E2E lokal `docker compose up -d --wait --build api` (`sigapi-api:dev`) terhadap `nusafire_dev` hasil `poll --once` nyata + `RunLogStore.seed_provinces_and_system()`: seluruh 9 endpoint (`/ready`, `/meta` 38 prov, `/summary` 2.879 deteksi / 394 outside, `/timeline` 5 titik, `/provinces/ranking`, `/provinces/64`, `/detections`, `/frp/distribution`, `/pipeline/status` 2 run `SUCCESS`) menjawab HTTP 200; temuan untuk Fase 7: otomasi `seed_provinces_and_system()` saat migrasi/startup agar `/meta` tidak 503 di DB baru; dicatat di STATUS.md §8 · disetujui: tim 4/4 (Lanang, Abi Funn, Zita, Abigail), 2026-12-14, pertemuan offline tim
 
 ### P7 — Integration, Testing & Experiments
 
