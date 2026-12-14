@@ -77,6 +77,17 @@ Panel memakai `useMeta()` (data `getMeta`) dan `useFilters()` (`filters`, `apiFi
 - **Dashboard, DB-8** (`src/features/frp/`): 8 kelas FRP (MW) dari `getFrpDistribution`, memakai filter global, sebagai tabel berbatang (angka selalu tertulis). Tanpa deteksi tampil state kosong.
 - **`/bandingkan`** (`src/features/compare/`): Periode A = Dari/Sampai filter global; Periode B default periode sebelumnya dengan panjang sama dan tersimpan di URL (`b_from`, `b_to`). Dua panggilan `getSummary` dan `getTimeline` per periode (tanpa endpoint baru). Satelit tunggal (tidak ada perbandingan lintas sensor), granularitas dan skala grafik sama, filter tipe vegetasi hanya dipakai bila berlaku untuk kedua periode, peringatan untuk data tidak lengkap dan beda produk SP/NRT.
 
+## E2E smoke test (D-P7-001)
+
+Tes alur utama di browser sungguhan dengan Playwright (HD-14), di `web/e2e/`. Memakai Chrome yang sudah terpasang (`channel: 'chrome'`), jadi tidak ada unduhan browser. Bukan bagian `npm test` (Vitest mengecualikan `e2e/`) dan belum masuk CI.
+
+| Perintah                                                                       | Fungsi                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run e2e`                                                                  | Menyalakan Vite dengan API mock (`VITE_USE_MOCK=true`, port 4175), lalu menjalankan semua tes                                                                                                                                     |
+| `E2E_BASE_URL=http://127.0.0.1:5173 E2E_DATE_FROM=… E2E_DATE_TO=… npm run e2e` | Menjalankan tes terhadap aplikasi yang sudah berjalan (stack lokal; `VITE_API_BASE_URL` menunjuk ke API). Angka khusus mock dilewati; tanggal harus ada di `data_range` API (bawaan 2026-08-01…2026-08-07 hanya cocok untuk mock) |
+
+Yang dicek (`e2e/smoke.spec.ts`): ringkasan, peringkat, peta, linimasa, histogram FRP, dan footer tampil tanpa galat konsol atau respons API ≥ 400; memilih provinsi dari peringkat mengisi `province_code` dan memuat peta, lalu "Kembali ke nasional"; filter satelit, confidence, dan tanggal memperbarui URL dan "Atur ulang" memulihkan; tautan yang sama memberi filter yang sama; halaman Bandingkan (dua periode, catatan metodologi, tanpa "Keduanya") dan Status.
+
 ## Mock API (D-P4-002)
 
 Selama backend belum ada, frontend dapat memakai mock yang **hanya berisi contoh dari `docs/03-specs/api/openapi.yaml`** (MSW). Setiap operasi GET di kontrak punya handler; isinya dibaca langsung dari kontrak, jadi tidak ada data yang disalin atau dikarang.

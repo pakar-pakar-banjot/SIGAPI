@@ -232,7 +232,7 @@ Menunggu persetujuan manusia: B-P4-002.
 
 ### P7 — Integration, Testing & Experiments
 
-- [ ] **D-P7-001** E2E smoke test UI · R4 · bukti: — · disetujui: —
+- [ ] **D-P7-001** E2E smoke test UI · R4 · bukti: belum selesai, 2026-12-14, branch `d/D-P7-001-e2e-smoke-test`: `web/e2e/smoke.spec.ts` (6 tes) dan `web/playwright.config.ts` (dependensi dev `@playwright/test` 1.66.0, HD-14); `npm run e2e` terhadap API mock di Chrome: 6 lulus; BELUM dijalankan terhadap stack lokal nyata (kriteria kartu: "Alur utama lulus pada stack lokal"): demo API sudah mati dan Docker tidak ada di mesin ini, jalankan `E2E_BASE_URL=... npm run e2e` setelah stack naik; `web/e2e/` diserahkan ke R2 untuk X-P7-901 · disetujui: —
 - [ ] **D-P7-002** Review terminologi ilmiah, disclaimer, aksesibilitas · R4 · bukti: — · disetujui: —
 - [ ] **D-P7-003** Hardening & perbaikan bug UI (time-box) · R4 · bukti: — · disetujui: —
 
