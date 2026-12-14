@@ -189,7 +189,7 @@ Menunggu persetujuan manusia: B-P4-002, C-P7-001.
 - [ ] **C-P7-002** Provisioning cloud + deploy pertama · R3 · bukti: — · disetujui: —
 - [ ] **C-P7-003** Poller di cloud + monitoring + restart · R3 · bukti: — · disetujui: —
 - [ ] **C-P7-004** Checklist keamanan + verifikasi · R3 · bukti: — · disetujui: —
-- [ ] **C-P7-005** Hardening & perbaikan bug API/deploy (time-box) · R3 · bukti: — · disetujui: —
+- [ ] **C-P7-005** Hardening & perbaikan bug API/deploy (time-box) · R3 · bukti: berjalan (2026-12-14), branch `c/C-P7-005-api-deploy-hardening`: bug #1 (keyspace baru tanpa skema/PROVINCE/SYSTEM → `/meta` 503 walau data ada) diperbaiki dengan service `db-bootstrap` + 17 unit test, diuji lokal (migrasi 10 tabel, 38 PROVINCE + SYSTEM, idempoten); bug web→API diperbaiki di PR #122; kalibrasi p99 `/timeline` menunggu ukuran B-P7-004 · disetujui: —
 
 ### P8 — Documentation & Final Delivery
 

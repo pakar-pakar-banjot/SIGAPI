@@ -52,6 +52,7 @@ CONF_KEY = {"low": "l", "nominal": "n", "high": "h"}
 EXPECTED_STATE = {
     "cassandra": "healthy",
     "db-init": "exited(0)",
+    "db-bootstrap": "exited(0)",  # migrasi + seed PROVINCE/SYSTEM (C-P7-005)
     "api": "healthy",
     "web": "healthy",
 }
