@@ -63,7 +63,7 @@ docker build -t sigapi-api ./api
 docker run --rm --network <jaringan-compose> -p 127.0.0.1:8000:8000 -e CASSANDRA_HOSTS=cassandra sigapi-api
 ```
 
-Service `api` di `docker-compose.yml` memakai image ini (`build: ./api`, C-P6-007): `docker compose up -d --wait --build api`. Endpoint data butuh tabel skema v1 di keyspace (`db/scripts/migrate.sh`, B-P5-001); `/ready` hanya mengecek koneksi.
+Service `api` di `docker-compose.yml` memakai image ini (`build: ./api`, C-P6-007): `docker compose up -d --wait --build api`. Skema v1 dan baris PROVINCE/SYSTEM disiapkan otomatis oleh service `db-bootstrap` sebelum `api` (C-P7-005); `/ready` hanya mengecek koneksi.
 
 Test integrasi Cassandra (C-P6-007) juga dijalankan di container, terhubung ke Cassandra Compose (`docker compose up -d --wait cassandra db-init`). Dari root repo (Git Bash di Windows: awali dengan `MSYS_NO_PATHCONV=1`):
 
@@ -88,7 +88,7 @@ Pengecualian hanya lewat `PENDING` (operasi kontrak yang belum dibuat; saat ini 
 
 ## Mencoba API dengan data demo (C-P6-009)
 
-Pipeline belum mengisi Cassandra, jadi keyspace dev `nusafire_dev` masih kosong. Di clone bersih `db-init` hanya membuat keyspace tanpa tabel, sehingga endpoint data menjawab 500 `INTERNAL_ERROR` (log: `table metadata_registry does not exist`). Setelah skema dimigrasi (`bash db/scripts/migrate.sh`) jawabannya 503 "Data belum tersedia." sampai pipeline memuat data. Untuk mencoba API, isi keyspace terpisah `nusafire_demo` dengan data contoh, lalu jalankan service `api` terhadap keyspace itu. `nusafire_dev` tidak disentuh.
+Pipeline belum mengisi Cassandra, jadi keyspace dev `nusafire_dev` masih kosong. Di clone bersih, `db-init` membuat keyspace dan `db-bootstrap` memigrasi skema serta men-seed baris PROVINCE/SYSTEM (C-P7-005), sehingga endpoint data menjawab 503 "Data belum tersedia." sampai pipeline memuat data. Untuk mencoba API, isi keyspace terpisah `nusafire_demo` dengan data contoh, lalu jalankan service `api` terhadap keyspace itu. `nusafire_dev` tidak disentuh.
 
 Data demo: 26 event canonical nyata (`docs/03-specs/data/samples/`), baris SOURCE, dan run ingest fixture test. Ini sumber yang sama dengan contoh respons di `openapi.yaml`. Karena itu respons untuk filter contoh **sama persis** dengan contoh di kontrak (dicek 2026-12-13 untuk `summary`, `summary-province`, `timeline`, `ranking`, `province`, `detections`, `frp-distribution`). Datanya ilustrasi kecil, bukan statistik.
 
@@ -175,7 +175,7 @@ Semua galat memakai bentuk `{"error":{"code","message","details","request_id"}}`
 | 404 | `NOT_FOUND` | Kode provinsi di path bukan kode BIG, atau path tidak ada | `…/provinces/99?…` → `"details":{"parameter":"code"}` |
 | 405 | `METHOD_NOT_ALLOWED` | Metode selain GET; header `Allow: GET` | `curl -s -X POST …/api/v1/summary` → `"message":"Hanya metode GET yang didukung."` |
 | 500 | `INTERNAL_ERROR` | Galat tak terduga di server | — (diuji di `tests/test_contract.py`) |
-| 503 | `SERVICE_UNAVAILABLE` | Cassandra tidak terjangkau (`/ready`, endpoint data), atau data belum dimuat (tanpa baris SYSTEM: `"Data belum tersedia."`) | API terhadap `nusafire_dev` yang sudah dimigrasi (`bash db/scripts/migrate.sh`) tetapi masih kosong. Sebelum migrasi: 500 (tabel belum ada) |
+| 503 | `SERVICE_UNAVAILABLE` | Cassandra tidak terjangkau (`/ready`, endpoint data), atau data belum dimuat (tanpa baris SYSTEM: `"Data belum tersedia."`) | API terhadap `nusafire_dev` yang sudah di-bootstrap (`db-bootstrap`) tetapi belum berisi data |
 | 429 | `RATE_LIMITED` | Ada di kontrak (NFR-25, cloud); belum diimplementasikan | — |
 
 ## Repository (kontrak C)
