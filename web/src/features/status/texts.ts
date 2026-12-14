@@ -1,6 +1,6 @@
 /**
- * Teks tetap UI (spek §6 dan §8). Disclaimer = usulan spek (`RECOMMENDATION`); teks final adalah
- * keputusan tim (HD-25) dan hanya diubah di sini.
+ * Teks tetap UI (spek §6 dan §8). Teks final `DISCLAIMER`, `ATTRIBUTION_FIRMS`, dan
+ * `ATTRIBUTION_BIG` disetujui tim 4/4 pada 2026-12-14 (HD-25, HD-08) dan hanya diubah lewat CR.
  */
 export const DISCLAIMER =
   'Data ini adalah deteksi hotspot (anomali panas) dari satelit VIIRS (NASA FIRMS), bukan konfirmasi kebakaran. Satu deteksi dapat berasal dari sumber panas lain, dan kejadian dapat tidak terdeteksi, misalnya tertutup awan atau di luar lintasan satelit. Jumlah deteksi bergantung pada jumlah lintasan satelit dan tidak boleh dibandingkan antar sensor.';

@@ -68,7 +68,7 @@ describe('SummaryOverview (DB-1…DB-4)', () => {
     );
     renderDashboard('/?province_code=93');
     const kpi = await panel('Ringkasan');
-    expect(within(kpi).queryByText('Provinsi dengan deteksi')).not.toBeInTheDocument();
+    expect(within(kpi).queryByText('Provinsi dengan deteksi hotspot')).not.toBeInTheDocument();
     expect(within(kpi).getByText('Tidak berlaku untuk satu provinsi.')).toBeInTheDocument();
   });
 

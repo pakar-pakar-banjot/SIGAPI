@@ -106,4 +106,46 @@ describe('aksesibilitas dasar (D-P6-006)', () => {
     expect(chart).toHaveAccessibleName(/Linimasa deteksi hotspot, \d+ periode/);
     expect(chart.querySelectorAll('title').length).toBeGreaterThan(0);
   });
+
+  it.each(['/', '/bandingkan', '/status'])(
+    'halaman %s: semua kontrol punya nama aksesibel dan hierarki heading tidak melompat (D-P7-002)',
+    async (route) => {
+      renderApp(route);
+      if (route === '/') await screen.findByRole('region', { name: 'Peringkat provinsi' });
+      else if (route === '/bandingkan') await screen.findByRole('region', { name: 'Periode A' });
+      else await screen.findByRole('heading', { name: 'Status pipeline' });
+
+      expect(screen.getByRole('banner')).toBeInTheDocument();
+      expect(screen.getAllByRole('main')).toHaveLength(1);
+      expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+
+      const controls = ['button', 'link', 'combobox', 'checkbox', 'radio'] as const;
+      for (const role of controls) {
+        for (const element of screen.queryAllByRole(role)) {
+          expect(
+            element,
+            `${route} ${role}: ${element.outerHTML.slice(0, 80)}`,
+          ).toHaveAccessibleName();
+        }
+      }
+
+      // Hierarki heading: h1 ada tepat 1, dan level heading tidak pernah melompat > 1 (mis. h2 → h4).
+      const levels = Array.from(document.querySelectorAll('h1, h2, h3, h4, h5, h6')).map((el) =>
+        Number(el.tagName[1]),
+      );
+      expect(levels.filter((l) => l === 1)).toHaveLength(1);
+      for (let i = 1; i < levels.length; i++) {
+        expect(
+          levels[i] - levels[i - 1],
+          `heading jump di ${route}: ${levels.join('→')}`,
+        ).toBeLessThanOrEqual(1);
+      }
+
+      // Tautan eksternal target="_blank" memberi tahu pembaca layar bahwa tautan membuka tab baru.
+      const external = screen.getByRole('link', { name: /Info NASA FIRMS/ });
+      expect(external).toHaveAttribute('target', '_blank');
+      expect(external).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(external).toHaveAccessibleName(/buka di tab baru/i);
+    },
+  );
 });
