@@ -152,7 +152,7 @@ test.describe('halaman lain', () => {
     await page.goto(`/?${RANGE}`);
     await page
       .getByRole('navigation', { name: 'Halaman' })
-      .getByRole('link', { name: 'Bandingkan' })
+      .getByRole('link', { name: 'Bandingkan periode' })
       .click();
 
     await expect(page).toHaveURL(/\/bandingkan/);

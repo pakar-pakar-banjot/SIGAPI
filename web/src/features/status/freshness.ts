@@ -58,3 +58,40 @@ export const SOURCE_NAMES: Record<SourceStatus['source_id'], string> = {
   VIIRS_NOAA20_NRT: 'NOAA-20, NRT (sementara)',
   VIIRS_NOAA21_NRT: 'NOAA-21, NRT (sementara)',
 };
+
+export const SOURCE_SHORT: Record<SourceStatus['source_id'], string> = {
+  VIIRS_NOAA20_SP: 'NOAA-20 SP',
+  VIIRS_NOAA21_SP: 'NOAA-21 SP',
+  VIIRS_NOAA20_NRT: 'NOAA-20 NRT',
+  VIIRS_NOAA21_NRT: 'NOAA-21 NRT',
+};
+
+export const SATELLITE_SHORT: Record<SourceStatus['source_id'], string> = {
+  VIIRS_NOAA20_SP: 'NOAA-20',
+  VIIRS_NOAA21_SP: 'NOAA-21',
+  VIIRS_NOAA20_NRT: 'NOAA-20',
+  VIIRS_NOAA21_NRT: 'NOAA-21',
+};
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+/** Offset WIB tetap +7 jam (sama dengan `formatLocal`). */
+function wib(timestamp: string): Date {
+  return new Date(Date.parse(timestamp) + 7 * 3_600_000);
+}
+
+/** `2026-09-19T05:46:00Z` → "19 Sep 12.46" (WIB), untuk kolom tabel run. */
+export function formatShortWib(timestamp: string | null): string {
+  if (timestamp === null) return 'belum ada';
+  const d = wib(timestamp);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${pad(d.getUTCHours())}.${pad(d.getUTCMinutes())}`;
+}
+
+/** `2026-09-19T05:46:00Z` → "19 Sep 2026 12.46 WIB (UTC 05.46)". */
+export function formatLongWib(timestamp: string | null): string {
+  if (timestamp === null) return 'belum ada';
+  const d = wib(timestamp);
+  const u = new Date(timestamp);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()} ${pad(d.getUTCHours())}.${pad(d.getUTCMinutes())} WIB (UTC ${pad(u.getUTCHours())}.${pad(u.getUTCMinutes())})`;
+}

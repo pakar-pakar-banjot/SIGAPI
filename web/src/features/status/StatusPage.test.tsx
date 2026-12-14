@@ -41,8 +41,8 @@ async function statusPanel(): Promise<HTMLElement> {
   return region;
 }
 
-const sourcesTable = (region: HTMLElement) =>
-  within(within(region).getByRole('table', { name: 'Kesegaran dan kondisi per sumber' }));
+const sourceCard = (region: HTMLElement, name: RegExp) =>
+  within(region).getByRole('listitem', { name });
 
 const nrt = example.sources[0];
 const sp: SourceStatus = {
@@ -69,36 +69,39 @@ describe('halaman Status (ST-1…ST-5)', () => {
     serve({});
     renderApp('/status');
     const region = await statusPanel();
-    const row = sourcesTable(region).getByRole('row', { name: /NOAA-20, NRT/ });
-    expect(row).toHaveTextContent('dalam batas (≤ 18 jam)');
-    expect(row).toHaveTextContent('2026-09-19 05:46 UTC / 2026-09-19 12:46 WIB');
-    expect(row).toHaveTextContent('umur 6,23 jam');
-    expect(row).toHaveTextContent('normal');
+    const card = sourceCard(region, /NOAA-20, NRT/);
+    expect(card).toHaveTextContent('dalam batas (≤ 18 jam)');
+    expect(card).toHaveTextContent('19 Sep 2026 12.46 WIB (UTC 05.46)');
+    expect(card).toHaveTextContent('umur 6,23 jam');
+    expect(within(region).getByRole('region', { name: 'Kondisi poll' })).toHaveTextContent(
+      'Normal',
+    );
   });
 
   it('sumber SP tampil "arsip", bukan basi, walau API menandai stale', async () => {
     serve({ sources: [nrt, sp] });
     renderApp('/status');
     const region = await statusPanel();
-    const row = sourcesTable(region).getByRole('row', { name: /NOAA-20, arsip \(SP\)/ });
-    expect(row).toHaveTextContent('arsip (SP)');
-    expect(row).not.toHaveTextContent(/basi/);
+    const card = sourceCard(region, /NOAA-20, arsip \(SP\)/);
+    expect(card).toHaveTextContent('arsip (SP)');
+    expect(card).toHaveTextContent('Arsip, tidak dihitung basi');
+    expect(card).not.toHaveTextContent(/basi \(>/);
   });
 
   it('sumber NRT stale tampil "basi" dengan ambang dari API', async () => {
     serve({ sources: [{ ...nrt, freshness: 'stale', data_age_hours: 40 }] });
     renderApp('/status');
     const region = await statusPanel();
-    expect(sourcesTable(region).getByRole('row', { name: /NOAA-20, NRT/ })).toHaveTextContent(
-      'basi (> 30 jam)',
-    );
+    expect(sourceCard(region, /NOAA-20, NRT/)).toHaveTextContent('basi (> 30 jam)');
   });
 
   it('kondisi terganggu bila API menandai degraded', async () => {
     serve({ sources: [{ ...nrt, state: 'degraded', consecutive_failures: 3 }] });
     renderApp('/status');
     const region = await statusPanel();
-    expect(within(region).getByText('terganggu: 3 kegagalan berturut-turut')).toBeInTheDocument();
+    const poll = within(region).getByRole('region', { name: 'Kondisi poll' });
+    expect(poll).toHaveTextContent('Terganggu');
+    expect(poll).toHaveTextContent('Kegagalan berturut-turut3');
   });
 
   it('belum ada run sama sekali: state kosong (AC-14.2)', async () => {
@@ -107,13 +110,14 @@ describe('halaman Status (ST-1…ST-5)', () => {
     const region = await statusPanel();
     expect(within(region).getByText(/Belum ada run pipeline yang tercatat/)).toBeInTheDocument();
     expect(within(region).queryByRole('table')).not.toBeInTheDocument();
+    expect(within(region).queryByRole('listitem')).not.toBeInTheDocument();
   });
 
   it('run gagal: status, kode galat, detail, ditolak per alasan, dan peringatan di rincian (ST-4)', async () => {
     serve({ runs: [failedRun] });
     renderApp('/status');
     const region = await statusPanel();
-    expect(within(region).getByText('gagal')).toBeInTheDocument();
+    expect(within(region).getAllByText('gagal', { selector: '.pill' })).toHaveLength(2);
     for (const text of [
       'FIRMS_HTTP_ERROR',
       'Server FIRMS tidak merespons',
@@ -159,7 +163,7 @@ describe('halaman Status (ST-1…ST-5)', () => {
     serve({ truncated: true });
     renderApp('/status');
     const region = await statusPanel();
-    expect(within(region).getByRole('status')).toHaveTextContent('ada run lebih lama');
+    expect(within(region).getByRole('status')).toHaveTextContent(/ada run lebih lama/i);
   });
 
   it('galat API: pesan dan Coba lagi', async () => {
@@ -169,9 +173,7 @@ describe('halaman Status (ST-1…ST-5)', () => {
     expect(await within(region).findByRole('alert')).toBeInTheDocument();
     server.use(http.get('*/api/v1/pipeline/status', () => HttpResponse.json(example)));
     fireEvent.click(within(region).getByRole('button', { name: 'Coba lagi' }));
-    expect(
-      await screen.findByRole('table', { name: 'Kesegaran dan kondisi per sumber' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'Run terbaru' })).toBeInTheDocument();
   });
 });
 
@@ -181,15 +183,13 @@ describe.each(['/', '/bandingkan', '/status'])(
     it('terlihat tanpa interaksi', async () => {
       serve({});
       renderApp(path);
-      const freshness = await screen.findByRole('region', { name: 'Kesegaran data' });
-      await waitFor(() => expect(freshness).not.toHaveAttribute('aria-busy', 'true'));
-      for (const satellite of meta.satellites) {
-        expect(within(freshness).getByText(satellite.name)).toBeInTheDocument();
+      if (path === '/status') {
+        // Halaman Status menampilkan kesegaran lewat kartu sumber, bukan banner SH-3.
+        await statusPanel();
+        expect(screen.queryByRole('region', { name: 'Kesegaran data' })).not.toBeInTheDocument();
+      } else {
+        await expectFreshnessBanner();
       }
-      expect(freshness).toHaveTextContent('2026-09-19 05:46 UTC / 2026-09-19 12:46 WIB');
-      expect(freshness).toHaveTextContent('dalam batas (≤ 18 jam)');
-      expect(freshness).toHaveTextContent(LATENCY_NOTE);
-
       const footer = await screen.findByRole('contentinfo', { name: 'Disclaimer dan atribusi' });
       expect(footer).toHaveTextContent(DISCLAIMER);
       expect(footer).toHaveTextContent('Data terakhir dimuat:');
@@ -200,6 +200,17 @@ describe.each(['/', '/bandingkan', '/status'])(
     });
   },
 );
+
+async function expectFreshnessBanner() {
+  const freshness = await screen.findByRole('region', { name: 'Kesegaran data' });
+  await waitFor(() => expect(freshness).not.toHaveAttribute('aria-busy', 'true'));
+  for (const satellite of meta.satellites) {
+    expect(within(freshness).getByText(satellite.name)).toBeInTheDocument();
+  }
+  expect(freshness).toHaveTextContent('2026-09-19 05:46 UTC / 2026-09-19 12:46 WIB');
+  expect(freshness).toHaveTextContent('dalam batas (≤ 18 jam)');
+  expect(freshness).toHaveTextContent(LATENCY_NOTE);
+}
 
 describe('indikator kesegaran (SH-3)', () => {
   it('meminta limit=1 saja (G-2)', async () => {

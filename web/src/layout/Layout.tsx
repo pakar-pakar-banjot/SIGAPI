@@ -96,12 +96,12 @@ export default function Layout() {
           <NavLink to="/" end>
             Dashboard
           </NavLink>
-          <NavLink to="/bandingkan">Bandingkan</NavLink>
+          <NavLink to="/bandingkan">Bandingkan periode</NavLink>
           <NavLink to="/status">Status</NavLink>
         </nav>
       </header>
       <MetaProvider>
-        <FreshnessIndicator />
+        {hasFilters && <FreshnessIndicator />}
         {hasFilters ? (
           <MetaGate>
             <FilterProvider singleSatellite={compare}>

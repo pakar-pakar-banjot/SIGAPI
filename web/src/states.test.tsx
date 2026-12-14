@@ -81,16 +81,14 @@ describe('state galat: setiap panel berperilaku sama (AC-G8.3)', () => {
     await waitFor(() => expect(timeline()).not.toHaveAttribute('aria-busy', 'true'));
   });
 
-  it('halaman Status: galat di panel run dan di indikator kesegaran, footer tetap tampil', async () => {
+  it('halaman Status: galat di panel run, footer tetap tampil', async () => {
     server.use(...scenarioHandlers('unavailable', ['getPipelineStatus']));
     renderApp('/status');
 
     const runs = await screen.findByRole('region', { name: 'Status sumber dan run' });
     expect(await within(runs).findByRole('alert')).toHaveTextContent('Database belum siap.');
-    const freshness = await screen.findByRole('region', { name: 'Kesegaran data' });
-    expect(await within(freshness).findByRole('alert')).toHaveTextContent(
-      'Kesegaran data tidak dapat dimuat.',
-    );
+    // Status tidak memakai banner kesegaran (SH-3); kesegaran tampil di kartu sumber.
+    expect(screen.queryByRole('region', { name: 'Kesegaran data' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Disclaimer dan atribusi')).toHaveTextContent(DISCLAIMER);
   });
 

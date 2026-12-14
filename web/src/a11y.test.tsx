@@ -39,7 +39,7 @@ describe('aksesibilitas dasar (D-P6-006)', () => {
     await screen.findByRole('form', { name: 'Filter' });
     expect(document.title).toBe('Dashboard — SIGAPI');
 
-    fireEvent.click(screen.getByRole('link', { name: 'Bandingkan' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Bandingkan periode' }));
     await screen.findByRole('heading', { name: 'Perbandingan periode' });
     expect(document.title).toBe('Perbandingan periode — SIGAPI');
   });
