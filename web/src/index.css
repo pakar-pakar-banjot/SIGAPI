@@ -140,7 +140,7 @@ a:hover {
   justify-self: start;
   gap: 0.75rem;
   align-items: center;
-  padding: 0.5rem 1.625rem 0.5rem 0.5rem;
+  padding: 0.375rem 1.375rem 0.375rem 0.375rem;
   border-radius: 999px;
   background: #fff;
 }
@@ -149,15 +149,15 @@ a:hover {
   display: grid;
   flex: none;
   place-items: center;
-  width: 2.625rem;
-  height: 2.625rem;
+  width: 2.25rem;
+  height: 2.25rem;
   border-radius: 999px;
   background: linear-gradient(145deg, #ff8a5b, #c93a12);
 }
 
 .brand h1 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.0625rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   line-height: 1.15;
@@ -166,7 +166,7 @@ a:hover {
 
 .brand__tagline {
   margin: 0;
-  font-size: 0.6875rem;
+  font-size: 0.625rem;
   font-weight: 500;
   color: var(--text-muted);
 }
@@ -174,13 +174,14 @@ a:hover {
 .app__header nav {
   display: flex;
   gap: 0.25rem;
-  padding: 0.375rem;
+  padding: 0.3125rem;
   border-radius: 999px;
   background: #fff;
 }
 
 .app__header nav a {
-  padding: 0.75rem 1.5rem;
+  padding: 0.5625rem 1.25rem;
+  font-size: 0.8125rem;
   border-radius: 999px;
   color: #4a443c;
   text-decoration: none;
@@ -202,9 +203,9 @@ a:hover {
 
 /* Badan halaman: filter di kiri (layar lebar), konten di kanan. */
 .app__body {
-  display: grid;
+  display: flex;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr);
+  flex-direction: column;
   gap: 1.125rem;
   width: min(calc(100% - 4rem), var(--content-width));
   max-width: var(--content-width);
@@ -286,7 +287,31 @@ a:hover {
   color: var(--text-muted);
 }
 
+/* Hero halaman berfilter (Dashboard, Bandingkan): sama dengan hero Status. */
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 2.125rem 0 0.25rem;
+}
+
+.hero > h2 {
+  margin: 0;
+  font-size: 2.625rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--accent-deep);
+}
+
+.hero > .page__lead {
+  max-width: 35rem;
+  margin: 0;
+  color: var(--text-muted);
+}
+
 @media (min-width: 64rem) {
+  .hero > h2,
+  .hero > .page__lead,
   .page > h2,
   .page > .page__lead,
   .overview > .page__lead {
@@ -294,197 +319,7 @@ a:hover {
   }
 }
 
-/* ---------- kesegaran (SH-3) ---------- */
-/* Kesegaran data (SH-3): satu chip per satelit; warna hanya tambahan, ikon dan teks selalu ada. */
-.freshness {
-  width: min(calc(100% - 4rem), var(--content-width));
-  margin: 1.125rem auto 1.125rem;
-  padding: 0.875rem 1.375rem;
-  background: var(--glass);
-  border: 1px solid rgb(255 255 255 / 70%);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(18px);
-}
-
-.freshness p {
-  margin: 0;
-}
-
-.freshness__list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.freshness__item {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.625rem;
-  align-items: center;
-  padding: 0.3rem 0.75rem 0.3rem 0.5rem;
-  background: var(--bg-soft);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 0.8125rem;
-}
-
-.freshness__name {
-  padding: 0.125rem 0.625rem;
-  border-radius: 999px;
-  background: var(--accent-deep);
-  color: #fff;
-}
-
-.freshness__badge {
-  padding: 0.125rem 0.5rem;
-  border-radius: 999px;
-  font-weight: 700;
-}
-
-.freshness__badge--ok {
-  background: #dcfce7;
-  color: #14532d;
-}
-
-.freshness__badge--warn {
-  background: #fef3c7;
-  color: #78350f;
-}
-
-.freshness__badge--stale {
-  background: #fee2e2;
-  color: #7f1d1d;
-}
-
-.freshness__badge--archive {
-  background: #e0e7ff;
-  color: #312e81;
-}
-
-.freshness__badge--none {
-  background: #ece6df;
-  color: var(--text-muted);
-}
-
-.freshness__time {
-  color: var(--text-muted);
-}
-
-.freshness .state {
-  margin: 0;
-  padding: 0.25rem 0.75rem;
-}
-
-.freshness__note {
-  margin-top: 0.375rem;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-/* ---------- filter (SH-2) ---------- */
-/* Kolom filter: satu kartu, kontrol bertumpuk. */
-.filter-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-  padding: 1.25rem;
-  background: var(--glass);
-  border: 1px solid rgb(255 255 255 / 70%);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(18px);
-}
-
-.filter-bar::before {
-  content: 'Filter';
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-.filter-bar select,
-.filter-bar input[type='date'],
-.filter-bar button {
-  width: 100%;
-}
-
-.filter-bar > label,
-.map-range label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.filter-bar fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.875rem;
-  margin: 0;
-  padding: 0.25rem 0.875rem 0.625rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-
-/* Tombol "Atur ulang": pil gelap seperti desain. */
-.filter-bar button {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: #fff;
-}
-
-.filter-bar button:hover:not(:disabled) {
-  background: var(--accent-deep);
-}
-
-.filter-bar legend {
-  padding: 0 0.25rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.filter-bar fieldset label,
-.filter-bar > label:has(> input[type='checkbox']) {
-  display: inline-flex;
-  flex-direction: row;
-  gap: 0.375rem;
-  align-items: center;
-  font-size: 0.9375rem;
-  font-weight: 400;
-  color: var(--text);
-}
-
-.filter-bar__hint {
-  font-size: 0.8125rem;
-  color: var(--text-muted);
-}
-
-.filter-bar__help {
-  flex: 1 0 100%;
-  margin-top: 0.25rem;
-  font-size: 0.8125rem;
-  color: var(--text-muted);
-}
-
-.filter-bar__help summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.filter-bar__help p {
-  margin: 0.25rem 0 0;
-}
-
+/* ---------- kontrol dasar ---------- */
 input[type='date'],
 select {
   min-height: 2.5rem;
@@ -531,22 +366,12 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Pemberitahuan (SH-6 dan notices[] API). */
-.notices {
-  margin: 0;
-  padding: 0.5rem 1rem 0.5rem 2rem;
-  background: var(--accent-wash);
-  border-left: 4px solid var(--accent-bright);
-  border-radius: var(--radius-sm);
-  font-size: 0.9375rem;
-}
-
 /* Dashboard: baris KPI, lalu peta (utama) + peringkat, lalu linimasa. */
 .dashboard {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 1rem;
-  align-items: start;
+  gap: 1.125rem;
+  align-items: stretch;
 }
 
 .dashboard > .overview {
@@ -566,24 +391,12 @@ button:disabled {
   box-shadow: none;
 }
 
-.dashboard > .overview > [aria-label='Ringkasan'] > h3 {
+.dashboard > .overview > [aria-label='Ringkasan'] > .hd {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-@media (min-width: 64rem) {
-  .dashboard > .overview > [aria-label='Peta deteksi hotspot'] {
-    grid-column: 1 / span 8;
-  }
-
-  .dashboard > .overview > [aria-label='Peringkat provinsi'] {
-    grid-column: 9 / -1;
-    max-height: 46rem;
-    overflow-y: auto;
-  }
 }
 
 /* ---------- panel dan state ---------- */
@@ -628,58 +441,6 @@ button:disabled {
   margin: 0 0 0.375rem;
 }
 
-/* ---------- KPI (DB-1…DB-3) ---------- */
-.kpi {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 1rem;
-}
-
-.kpi__card {
-  padding: 1.125rem 1.375rem;
-  background: var(--glass);
-  border: 1px solid rgb(255 255 255 / 70%);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-
-/* Kartu pertama (total deteksi) disorot dengan gradien aksen. */
-.kpi__card:first-child {
-  background:
-    radial-gradient(90% 90% at 90% 100%, rgb(255 156 96 / 18%) 0%, rgb(255 156 96 / 0%) 60%),
-    linear-gradient(145deg, #a8360a, #7a1d06);
-  border-color: transparent;
-  color: #fff;
-}
-
-.kpi__card:first-child h4,
-.kpi__card:first-child .kpi__value,
-.kpi__card:first-child .kpi__note {
-  color: #fff;
-}
-
-.kpi__card h4 {
-  margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.kpi__value {
-  margin: 0.125rem 0;
-  font-size: 2.5rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  color: var(--accent-deep);
-}
-
-.kpi__note {
-  margin: 0.25rem 0 0;
-  font-size: 0.8125rem;
-  color: var(--text-muted);
-}
-
 /* ---------- linimasa (DB-4) ---------- */
 .timeline {
   width: 100%;
@@ -687,26 +448,27 @@ button:disabled {
 }
 
 .timeline__grid {
-  stroke: #eadccb;
+  stroke: #eee9e0;
 }
 
 .timeline__axis {
-  stroke: #8b7a6e;
+  stroke: #d8d2c8;
 }
 
 .timeline__text {
   font-size: 11px;
-  fill: #5a4a40;
+  fill: #6e6259;
 }
 
 .timeline__bar {
-  fill: #ea580c;
+  fill: #e4572e;
 }
 
 .timeline__bar--partial {
-  stroke: #7c2d12;
+  stroke: #c93a12;
+  stroke-width: 1.5;
   stroke-dasharray: 3 2;
-  fill-opacity: 0.6;
+  fill: #fff;
 }
 
 .timeline__incomplete {
@@ -726,29 +488,6 @@ button:disabled {
   stroke-dasharray: 2 2;
 }
 
-.timeline__granularity {
-  display: inline-flex;
-  gap: 1rem;
-  margin: 0 0 0.5rem;
-  padding: 0.125rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-
-.timeline__granularity legend {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.timeline__granularity label {
-  display: inline-flex;
-  gap: 0.375rem;
-  align-items: center;
-  font-size: 0.9375rem;
-  color: var(--text);
-}
-
 .timeline__legend {
   display: flex;
   flex-wrap: wrap;
@@ -760,63 +499,12 @@ button:disabled {
   list-style: none;
 }
 
-/* ---------- peringkat (DB-5) ---------- */
-.ranking {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.ranking th,
-.ranking td {
-  padding: 0.4rem 0.625rem;
-  border-bottom: 1px solid var(--border);
-  text-align: left;
-}
-
-.ranking th {
-  font-size: 0.8125rem;
-  color: var(--text-muted);
-}
-
-.ranking td:last-child,
-.ranking th:last-child {
-  text-align: right;
-}
-
-.ranking button {
-  display: inline;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: inherit;
-  text-align: left;
-  color: var(--accent-strong);
-  text-decoration: underline;
-}
-
-.panel > button {
-  width: 100%;
-  margin: 0.5rem 0 0;
-}
-
-.ranking__row--selected {
-  background: var(--accent-soft);
-  font-weight: 700;
-}
-
-.ranking__note {
-  margin: 0.5rem 0;
-  font-size: 0.8125rem;
-  color: var(--text-muted);
-}
-
 /* ---------- peta (DB-6, DB-7) ---------- */
 .base-map {
   height: 32rem;
   overflow: hidden;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border: 0;
+  border-radius: 1.375rem;
 }
 
 .base-map__canvas {
@@ -1239,8 +927,8 @@ button:disabled {
 .frp__bar {
   display: block;
   height: 0.875rem;
-  border-radius: 2px;
-  background: var(--accent);
+  border-radius: 999px;
+  background: #e4572e;
 }
 
 .frp__note,
@@ -1251,12 +939,6 @@ button:disabled {
 }
 
 /* ---------- Perbandingan periode (CP-1…CP-4) ---------- */
-.compare__picker label {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
 /* Grafik setengah lebar: teks sumbu diperbesar agar tetap terbaca setelah diskalakan. */
 .compare .timeline__text {
   font-size: 20px;
@@ -1265,61 +947,24 @@ button:disabled {
 .compare {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.125rem;
 }
 
 .compare > * {
   margin: 0;
 }
 
-.compare__picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: end;
-  padding: 0.75rem 1.25rem 1rem;
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--glass);
-  box-shadow: var(--shadow);
-}
-
-.compare__warning {
-  padding: 0.5rem 1rem;
-  border-left: 4px solid var(--danger);
-  background: var(--danger-soft);
-}
-
-.compare__warning + .compare__warning {
-  margin-top: -0.5rem;
-}
-
 .compare__periods {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  gap: 1rem;
-  align-items: start;
-}
-
-.compare__figures {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-  margin: 0.5rem 0;
-}
-
-.compare__figures dd {
-  margin: 0;
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: var(--accent-deep);
+  gap: 1.125rem;
+  align-items: stretch;
 }
 
 /* ---------- layar kecil ---------- */
 @media (max-width: 40rem) {
   .app__header,
   .app__body,
-  .freshness,
   .site-footer {
     width: min(calc(100% - 2rem), var(--content-width));
   }
@@ -1328,183 +973,12 @@ button:disabled {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .kpi__value {
-    font-size: 1.625rem;
-  }
-
   .base-map {
     height: 22rem;
   }
 }
 
-/* ---------- penyamaan desain: Dashboard dan Bandingkan (mengikuti pola halaman Status) ---------- */
-/* Filter: bilah kaca horizontal di atas konten (bukan kolom samping). */
-@media (min-width: 64rem) {
-  .app__body--with-filters {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .app__sidebar {
-    position: static;
-    max-height: none;
-    overflow: visible;
-  }
-}
-
-.filter-bar {
-  flex-flow: row wrap;
-  gap: 0.875rem 1.25rem;
-  align-items: flex-end;
-  padding: 1rem 1.375rem;
-  border-radius: var(--radius);
-}
-
-.filter-bar::before {
-  display: none;
-}
-
-.filter-bar select,
-.filter-bar input[type='date'] {
-  width: 11.5rem;
-  min-height: 2.75rem;
-}
-
-.filter-bar > label,
-.filter-bar fieldset {
-  min-width: 0;
-}
-
-.filter-bar fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.875rem;
-  align-items: center;
-  margin: 0;
-  padding: 0.25rem 1rem 0.5rem;
-  border: 1px solid var(--control-border);
-  border-radius: 999px;
-  background: #fff;
-}
-
-.filter-bar legend {
-  padding: 0 0.375rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.filter-bar fieldset label {
-  display: inline-flex;
-  gap: 0.375rem;
-  align-items: center;
-}
-
-.filter-bar__help {
-  flex-basis: auto;
-  margin: 0;
-}
-
-.filter-bar button[type='button']:last-child {
-  width: auto;
-  min-height: 2.75rem;
-  margin-left: auto;
-  padding: 0 1.5rem;
-  border-color: var(--ink);
-  border-radius: 1.125rem;
-  background: var(--ink);
-  color: #fff;
-  font-size: 0.8125rem;
-}
-
-.filter-bar button[type='button']:last-child:hover:not(:disabled) {
-  background: #3a2c27;
-}
-
-/* KPI: angka besar, tanpa tebal berlebih. */
-.kpi__card {
-  border-radius: var(--radius);
-}
-
-.kpi__value {
-  font-size: 2.75rem;
-  font-weight: 600;
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
-/* Linimasa: pilihan granularitas berbentuk segmented pil. */
-.timeline__granularity {
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border: 0;
-  border-radius: 999px;
-  background: #fff;
-}
-
-.timeline__granularity label {
-  padding: 0.375rem 1rem;
-  border-radius: 999px;
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-
-.timeline__granularity label:has(input:checked) {
-  background: var(--brand);
-  color: #fff;
-}
-
-/* Peringkat: baris berbentuk pil. */
-.ranking {
-  border-collapse: separate;
-  border-spacing: 0 0.375rem;
-}
-
-.ranking th,
-.ranking td {
-  border-bottom: 0;
-}
-
-.ranking tbody td {
-  background: rgb(255 255 255 / 75%);
-}
-
-.ranking tbody td:first-child {
-  padding-left: 1rem;
-  border-radius: 999px 0 0 999px;
-}
-
-.ranking tbody td:last-child {
-  padding-right: 1.25rem;
-  border-radius: 0 999px 999px 0;
-}
-
-.ranking tbody tr:hover td {
-  background: #fff;
-}
-
-.ranking__row--selected td {
-  background: #fff3eb;
-}
-
-/* Peta dan perbandingan. */
-.base-map {
-  border: 0;
-  border-radius: 1.375rem;
-}
-
-.compare__picker {
-  border-radius: var(--radius);
-  border: 1px solid rgb(255 255 255 / 70%);
-  backdrop-filter: blur(18px);
-}
-
-.compare__figures dd {
-  font-size: 2.75rem;
-  font-weight: 600;
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
+/* ---------- penyamaan desain (Dashboard dan Bandingkan) ---------- */
 /* Header sempit: logo dan menu menumpuk. */
 @media (max-width: 56rem) {
   .app__header {
@@ -1514,24 +988,508 @@ button:disabled {
   }
 }
 
-/* KPI: label di atas, angka di tengah kotak, catatan di bawah (seperti desain). */
-.kpi__card {
+/* Pemberitahuan: pil kuning dengan ikon peringatan. */
+.notices,
+.compare__warning {
+  margin: 0;
+  padding: 0.75rem 1.5rem 0.75rem 3.5rem;
+  border: 0;
+  border-radius: 1.5rem;
+  background: #ffefcf
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%236B3A00' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l10 18H2z'/%3E%3Cpath d='M12 10v5M12 18h.01'/%3E%3C/svg%3E")
+    no-repeat 1.5rem center;
+  color: #6b3a00;
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.notices li + li {
+  margin-top: 0.25rem;
+}
+
+.compare__warning + .compare__warning {
+  margin-top: 0;
+}
+
+/* Kesegaran data: satu baris kartu kaca dengan chip per satelit. */
+.fresh {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.875rem 1.25rem;
+  align-items: center;
+  padding: 0.875rem 1.375rem;
+}
+
+.fresh .state {
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+}
+
+.fresh__sub {
+  font-weight: 400;
+}
+
+.fresh__note {
+  margin-left: auto;
+}
+
+/* Bar filter: satu kartu kaca, sel berpemisah tipis. */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  padding: 0.375rem;
+  background: rgb(255 255 255 / 82%);
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 1.5rem;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
+}
+
+.fb {
+  position: relative;
+  display: flex;
+  flex: 1 1 11rem;
   flex-direction: column;
-  justify-content: space-between;
+  gap: 0.125rem;
+  justify-content: center;
+  min-width: 0;
+  min-height: 3.625rem;
+  margin: 0;
+  padding: 0.625rem 1.375rem;
+  border: 0;
+  border-radius: 1.125rem;
+  background: transparent;
+}
+
+.fb + .fb::before {
+  content: '';
+  position: absolute;
+  top: 1rem;
+  bottom: 1rem;
+  left: 0;
+  width: 1px;
+  background: #eae4db;
+}
+
+.fb:hover {
+  background: #fff3eb;
+}
+
+.fb small {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+
+.fb select,
+.fb input[type='date'] {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.fb select {
+  width: 100%;
+  padding-right: 1.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231B1210' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right center;
+  background-repeat: no-repeat;
+  appearance: none;
+}
+
+.fb__dates {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+}
+
+.fb__dates input[type='date'] {
+  width: 8.25rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+/* Chip pilihan (checkbox dan radio): selalu berbentuk pil. */
+.tg {
+  position: relative;
+  display: block;
+  color: #4a443c;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.tg input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+}
+
+.tg span {
+  display: flex;
+  align-items: center;
+  height: 1.875rem;
+  padding: 0 0.875rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.tg:hover span {
+  background: #ffe9dc;
+}
+
+.tg input:checked + span {
+  background: var(--brand);
+  color: #fff;
+}
+
+.tg.c input:checked + span::before {
+  content: '\2713';
+  margin-right: 0.375rem;
+}
+
+.tg input:focus-visible + span {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.tg input:disabled + span {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.filter-bar__hint {
+  font-size: 0.75rem;
+  color: var(--danger);
+}
+
+.filter-bar__help {
+  margin: 0;
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+.filter-bar__help summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.filter-bar__help p {
+  margin: 0.25rem 0 0;
+  max-width: 18rem;
+}
+
+.filter-bar .rs {
+  min-height: 3.625rem;
+  margin-left: 0.375rem;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: 1.125rem;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.filter-bar .rs:hover:not(:disabled) {
+  background: #3a2c27;
+}
+
+.compare__lead {
+  margin: -0.5rem 0.75rem 0;
+  color: #fff;
+  font-size: 0.8125rem;
+  text-shadow: 0 1px 2px rgb(46 13 6 / 45%);
+}
+
+/* KPI: label dan ikon di atas, angka di tengah kartu, catatan di bawah. */
+.kpi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.125rem;
+}
+
+.kpi__card {
+  display: grid;
+  flex: 1 1 14rem;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.5rem;
+  min-width: 0;
   min-height: 10.625rem;
   text-align: center;
 }
 
-.kpi__card h4 {
+.kpi__top {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  justify-content: space-between;
   text-align: left;
 }
 
+.kpi__card h4 {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.ti {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.875rem;
+  background: #fff0e6;
+}
+
 .kpi__value {
-  margin: auto 0;
-  padding: 0.5rem 0;
+  align-self: center;
+  margin: 0;
+  font-size: 2.75rem;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.kpi__value--lg {
+  font-size: 3.25rem;
+}
+
+.kpi__unit {
+  font-size: 1.125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.kpi__sub {
+  align-self: end;
 }
 
 .kpi__note {
   margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.kpi__card--hero {
+  border-color: transparent;
+  background:
+    radial-gradient(90% 90% at 90% 100%, #ff9c60 0%, rgb(255 156 96 / 0%) 60%),
+    linear-gradient(145deg, #d2431a, #7a1d06);
+  color: #fff;
+}
+
+.kpi__card--hero h4,
+.kpi__card--hero .kpi__note {
+  color: #ffe7da;
+}
+
+.kpi__card--hero .kpi__value {
+  color: #fff;
+}
+
+.kpi__card--hero .ti {
+  background: rgb(255 255 255 / 22%);
+}
+
+/* Dashboard: linimasa (kiri) dan peringkat (kanan) sebaris, lalu peta. */
+@media (min-width: 64rem) {
+  .dashboard > .overview > [aria-label='Linimasa deteksi hotspot'] {
+    grid-column: 1 / span 7;
+  }
+
+  .dashboard > .overview > [aria-label='Peringkat provinsi'] {
+    grid-column: 8 / -1;
+  }
+}
+
+/* Judul kartu dan segmented granularitas. */
+.panel > .hd {
+  margin-bottom: 0.875rem;
+}
+
+.seg {
+  display: flex;
+  margin: 0;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.seg__item {
+  position: relative;
+}
+
+.seg__item input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+}
+
+.seg__item span {
+  display: flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 1.125rem;
+  border-radius: 999px;
+  color: #4a443c;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.seg__item input:checked + span {
+  background: var(--brand);
+  color: #fff;
+}
+
+.seg__item input:focus-visible + span {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.timeline__legend {
+  gap: 0.25rem 1.25rem;
+  margin-top: 0.625rem;
+}
+
+/* Peringkat provinsi: baris pil dengan bar segmen. */
+.ranking {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rkb {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) 8.25rem 3.25rem;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: stretch;
+  width: 100%;
+  min-height: 2.875rem;
+  padding: 0 1.25rem 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 75%);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: left;
+}
+
+.rkb:hover:not(:disabled) {
+  background: #fff;
+}
+
+.rkb--on,
+.rkb--on:hover:not(:disabled) {
+  background: #fff3eb;
+  box-shadow: inset 0 0 0 1.5px var(--brand);
+}
+
+.rkb em {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-style: normal;
+}
+
+.rkb b {
+  font-weight: 600;
+  text-align: right;
+}
+
+.sg {
+  display: flex;
+  gap: 3px;
+}
+
+.sg i {
+  width: 9px;
+  height: 18px;
+  border-radius: 5px;
+  background: #e9e3db;
+}
+
+.sg i.f {
+  background: var(--brand);
+}
+
+/* Bandingkan: dua kartu periode. */
+.compare__periods > .panel h3 {
+  display: inline-flex;
+  padding: 0.3125rem 0.875rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.compare__periods > .panel:nth-child(2) h3 {
+  background: var(--brand);
+}
+
+.compare__figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2.5rem;
+  margin: 0 0 0.875rem;
+}
+
+.compare__figures dd {
+  font-size: 2.5rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.compare__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+}
+
+/* Urutan visual halaman berfilter: hero, filter, catatan, kesegaran, isi (DOM: kesegaran dimuat tanpa menunggu Meta). */
+.app__body > .hero {
+  order: 0;
+}
+
+.app__body > .filter-bar {
+  order: 1;
+}
+
+.app__body > .compare__lead {
+  order: 2;
+}
+
+.app__body > .fresh {
+  order: 3;
+}
+
+.app__body > .app__main {
+  order: 4;
 }

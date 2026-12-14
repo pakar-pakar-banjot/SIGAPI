@@ -205,10 +205,10 @@ async function expectFreshnessBanner() {
   const freshness = await screen.findByRole('region', { name: 'Kesegaran data' });
   await waitFor(() => expect(freshness).not.toHaveAttribute('aria-busy', 'true'));
   for (const satellite of meta.satellites) {
-    expect(within(freshness).getByText(satellite.name)).toBeInTheDocument();
+    expect(within(freshness).getByText(new RegExp(satellite.name))).toBeInTheDocument();
   }
-  expect(freshness).toHaveTextContent('2026-09-19 05:46 UTC / 2026-09-19 12:46 WIB');
-  expect(freshness).toHaveTextContent('dalam batas (≤ 18 jam)');
+  expect(freshness).toHaveTextContent('19 Sep 12.46 WIB (UTC 05.46)');
+  expect(freshness).toHaveTextContent('OK');
   expect(freshness).toHaveTextContent(LATENCY_NOTE);
 }
 
@@ -229,8 +229,8 @@ describe('indikator kesegaran (SH-3)', () => {
     await waitFor(() => expect(freshness).not.toHaveAttribute('aria-busy', 'true'));
     const other = meta.satellites.find((s) => s.satellite === 'N21');
     expect(other).toBeDefined();
-    expect(within(freshness).getByText(other!.name).closest('li')).toHaveTextContent(
-      'belum ada data',
+    expect(within(freshness).getByText(new RegExp(other!.name)).closest('.pill')).toHaveTextContent(
+      'Belum ada data',
     );
   });
 

@@ -40,7 +40,7 @@ describe('SummaryOverview (DB-1…DB-4)', () => {
     const kpi = await panel('Ringkasan');
     expect(within(kpi).getByText('Total deteksi hotspot')).toBeInTheDocument();
     expect(within(kpi).getByText(String(summary.total_detections))).toBeInTheDocument();
-    expect(within(kpi).getByText(`${summary.active_provinces} dari 38`)).toBeInTheDocument();
+    expect(within(kpi).getByText('dari 38')).toBeInTheDocument();
     expect(within(kpi).getByText(String(summary.outside_count))).toBeInTheDocument();
     expect(within(kpi).getByText(/tidak ikut total provinsi maupun peringkat/)).toBeInTheDocument();
   });

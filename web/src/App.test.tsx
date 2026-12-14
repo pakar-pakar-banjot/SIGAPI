@@ -63,7 +63,7 @@ describe('kerangka aplikasi (D-P6-001)', () => {
       const { container } = renderApp(route);
       if (route === '/') await screen.findByRole('region', { name: 'Ringkasan' });
       else if (route === '/bandingkan')
-        await screen.findByRole('heading', { name: 'Perbandingan periode' });
+        await screen.findByRole('heading', { name: 'Bandingkan dua periode' });
       else {
         await screen.findByRole('heading', { name: 'Status pipeline' });
         await screen.findByText(/Data terakhir dimuat:/);
@@ -132,7 +132,7 @@ describe('kerangka aplikasi (D-P6-001)', () => {
 
 describe('routing', () => {
   it.each([
-    ['/bandingkan', 'Perbandingan periode'],
+    ['/bandingkan', 'Bandingkan dua periode'],
     ['/status', 'Status pipeline'],
   ])('%s menampilkan halamannya', async (path, heading) => {
     renderApp(path);

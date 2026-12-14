@@ -95,3 +95,28 @@ export function formatLongWib(timestamp: string | null): string {
   const u = new Date(timestamp);
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()} ${pad(d.getUTCHours())}.${pad(d.getUTCMinutes())} WIB (UTC ${pad(u.getUTCHours())}.${pad(u.getUTCMinutes())})`;
 }
+
+/** `2026-09-19T05:46:00Z` → "19 Sep 12.46 WIB (UTC 05.46)". */
+export function formatWibUtc(timestamp: string | null): string {
+  if (timestamp === null) return 'belum ada';
+  const u = new Date(timestamp);
+  return `${formatShortWib(timestamp)} WIB (UTC ${pad(u.getUTCHours())}.${pad(u.getUTCMinutes())})`;
+}
+
+/** Label pendek untuk banner kesegaran (ikon + kata), mis. "● … · OK". */
+export function shortLabelFor(
+  source: Pick<SourceStatus, 'processing_level' | 'freshness'> | undefined,
+): { icon: string; text: string; variant: 'ok' | 'wn' | 'bd' | 'ar' } {
+  if (!source) return { icon: '○', text: 'Belum ada data', variant: 'ar' };
+  if (source.processing_level === 'SP') return { icon: '▣', text: 'Arsip (SP)', variant: 'ar' };
+  switch (source.freshness) {
+    case 'ok':
+      return { icon: '●', text: 'OK', variant: 'ok' };
+    case 'warning':
+      return { icon: '▲', text: 'Peringatan', variant: 'wn' };
+    case 'stale':
+      return { icon: '✖', text: 'Basi', variant: 'bd' };
+    default:
+      return { icon: '○', text: 'Belum ada data', variant: 'ar' };
+  }
+}

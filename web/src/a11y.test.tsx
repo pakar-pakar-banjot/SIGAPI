@@ -40,7 +40,7 @@ describe('aksesibilitas dasar (D-P6-006)', () => {
     expect(document.title).toBe('Dashboard — SIGAPI');
 
     fireEvent.click(screen.getByRole('link', { name: 'Bandingkan periode' }));
-    await screen.findByRole('heading', { name: 'Perbandingan periode' });
+    await screen.findByRole('heading', { name: 'Bandingkan dua periode' });
     expect(document.title).toBe('Perbandingan periode — SIGAPI');
   });
 
@@ -59,9 +59,9 @@ describe('aksesibilitas dasar (D-P6-006)', () => {
     await screen.findByRole('form', { name: 'Filter' });
     const names = [
       'Ringkasan',
-      'Peta deteksi hotspot',
-      'Peringkat provinsi',
       'Linimasa deteksi hotspot',
+      'Peringkat provinsi',
+      'Peta deteksi hotspot',
     ];
     await Promise.all(names.map((name) => screen.findByRole('region', { name })));
 

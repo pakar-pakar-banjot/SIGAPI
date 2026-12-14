@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import CompareNote from '../features/compare/CompareNote';
 import FilterBar from '../filters/FilterBar';
 import FilterProvider from '../filters/FilterProvider';
 import { useFilters } from '../filters/filter-context';
@@ -70,7 +71,29 @@ function FilterNotices() {
   );
 }
 
-/** Kerangka halaman: SH-1 header + navigasi, SH-2 filter (Dashboard dan Perbandingan), SH-6 notice. */
+/** Judul dan kalimat pengantar halaman yang memakai filter (Status membuatnya sendiri). */
+const HEROES: Record<string, { title: string; lead: string }> = {
+  '/': {
+    title: 'Dashboard deteksi hotspot',
+    lead: 'Pantau jumlah deteksi hotspot dari satelit VIIRS di seluruh provinsi. Semua angka mengikuti filter di bawah.',
+  },
+  '/bandingkan': {
+    title: 'Bandingkan dua periode',
+    lead: 'Bandingkan jumlah deteksi hotspot antara dua rentang waktu dengan satelit dan batas wilayah yang sama.',
+  },
+};
+
+function Hero({ pathname }: { pathname: string }) {
+  const hero = HEROES[pathname] ?? HEROES['/'];
+  return (
+    <div className="hero">
+      <h2 id="page-title">{hero.title}</h2>
+      <p className="page__lead">{hero.lead}</p>
+    </div>
+  );
+}
+
+/** Kerangka halaman: SH-1 header + navigasi, SH-2 filter (Dashboard dan Perbandingan), SH-3 kesegaran, SH-6 notice. */
 export default function Layout() {
   const { pathname } = useLocation();
   const compare = pathname === '/bandingkan';
@@ -83,7 +106,7 @@ export default function Layout() {
       <header className="app__header">
         <div className="brand">
           <span className="brand__mark" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff">
               <path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" />
             </svg>
           </span>
@@ -101,21 +124,21 @@ export default function Layout() {
         </nav>
       </header>
       <MetaProvider>
-        {hasFilters && <FreshnessIndicator />}
         {hasFilters ? (
-          <MetaGate>
-            <FilterProvider singleSatellite={compare}>
-              <div className="app__body app__body--with-filters">
-                <div className="app__sidebar">
-                  <FilterBar singleSatellite={compare} />
-                </div>
+          <div className="app__body">
+            <Hero pathname={pathname} />
+            <FreshnessIndicator />
+            <MetaGate>
+              <FilterProvider singleSatellite={compare}>
+                <FilterBar singleSatellite={compare} />
+                {compare && <CompareNote />}
                 <div className="app__main">
                   <FilterNotices />
                   <Content />
                 </div>
-              </div>
-            </FilterProvider>
-          </MetaGate>
+              </FilterProvider>
+            </MetaGate>
+          </div>
         ) : (
           <div className="app__body">
             <div className="app__main">
