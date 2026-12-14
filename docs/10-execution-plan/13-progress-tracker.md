@@ -30,13 +30,13 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 |---|---|---|---|---|---|---|---|---|---|
 | Role A (R1) | 10 / 10 / 10 | 1 / 1 / 1 | 2 / 2 / 2 | 2 / 2 / 2 | 10 / 10 / 10 | · | 0 / 1 / 4 | 0 / 0 / 2 | **25 / 26 / 31** |
 | Role B (R2) | 1 / 1 / 1 | 1 / 1 / 1 | 4 / 4 / 4 | 1 / 2 / 2 | 7 / 7 / 7 | · | 0 / 0 / 4 | 0 / 0 / 1 | **14 / 15 / 20** |
-| Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 0 / 0 / 5 | 0 / 0 / 2 | **18 / 18 / 25** |
+| Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 0 / 1 / 5 | 0 / 0 / 2 | **18 / 19 / 25** |
 | Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 0 / 0 / 3 | 0 / 0 / 3 | **17 / 17 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **7 / 7 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 0 / 1 / 18 | 0 / 0 / 10 | **81 / 83 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 0 / 2 / 18 | 0 / 0 / 10 | **81 / 84 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4, GATE-G5, GATE-G6.
-Menunggu persetujuan manusia: B-P4-002, A-P7-001.
+Menunggu persetujuan manusia: B-P4-002, C-P7-001, A-P7-001.
 <!-- progress:summary:end -->
 
 ## Gerbang
@@ -185,7 +185,7 @@ Menunggu persetujuan manusia: B-P4-002, A-P7-001.
 
 ### P7 — Integration, Testing & Experiments
 
-- [ ] **C-P7-001** Skrip smoke E2E stack penuh · R3 · bukti: — · disetujui: —
+- [x] **C-P7-001** Skrip smoke E2E stack penuh · R3 · bukti: PR #122 (2026-12-14): `deploy/scripts/smoke_e2e.py` + 27 unit test; job CI `smoke E2E (stack penuh)` run 49247962409 (commit c73d090): stack sehat → `HASIL: LULUS` (exit 0, summary 10/6/l3-n7 = fixture); `api`/`web`/`cassandra` dimatikan → `HASIL: GAGAL` (exit ≠ 0), pulih → LULUS · disetujui: —
 - [ ] **C-P7-002** Provisioning cloud + deploy pertama · R3 · bukti: — · disetujui: —
 - [ ] **C-P7-003** Poller di cloud + monitoring + restart · R3 · bukti: — · disetujui: —
 - [ ] **C-P7-004** Checklist keamanan + verifikasi · R3 · bukti: — · disetujui: —
