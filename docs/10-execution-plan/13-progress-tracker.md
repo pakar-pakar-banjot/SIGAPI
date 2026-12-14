@@ -98,7 +98,7 @@ Menunggu persetujuan manusia: B-P4-002, C-P7-001, A-P7-004.
 - [x] **A-P7-001** Uji idempotensi pada data nyata · R1 · bukti: PR #121 (2026-12-14); pipeline/README.md + scripts/verify_real_idempotency.py — 0 selisih baris & agregat · disetujui: Abigail (R4) & Zita (R3), 2026-12-14, offline di Stulo (16:06 WIB); dicatat Lanang (R1)
 - [ ] **A-P7-002** Laporan kualitas data per run · R1 · bukti: — · disetujui: —
 - [ ] **A-P7-003** Rekonsiliasi NRT→SP manual (Should) (Should) · R1 · bukti: — · disetujui: —
-- [x] **A-P7-004** Hardening & perbaikan bug data (time-box) · R1 · bukti: branch a/A-P7-004-data-pipeline-hardening: hardening pipeline/ (runlog, poller, sink, lock/state, raw_zone, missing_data, firms, backfill) + 31 test regresi (737 passed, pre-commit & scope OK), 0 bug kritis terbuka; 2026-12-14 · disetujui: —
+- [x] **A-P7-004** Hardening & perbaikan bug data (time-box) · R1 · bukti: PR #127: hardening pipeline/ (runlog, poller, sink, lock/state, raw_zone, missing_data, firms, backfill) + 31 test regresi (737 passed, pre-commit & scope OK), 0 bug kritis terbuka; 2026-12-14 · disetujui: —
 
 ### P8 — Documentation & Final Delivery
 
