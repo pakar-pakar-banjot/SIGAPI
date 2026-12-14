@@ -95,7 +95,7 @@ Menunggu persetujuan manusia: B-P4-002, A-P7-001.
 
 ### P7 — Integration, Testing & Experiments
 
-- [x] **A-P7-001** Uji idempotensi pada data nyata · R1 · bukti: branch a/A-P7-001-real-data-idempotency (2026-12-14); pipeline/README.md + scripts/verify_real_idempotency.py — 0 selisih baris & agregat · disetujui: —
+- [x] **A-P7-001** Uji idempotensi pada data nyata · R1 · bukti: PR #121 (2026-12-14); pipeline/README.md + scripts/verify_real_idempotency.py — 0 selisih baris & agregat · disetujui: —
 - [ ] **A-P7-002** Laporan kualitas data per run · R1 · bukti: — · disetujui: —
 - [ ] **A-P7-003** Rekonsiliasi NRT→SP manual (Should) (Should) · R1 · bukti: — · disetujui: —
 - [ ] **A-P7-004** Hardening & perbaikan bug data (time-box) · R1 · bukti: — · disetujui: —
