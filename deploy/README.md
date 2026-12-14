@@ -83,7 +83,7 @@ python deploy/scripts/smoke_e2e.py --down    # sama, lalu stack smoke + volumeny
 |---|---|
 | Up | `docker compose -p sigapi-smoke up -d --build --wait`: proyek Compose **terpisah** dari stack dev (volume sendiri), port host 19042/18000/15173, keyspace `nusafire_demo`. Stack dev dan `nusafire_dev` tidak disentuh |
 | Isi fixture | [`api/scripts/seed_demo.py`](../api/scripts/seed_demo.py) di container `python:3.13.14-slim`: migrasi skema v1 + 26 event canonical nyata (`docs/03-specs/data/samples/`) + registry |
-| Cek service | `cassandra`, `api`, `web` healthy; `db-init` exit 0 |
+| Cek service | `cassandra`, `api`, `web` healthy; `db-init` dan `db-bootstrap` exit 0 |
 | Cek API | `/health`, `/ready`, `/api/v1/meta` → 200; **asersi jumlah**: `summary` 2026-08-01..07 (`total_detections`, `active_provinces`, `by_confidence`) dan jumlah fitur `detections` satu provinsi sama dengan hitungan langsung dari fixture |
 | Cek UI | halaman aplikasi, `src/main.tsx`, batas provinsi → 200; web dikonfigurasi ke API stack ini (`VITE_API_BASE_URL`) dan API mengizinkan origin UI (CORS) |
 
