@@ -1,0 +1,1194 @@
+{
+  "completed_at_utc": "2026-12-14T10:46:23.052986+00:00",
+  "equivalence": {
+    "peak_1d": {
+      "counts_by_variant": {
+        "v1_daily": 13217,
+        "v2_monthly": 13217,
+        "v3_bucketed": 13217
+      },
+      "equivalent": true,
+      "row_count": 13217,
+      "rows_after_limit": 2000
+    },
+    "peak_7d": {
+      "counts_by_variant": {
+        "v1_daily": 44217,
+        "v2_monthly": 44217,
+        "v3_bucketed": 44217
+      },
+      "equivalent": true,
+      "row_count": 44217,
+      "rows_after_limit": 2000
+    },
+    "typical_7d": {
+      "counts_by_variant": {
+        "v1_daily": 33,
+        "v2_monthly": 33,
+        "v3_bucketed": 33
+      },
+      "equivalent": true,
+      "row_count": 33,
+      "rows_after_limit": 33
+    }
+  },
+  "exp_id": "exp_a",
+  "ingest": {
+    "datasets": {
+      "peak_month": {
+        "local_month": "2026-10",
+        "max_day_date": "2026-10-22",
+        "max_day_rows": 13217,
+        "non_empty_days": 31,
+        "province_code": "62",
+        "province_label": "Kalimantan Tengah",
+        "rows_by_date": {
+          "2026-10-01": 2202,
+          "2026-10-02": 3920,
+          "2026-10-03": 4934,
+          "2026-10-04": 5357,
+          "2026-10-05": 5903,
+          "2026-10-06": 4831,
+          "2026-10-07": 5869,
+          "2026-10-08": 5881,
+          "2026-10-09": 5870,
+          "2026-10-10": 2671,
+          "2026-10-11": 4313,
+          "2026-10-12": 7367,
+          "2026-10-13": 3398,
+          "2026-10-14": 11895,
+          "2026-10-15": 6960,
+          "2026-10-16": 2169,
+          "2026-10-17": 4285,
+          "2026-10-18": 6790,
+          "2026-10-19": 4235,
+          "2026-10-20": 2967,
+          "2026-10-21": 3928,
+          "2026-10-22": 13217,
+          "2026-10-23": 12396,
+          "2026-10-24": 6082,
+          "2026-10-25": 1392,
+          "2026-10-26": 1253,
+          "2026-10-27": 5,
+          "2026-10-28": 43,
+          "2026-10-29": 305,
+          "2026-10-30": 1068,
+          "2026-10-31": 408
+        },
+        "total_rows": 141914
+      },
+      "typical_month": {
+        "local_month": "2024-02",
+        "max_day_date": "2024-02-11",
+        "max_day_rows": 16,
+        "non_empty_days": 16,
+        "province_code": "15",
+        "province_label": "Jambi",
+        "rows_by_date": {
+          "2024-02-01": 13,
+          "2024-02-02": 0,
+          "2024-02-03": 0,
+          "2024-02-04": 0,
+          "2024-02-05": 4,
+          "2024-02-06": 0,
+          "2024-02-07": 0,
+          "2024-02-08": 0,
+          "2024-02-09": 0,
+          "2024-02-10": 13,
+          "2024-02-11": 16,
+          "2024-02-12": 11,
+          "2024-02-13": 15,
+          "2024-02-14": 0,
+          "2024-02-15": 2,
+          "2024-02-16": 1,
+          "2024-02-17": 0,
+          "2024-02-18": 0,
+          "2024-02-19": 8,
+          "2024-02-20": 13,
+          "2024-02-21": 9,
+          "2024-02-22": 0,
+          "2024-02-23": 4,
+          "2024-02-24": 2,
+          "2024-02-25": 3,
+          "2024-02-26": 0,
+          "2024-02-27": 2,
+          "2024-02-28": 0,
+          "2024-02-29": 3
+        },
+        "total_rows": 119
+      }
+    },
+    "total_rows_fetched": 142033,
+    "writes": {
+      "v1_daily": {
+        "elapsed_s": 25.1771,
+        "rows_per_sec": 5641.36,
+        "rows_written": 142033,
+        "write_retries": 0
+      },
+      "v2_monthly": {
+        "elapsed_s": 26.5508,
+        "rows_per_sec": 5349.48,
+        "rows_written": 142033,
+        "write_retries": 0
+      },
+      "v3_bucket_distribution": {
+        "15_2024-02": {
+          "0": 14,
+          "1": 14,
+          "2": 16,
+          "3": 18,
+          "4": 15,
+          "5": 11,
+          "6": 19,
+          "7": 12
+        },
+        "62_2026-10": {
+          "0": 17757,
+          "1": 17792,
+          "2": 17775,
+          "3": 17766,
+          "4": 17764,
+          "5": 17589,
+          "6": 17812,
+          "7": 17659
+        }
+      },
+      "v3_bucketed": {
+        "elapsed_s": 26.9479,
+        "rows_per_sec": 5270.66,
+        "rows_written": 142033,
+        "write_retries": 0
+      }
+    }
+  },
+  "keyspace": "sigapi_exp_partition",
+  "nodetool": {
+    "v1_daily": {
+      "table": "sigapi_exp_partition.exp_v1_daily",
+      "tablehistograms": {
+        "max": {
+          "cell_count": 315852,
+          "partition_size_bytes": 4866323,
+          "partition_size_mib": 4.6409
+        },
+        "min": {
+          "cell_count": 21,
+          "partition_size_bytes": 373,
+          "partition_size_mib": 0.0004
+        },
+        "p50": {
+          "cell_count": 51012,
+          "partition_size_bytes": 943127,
+          "partition_size_mib": 0.8994
+        },
+        "p75": {
+          "cell_count": 126934,
+          "partition_size_bytes": 2346799,
+          "partition_size_mib": 2.2381
+        },
+        "p95": {
+          "cell_count": 263210,
+          "partition_size_bytes": 4866323,
+          "partition_size_mib": 4.6409
+        },
+        "p98": {
+          "cell_count": 315852,
+          "partition_size_bytes": 4866323,
+          "partition_size_mib": 4.6409
+        },
+        "p99": {
+          "cell_count": 315852,
+          "partition_size_bytes": 4866323,
+          "partition_size_mib": 4.6409
+        }
+      },
+      "tablestats": {
+        "estimated_partitions": 47,
+        "partition_max_bytes": 4866323,
+        "partition_max_mib": 4.6409,
+        "partition_mean_bytes": 1203966,
+        "partition_mean_mib": 1.1482,
+        "partition_min_bytes": 373,
+        "partition_min_mib": 0.0004,
+        "space_used_live_bytes": 18833504,
+        "space_used_live_mib": 17.961,
+        "space_used_total_bytes": 18833504,
+        "space_used_total_mib": 17.961,
+        "sstable_count": 1
+      }
+    },
+    "v2_monthly": {
+      "table": "sigapi_exp_partition.exp_v2_monthly",
+      "tablehistograms": {
+        "max": {
+          "cell_count": 3379391,
+          "partition_size_bytes": 62479625,
+          "partition_size_mib": 59.5852
+        },
+        "min": {
+          "cell_count": 2300,
+          "partition_size_bytes": 42511,
+          "partition_size_mib": 0.0405
+        },
+        "p50": {
+          "cell_count": 2759,
+          "partition_size_bytes": 51012,
+          "partition_size_mib": 0.0486
+        },
+        "p75": {
+          "cell_count": 3379391,
+          "partition_size_bytes": 62479625,
+          "partition_size_mib": 59.5852
+        },
+        "p95": {
+          "cell_count": 3379391,
+          "partition_size_bytes": 62479625,
+          "partition_size_mib": 59.5852
+        },
+        "p98": {
+          "cell_count": 3379391,
+          "partition_size_bytes": 62479625,
+          "partition_size_mib": 59.5852
+        },
+        "p99": {
+          "cell_count": 3379391,
+          "partition_size_bytes": 62479625,
+          "partition_size_mib": 59.5852
+        }
+      },
+      "tablestats": {
+        "estimated_partitions": 2,
+        "partition_max_bytes": 62479625,
+        "partition_max_mib": 59.5852,
+        "partition_mean_bytes": 31265319,
+        "partition_mean_mib": 29.8169,
+        "partition_min_bytes": 42511,
+        "partition_min_mib": 0.0405,
+        "space_used_live_bytes": 18897428,
+        "space_used_live_mib": 18.022,
+        "space_used_total_bytes": 18897428,
+        "space_used_total_mib": 18.022,
+        "sstable_count": 1
+      }
+    },
+    "v3_bucketed": {
+      "table": "sigapi_exp_partition.exp_v3_bucketed",
+      "tablehistograms": {
+        "max": {
+          "cell_count": 454826,
+          "partition_size_bytes": 7007506,
+          "partition_size_mib": 6.6829
+        },
+        "min": {
+          "cell_count": 216,
+          "partition_size_bytes": 3974,
+          "partition_size_mib": 0.0038
+        },
+        "p50": {
+          "cell_count": 446,
+          "partition_size_bytes": 8239,
+          "partition_size_mib": 0.0079
+        },
+        "p75": {
+          "cell_count": 454826,
+          "partition_size_bytes": 7007506,
+          "partition_size_mib": 6.6829
+        },
+        "p95": {
+          "cell_count": 454826,
+          "partition_size_bytes": 7007506,
+          "partition_size_mib": 6.6829
+        },
+        "p98": {
+          "cell_count": 454826,
+          "partition_size_bytes": 7007506,
+          "partition_size_mib": 6.6829
+        },
+        "p99": {
+          "cell_count": 454826,
+          "partition_size_bytes": 7007506,
+          "partition_size_mib": 6.6829
+        }
+      },
+      "tablestats": {
+        "estimated_partitions": 16,
+        "partition_max_bytes": 7007506,
+        "partition_max_mib": 6.6829,
+        "partition_mean_bytes": 3506796,
+        "partition_mean_mib": 3.3443,
+        "partition_min_bytes": 3974,
+        "partition_min_mib": 0.0038,
+        "space_used_live_bytes": 19997306,
+        "space_used_live_mib": 19.0709,
+        "space_used_total_bytes": 19997306,
+        "space_used_total_mib": 19.0709,
+        "sstable_count": 1
+      }
+    }
+  },
+  "read_benchmarks": {
+    "peak_1d": {
+      "v1_daily": {
+        "across_reps": {
+          "p50_ms": {
+            "mean": 76.2331,
+            "stdev": 0.7258
+          },
+          "p95_ms": {
+            "mean": 120.5033,
+            "stdev": 21.9798
+          },
+          "p99_ms": {
+            "mean": 205.4881,
+            "stdev": 27.4989
+          },
+          "throughput_rps": {
+            "mean": 11.9382,
+            "stdev": 0.3684
+          }
+        },
+        "per_repetition": [
+          {
+            "count": 200,
+            "max_ms": 209.6825,
+            "mean_ms": 80.3664,
+            "min_ms": 69.7663,
+            "p50_ms": 75.5068,
+            "p95_ms": 104.0624,
+            "p99_ms": 181.0166,
+            "stdev_ms": 18.7043,
+            "throughput_rps": 12.3712,
+            "total_elapsed_s": 16.1666
+          },
+          {
+            "count": 200,
+            "max_ms": 346.4167,
+            "mean_ms": 82.6155,
+            "min_ms": 71.5748,
+            "p50_ms": 76.2163,
+            "p95_ms": 107.1714,
+            "p99_ms": 225.9104,
+            "stdev_ms": 28.514,
+            "throughput_rps": 12.0378,
+            "total_elapsed_s": 16.6144
+          },
+          {
+            "count": 200,
+            "max_ms": 250.9681,
+            "mean_ms": 81.7056,
+            "min_ms": 70.2953,
+            "p50_ms": 75.6327,
+            "p95_ms": 111.399,
+            "p99_ms": 174.0632,
+            "stdev_ms": 22.5875,
+            "throughput_rps": 12.1672,
+            "total_elapsed_s": 16.4377
+          },
+          {
+            "count": 200,
+            "max_ms": 326.0935,
+            "mean_ms": 85.7096,
+            "min_ms": 70.4835,
+            "p50_ms": 77.3025,
+            "p95_ms": 121.9725,
+            "p99_ms": 209.2234,
+            "stdev_ms": 30.1067,
+            "throughput_rps": 11.5968,
+            "total_elapsed_s": 17.2461
+          },
+          {
+            "count": 200,
+            "max_ms": 303.1538,
+            "mean_ms": 86.287,
+            "min_ms": 70.586,
+            "p50_ms": 76.5071,
+            "p95_ms": 157.9113,
+            "p99_ms": 237.2269,
+            "stdev_ms": 32.3253,
+            "throughput_rps": 11.518,
+            "total_elapsed_s": 17.3641
+          }
+        ],
+        "pooled": {
+          "count": 1000,
+          "max_ms": 346.4167,
+          "mean_ms": 83.3368,
+          "min_ms": 69.7663,
+          "p50_ms": 76.1496,
+          "p95_ms": 114.6094,
+          "p99_ms": 225.4584,
+          "stdev_ms": 26.9677,
+          "throughput_rps": 11.9291,
+          "total_elapsed_s": 83.8288
+        },
+        "repetitions": 5
+      },
+      "v2_monthly": {
+        "across_reps": {
+          "p50_ms": {
+            "mean": 80.2766,
+            "stdev": 2.0785
+          },
+          "p95_ms": {
+            "mean": 145.6457,
+            "stdev": 15.597
+          },
+          "p99_ms": {
+            "mean": 294.9386,
+            "stdev": 105.168
+          },
+          "throughput_rps": {
+            "mean": 10.7068,
+            "stdev": 0.3716
+          }
+        },
+        "per_repetition": [
+          {
+            "count": 200,
+            "max_ms": 584.6782,
+            "mean_ms": 91.6037,
+            "min_ms": 73.3098,
+            "p50_ms": 79.9528,
+            "p95_ms": 122.1841,
+            "p99_ms": 253.1556,
+            "stdev_ms": 46.1783,
+            "throughput_rps": 10.8442,
+            "total_elapsed_s": 18.4431
+          },
+          {
+            "count": 200,
+            "max_ms": 618.5028,
+            "mean_ms": 97.4495,
+            "min_ms": 72.5116,
+            "p50_ms": 82.9222,
+            "p95_ms": 158.5776,
+            "p99_ms": 477.9758,
+            "stdev_ms": 61.4646,
+            "throughput_rps": 10.1939,
+            "total_elapsed_s": 19.6196
+          },
+          {
+            "count": 200,
+            "max_ms": 478.8829,
+            "mean_ms": 88.679,
+            "min_ms": 71.0035,
+            "p50_ms": 77.4056,
+            "p95_ms": 160.8568,
+            "p99_ms": 270.1326,
+            "stdev_ms": 41.3045,
+            "throughput_rps": 11.2024,
+            "total_elapsed_s": 17.8533
+          },
+          {
+            "count": 200,
+            "max_ms": 524.5955,
+            "mean_ms": 94.11,
+            "min_ms": 72.5395,
+            "p50_ms": 81.4955,
+            "p95_ms": 145.8597,
+            "p99_ms": 264.9755,
+            "stdev_ms": 43.0948,
+            "throughput_rps": 10.5533,
+            "total_elapsed_s": 18.9513
+          },
+          {
+            "count": 200,
+            "max_ms": 432.6963,
+            "mean_ms": 92.4632,
+            "min_ms": 71.658,
+            "p50_ms": 79.607,
+            "p95_ms": 140.7502,
+            "p99_ms": 208.4537,
+            "stdev_ms": 38.4668,
+            "throughput_rps": 10.7403,
+            "total_elapsed_s": 18.6215
+          }
+        ],
+        "pooled": {
+          "count": 1000,
+          "max_ms": 618.5028,
+          "mean_ms": 92.8611,
+          "min_ms": 71.0035,
+          "p50_ms": 79.579,
+          "p95_ms": 148.8167,
+          "p99_ms": 288.1571,
+          "stdev_ms": 46.8002,
+          "throughput_rps": 10.6965,
+          "total_elapsed_s": 93.4889
+        },
+        "repetitions": 5
+      },
+      "v3_bucketed": {
+        "across_reps": {
+          "p50_ms": {
+            "mean": 33.809,
+            "stdev": 1.2196
+          },
+          "p95_ms": {
+            "mean": 87.7474,
+            "stdev": 11.467
+          },
+          "p99_ms": {
+            "mean": 174.9369,
+            "stdev": 47.4748
+          },
+          "throughput_rps": {
+            "mean": 22.521,
+            "stdev": 2.0285
+          }
+        },
+        "per_repetition": [
+          {
+            "count": 200,
+            "max_ms": 399.7871,
+            "mean_ms": 46.4762,
+            "min_ms": 28.0183,
+            "p50_ms": 34.9958,
+            "p95_ms": 89.5504,
+            "p99_ms": 195.4753,
+            "stdev_ms": 35.9023,
+            "throughput_rps": 21.4648,
+            "total_elapsed_s": 9.3176
+          },
+          {
+            "count": 200,
+            "max_ms": 217.7793,
+            "mean_ms": 46.7266,
+            "min_ms": 28.0899,
+            "p50_ms": 34.3498,
+            "p95_ms": 93.9725,
+            "p99_ms": 196.9079,
+            "stdev_ms": 31.4562,
+            "throughput_rps": 21.3555,
+            "total_elapsed_s": 9.3653
+          },
+          {
+            "count": 200,
+            "max_ms": 319.4,
+            "mean_ms": 45.7045,
+            "min_ms": 27.8413,
+            "p50_ms": 34.4347,
+            "p95_ms": 94.4907,
+            "p99_ms": 208.8414,
+            "stdev_ms": 33.8353,
+            "throughput_rps": 21.8322,
+            "total_elapsed_s": 9.1608
+          },
+          {
+            "count": 200,
+            "max_ms": 113.9778,
+            "mean_ms": 38.1811,
+            "min_ms": 28.1739,
+            "p50_ms": 31.8946,
+            "p95_ms": 67.5282,
+            "p99_ms": 91.7755,
+            "stdev_ms": 14.0105,
+            "throughput_rps": 26.1298,
+            "total_elapsed_s": 7.6541
+          },
+          {
+            "count": 200,
+            "max_ms": 406.1535,
+            "mean_ms": 45.732,
+            "min_ms": 27.8816,
+            "p50_ms": 33.3703,
+            "p95_ms": 93.1953,
+            "p99_ms": 181.6843,
+            "stdev_ms": 35.7346,
+            "throughput_rps": 21.8229,
+            "total_elapsed_s": 9.1647
+          }
+        ],
+        "pooled": {
+          "count": 1000,
+          "max_ms": 406.1535,
+          "mean_ms": 44.5641,
+          "min_ms": 27.8413,
+          "p50_ms": 33.9097,
+          "p95_ms": 91.6676,
+          "p99_ms": 195.3226,
+          "stdev_ms": 31.3966,
+          "throughput_rps": 22.3902,
+          "total_elapsed_s": 44.6624
+        },
+        "repetitions": 5
+      }
+    },
+    "peak_7d": {
+      "v1_daily": {
+        "across_reps": {
+          "p50_ms": {
+            "mean": 164.9281,
+            "stdev": 5.9573
+          },
+          "p95_ms": {
+            "mean": 293.2888,
+            "stdev": 66.6072
+          },
+          "p99_ms": {
+            "mean": 398.0542,
+            "stdev": 94.935
+          },
+          "throughput_rps": {
+            "mean": 5.4226,
+            "stdev": 0.4015
+          }
+        },
+        "per_repetition": [
+          {
+            "count": 200,
+            "max_ms": 661.7182,
+            "mean_ms": 198.4419,
+            "min_ms": 153.4936,
+            "p50_ms": 175.0777,
+            "p95_ms": 323.4053,
+            "p99_ms": 461.4299,
+            "stdev_ms": 65.714,
+            "throughput_rps": 5.017,
+            "total_elapsed_s": 39.8647
+          },
+          {
+            "count": 200,
+            "max_ms": 629.7036,
+            "mean_ms": 193.5591,
+            "min_ms": 150.8106,
+            "p50_ms": 165.1105,
+            "p95_ms": 359.9478,
+            "p99_ms": 448.426,
+            "stdev_ms": 72.3476,
+            "throughput_rps": 5.1442,
+            "total_elapsed_s": 38.8784
+          },
+          {
+            "count": 200,
+            "max_ms": 472.5357,
+            "mean_ms": 186.8126,
+            "min_ms": 150.6443,
+            "p50_ms": 162.8804,
+            "p95_ms": 333.9389,
+            "p99_ms": 419.2179,
+            "stdev_ms": 58.4784,
+            "throughput_rps": 5.3282,
+            "total_elapsed_s": 37.5359
+          },
+          {
+            "count": 200,
+            "max_ms": 570.4057,
+            "mean_ms": 177.7594,
+            "min_ms": 149.3316,
+            "p50_ms": 161.2331,
+            "p95_ms": 250.074,
+            "p99_ms": 430.4697,
+            "stdev_ms": 50.5977,
+            "throughput_rps": 5.5986,
+            "total_elapsed_s": 35.7232
+          },
+          {
+            "count": 200,
+            "max_ms": 323.4923,
+            "mean_ms": 165.1315,
+            "min_ms": 149.7486,
+            "p50_ms": 160.3388,
+            "p95_ms": 199.078,
+            "p99_ms": 230.7277,
+            "stdev_ms": 17.5449,
+            "throughput_rps": 6.0251,
+            "total_elapsed_s": 33.1943
+          }
+        ],
+        "pooled": {
+          "count": 1000,
+          "max_ms": 661.7182,
+          "mean_ms": 184.3409,
+          "min_ms": 149.3316,
+          "p50_ms": 164.3816,
+          "p95_ms": 299.539,
+          "p99_ms": 438.0663,
+          "stdev_ms": 57.4103,
+          "throughput_rps": 5.3997,
+          "total_elapsed_s": 185.1964
+        },
+        "repetitions": 5
+      },
+      "v2_monthly": {
+        "across_reps": {
+          "p50_ms": {
+            "mean": 265.6156,
+            "stdev": 1.8332
+          },
+          "p95_ms": {
+            "mean": 322.9062,
+            "stdev": 38.4057
+          },
+          "p99_ms": {
+            "mean": 376.9499,
+            "stdev": 54.9907
+          },
+          "throughput_rps": {
+            "mean": 3.6132,
+            "stdev": 0.0887
+          }
+        },
+        "per_repetition": [
+          {
+            "count": 200,
+            "max_ms": 396.8565,
+            "mean_ms": 272.7209,
+            "min_ms": 253.5492,
+            "p50_ms": 265.9799,
+            "p95_ms": 309.508,
+            "p99_ms": 385.8655,
+            "stdev_ms": 22.2162,
+            "throughput_rps": 3.6427,
+            "total_elapsed_s": 54.9049
+          },
+          {
+            "count": 200,
+            "max_ms": 604.3194,
+            "mean_ms": 286.7933,
+            "min_ms": 253.2377,
+            "p50_ms": 268.1699,
+            "p95_ms": 390.7318,
+            "p99_ms": 460.4934,
+            "stdev_ms": 46.6783,
+            "throughput_rps": 3.4633,
+            "total_elapsed_s": 57.7476
+          },
+          {
+            "count": 200,
+            "max_ms": 336.5309,
+            "mean_ms": 268.4703,
+            "min_ms": 250.6853,
+            "p50_ms": 263.8997,
+            "p95_ms": 296.8807,
+            "p99_ms": 323.6999,
+            "stdev_ms": 13.8145,
+            "throughput_rps": 3.6974,
+            "total_elapsed_s": 54.0924
+          },
+          {
+            "count": 200,
+            "max_ms": 387.3115,
+            "mean_ms": 272.2671,
+            "min_ms": 252.2723,
+            "p50_ms": 266.263,
+            "p95_ms": 313.1507,
+            "p99_ms": 330.581,
+            "stdev_ms": 18.6613,
+            "throughput_rps": 3.6454,
+            "total_elapsed_s": 54.8642
+          },
+          {
+            "count": 200,
+            "max_ms": 979.6095,
+            "mean_ms": 274.3756,
+            "min_ms": 253.2265,
+            "p50_ms": 263.7656,
+            "p95_ms": 304.26,
+            "p99_ms": 384.1098,
+            "stdev_ms": 55.3729,
+            "throughput_rps": 3.6172,
+            "total_elapsed_s": 55.2907
+          }
+        ],
+        "pooled": {
+          "count": 1000,
+          "max_ms": 979.6095,
+          "mean_ms": 274.9254,
+          "min_ms": 250.6853,
+          "p50_ms": 265.5186,
+          "p95_ms": 323.6751,
+          "p99_ms": 394.2114,
+          "stdev_ms": 35.9095,
+          "throughput_rps": 3.6114,
+          "total_elapsed_s": 276.8998
+        },
+        "repetitions": 5
+      },
+      "v3_bucketed": {
+        "across_reps": {
+          "p50_ms": {
+            "mean": 188.289,
+            "stdev": 2.1425
+          },
+          "p95_ms": {
+            "mean": 261.0202,
+            "stdev": 62.6572
+          },
+          "p99_ms": {
+            "mean": 304.0171,
+            "stdev": 81.5023
+          },
+          "throughput_rps": {
+            "mean": 4.6093,
+            "stdev": 1.4453
+          }
+        },
+        "per_repetition": [
+          {
+            "count": 200,
+            "max_ms": 58381.7077,
+            "mean_ms": 486.1125,
+            "min_ms": 122.6267,
+            "p50_ms": 189.0936,
+            "p95_ms": 269.7064,
+            "p99_ms": 394.4807,
+            "stdev_ms": 4114.7735,
+            "throughput_rps": 2.0472,
+            "total_elapsed_s": 97.6943
+          },
+          {
+            "count": 200,
+            "max_ms": 426.4357,
+            "mean_ms": 199.9257,
+            "min_ms": 123.3257,
+            "p50_ms": 185.9008,
+            "p95_ms": 367.0159,
+            "p99_ms": 389.9139,
+            "stdev_ms": 65.2944,
+            "throughput_rps": 4.943,
+            "total_elapsed_s": 40.4609
+          },
+          {
+            "count": 200,
+            "max_ms": 369.655,
+            "mean_ms": 186.6359,
+            "min_ms": 125.3975,
+            "p50_ms": 190.1346,
+            "p95_ms": 225.2209,
+            "p99_ms": 265.8781,
+            "stdev_ms": 32.3124,
+            "throughput_rps": 5.2907,
+            "total_elapsed_s": 37.8024
+          },
+          {
+            "count": 200,
+            "max_ms": 249.8704,
+            "mean_ms": 180.1362,
+            "min_ms": 122.568,
+            "p50_ms": 186.0879,
+            "p95_ms": 221.9901,
+            "p99_ms": 234.0558,
+            "stdev_ms": 29.5487,
+            "throughput_rps": 5.4789,
+            "total_elapsed_s": 36.5036
+          },
+          {
+            "count": 200,
+            "max_ms": 322.3829,
+            "mean_ms": 186.7385,
+            "min_ms": 121.5902,
+            "p50_ms": 190.228,
+            "p95_ms": 221.1679,
+            "p99_ms": 235.757,
+            "stdev_ms": 27.6348,
+            "throughput_rps": 5.2868,
+            "total_elapsed_s": 37.8299
+          }
+        ],
+        "pooled": {
+          "count": 1000,
+          "max_ms": 58381.7077,
+          "mean_ms": 247.9098,
+          "min_ms": 121.5902,
+          "p50_ms": 189.043,
+          "p95_ms": 243.3653,
+          "p99_ms": 377.4279,
+          "stdev_ms": 1840.7438,
+          "throughput_rps": 3.9953,
+          "total_elapsed_s": 250.2911
+        },
+        "repetitions": 5
+      }
+    },
+    "typical_7d": {
+      "v1_daily": {
+        "across_reps": {
+          "p50_ms": {
+            "mean": 3.5265,
+            "stdev": 0.3272
+          },
+          "p95_ms": {
+            "mean": 5.5393,
+            "stdev": 0.257
+          },
+          "p99_ms": {
+            "mean": 7.4323,
+            "stdev": 0.8791
+          },
+          "throughput_rps": {
+            "mean": 263.5711,
+            "stdev": 17.4078
+          }
+        },
+        "per_repetition": [
+          {
+            "count": 200,
+            "max_ms": 7.374,
+            "mean_ms": 3.4226,
+            "min_ms": 1.658,
+            "p50_ms": 3.1646,
+            "p95_ms": 5.1992,
+            "p99_ms": 6.2866,
+            "stdev_ms": 0.9646,
+            "throughput_rps": 288.4327,
+            "total_elapsed_s": 0.6934
+          },
+          {
+            "count": 200,
+            "max_ms": 18.026,
+            "mean_ms": 3.9023,
+            "min_ms": 2.5906,
+            "p50_ms": 3.7424,
+            "p95_ms": 5.451,
+            "p99_ms": 7.8488,
+            "stdev_ms": 1.369,
+            "throughput_rps": 253.3157,
+            "total_elapsed_s": 0.7895
+          },
+          {
+            "count": 200,
+            "max_ms": 9.3412,
+            "mean_ms": 3.7879,
+            "min_ms": 2.4304,
+            "p50_ms": 3.5488,
+            "p95_ms": 5.5991,
+            "p99_ms": 6.8796,
+            "stdev_ms": 1.025,
+            "throughput_rps": 261.1462,
+            "total_elapsed_s": 0.7659
+          },
+          {
+            "count": 200,
+            "max_ms": 9.1645,
+            "mean_ms": 4.0604,
+            "min_ms": 2.4374,
+            "p50_ms": 3.9365,
+            "p95_ms": 5.9097,
+            "p99_ms": 7.5844,
+            "stdev_ms": 1.0961,
+            "throughput_rps": 243.1838,
+            "total_elapsed_s": 0.8224
+          },
+          {
+            "count": 200,
+            "max_ms": 11.1142,
+            "mean_ms": 3.6347,
+            "min_ms": 2.4274,
+            "p50_ms": 3.2401,
+            "p95_ms": 5.5376,
+            "p99_ms": 8.5622,
+            "stdev_ms": 1.1442,
+            "throughput_rps": 271.7771,
+            "total_elapsed_s": 0.7359
+          }
+        ],
+        "pooled": {
+          "count": 1000,
+          "max_ms": 18.026,
+          "mean_ms": 3.7616,
+          "min_ms": 1.658,
+          "p50_ms": 3.5194,
+          "p95_ms": 5.5773,
+          "p99_ms": 7.5844,
+          "stdev_ms": 1.1473,
+          "throughput_rps": 262.6667,
+          "total_elapsed_s": 3.8071
+        },
+        "repetitions": 5
+      },
+      "v2_monthly": {
+        "across_reps": {
+          "p50_ms": {
+            "mean": 3.8583,
+            "stdev": 0.4718
+          },
+          "p95_ms": {
+            "mean": 5.6227,
+            "stdev": 0.5359
+          },
+          "p99_ms": {
+            "mean": 7.2237,
+            "stdev": 0.5682
+          },
+          "throughput_rps": {
+            "mean": 250.7276,
+            "stdev": 33.3317
+          }
+        },
+        "per_repetition": [
+          {
+            "count": 200,
+            "max_ms": 6.6445,
+            "mean_ms": 3.4864,
+            "min_ms": 1.5365,
+            "p50_ms": 3.4516,
+            "p95_ms": 4.9849,
+            "p99_ms": 6.2902,
+            "stdev_ms": 0.9877,
+            "throughput_rps": 281.9225,
+            "total_elapsed_s": 0.7094
+          },
+          {
+            "count": 200,
+            "max_ms": 10.7319,
+            "mean_ms": 3.3864,
+            "min_ms": 1.3436,
+            "p50_ms": 3.2491,
+            "p95_ms": 5.2295,
+            "p99_ms": 7.2498,
+            "stdev_ms": 1.2214,
+            "throughput_rps": 291.8962,
+            "total_elapsed_s": 0.6852
+          },
+          {
+            "count": 200,
+            "max_ms": 8.434,
+            "mean_ms": 4.3156,
+            "min_ms": 2.6951,
+            "p50_ms": 4.1663,
+            "p95_ms": 5.6056,
+            "p99_ms": 7.504,
+            "stdev_ms": 0.862,
+            "throughput_rps": 228.7635,
+            "total_elapsed_s": 0.8743
+          },
+          {
+            "count": 200,
+            "max_ms": 7.7595,
+            "mean_ms": 4.433,
+            "min_ms": 2.481,
+            "p50_ms": 4.2766,
+            "p95_ms": 6.0088,
+            "p99_ms": 7.2686,
+            "stdev_ms": 0.9242,
+            "throughput_rps": 222.0957,
+            "total_elapsed_s": 0.9005
+          },
+          {
+            "count": 200,
+            "max_ms": 10.634,
+            "mean_ms": 4.318,
+            "min_ms": 2.5445,
+            "p50_ms": 4.148,
+            "p95_ms": 6.2845,
+            "p99_ms": 7.8058,
+            "stdev_ms": 1.0299,
+            "throughput_rps": 228.9599,
+            "total_elapsed_s": 0.8735
+          }
+        ],
+        "pooled": {
+          "count": 1000,
+          "max_ms": 10.7319,
+          "mean_ms": 3.9879,
+          "min_ms": 1.3436,
+          "p50_ms": 4.0006,
+          "p95_ms": 5.616,
+          "p99_ms": 7.2683,
+          "stdev_ms": 1.1076,
+          "throughput_rps": 247.3482,
+          "total_elapsed_s": 4.0429
+        },
+        "repetitions": 5
+      },
+      "v3_bucketed": {
+        "across_reps": {
+          "p50_ms": {
+            "mean": 3.3539,
+            "stdev": 0.6641
+          },
+          "p95_ms": {
+            "mean": 5.0891,
+            "stdev": 0.9109
+          },
+          "p99_ms": {
+            "mean": 7.1716,
+            "stdev": 2.1514
+          },
+          "throughput_rps": {
+            "mean": 293.4662,
+            "stdev": 54.7163
+          }
+        },
+        "per_repetition": [
+          {
+            "count": 200,
+            "max_ms": 6.9559,
+            "mean_ms": 3.2058,
+            "min_ms": 1.3179,
+            "p50_ms": 3.04,
+            "p95_ms": 5.1054,
+            "p99_ms": 6.3756,
+            "stdev_ms": 1.0201,
+            "throughput_rps": 308.7856,
+            "total_elapsed_s": 0.6477
+          },
+          {
+            "count": 200,
+            "max_ms": 5.8797,
+            "mean_ms": 2.887,
+            "min_ms": 1.5552,
+            "p50_ms": 2.8713,
+            "p95_ms": 4.2102,
+            "p99_ms": 5.4309,
+            "stdev_ms": 0.8152,
+            "throughput_rps": 342.3056,
+            "total_elapsed_s": 0.5843
+          },
+          {
+            "count": 200,
+            "max_ms": 42.8513,
+            "mean_ms": 2.8838,
+            "min_ms": 1.2314,
+            "p50_ms": 2.7354,
+            "p95_ms": 4.1439,
+            "p99_ms": 5.1259,
+            "stdev_ms": 2.9459,
+            "throughput_rps": 343.6948,
+            "total_elapsed_s": 0.5819
+          },
+          {
+            "count": 200,
+            "max_ms": 12.2338,
+            "mean_ms": 4.4199,
+            "min_ms": 2.7643,
+            "p50_ms": 4.2176,
+            "p95_ms": 6.0894,
+            "p99_ms": 9.7505,
+            "stdev_ms": 1.1812,
+            "throughput_rps": 224.2238,
+            "total_elapsed_s": 0.892
+          },
+          {
+            "count": 200,
+            "max_ms": 11.2552,
+            "mean_ms": 3.9918,
+            "min_ms": 1.6549,
+            "p50_ms": 3.9053,
+            "p95_ms": 5.8968,
+            "p99_ms": 9.1751,
+            "stdev_ms": 1.2647,
+            "throughput_rps": 248.321,
+            "total_elapsed_s": 0.8054
+          }
+        ],
+        "pooled": {
+          "count": 1000,
+          "max_ms": 42.8513,
+          "mean_ms": 3.4777,
+          "min_ms": 1.2314,
+          "p50_ms": 3.1748,
+          "p95_ms": 5.3714,
+          "p99_ms": 7.1944,
+          "stdev_ms": 1.7467,
+          "throughput_rps": 284.7982,
+          "total_elapsed_s": 3.5113
+        },
+        "repetitions": 5
+      }
+    }
+  },
+  "run_timestamp_utc": "20261214T102304Z"
+}

@@ -214,7 +214,15 @@ def check(
     return lines, failures
 
 
+def use_utf8_output() -> None:
+    """Konsol Windows (cp1252) tidak punya `→`/`≥`; tanpa ini skrip crash saat mencetak hasil."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--env-file", type=Path, default=Path(".env"))
     parser.add_argument(
