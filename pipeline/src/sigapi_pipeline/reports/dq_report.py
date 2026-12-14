@@ -8,23 +8,25 @@ and exports a Markdown report for the latest run (or a specific ``run_id`` / rec
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from sigapi_pipeline.config import DEFAULT_DATA_DIR
 from sigapi_pipeline.raw_zone import write_atomic
-from sigapi_pipeline.runlog import RUNS_DIR, read_jsonl
+from sigapi_pipeline.runlog import RUNS_DIR
 from sigapi_pipeline.validate.reasons import FILE_REASONS, ROW_REASONS
 from sigapi_pipeline.validate.rejected import RejectedRow, RejectedStore
 
 REPORTS_DIR = "reports"
 DEFAULT_MAX_SAMPLES = 5
 RAW_LINE_PREVIEW_MAX = 160
+MAX_REPORT_ID_LEN = 128
 
 # Stable display order matching 06-data-quality-rules.md / pipeline/README.md.
 ROW_REASON_ORDER: tuple[str, ...] = tuple(ROW_REASONS.keys())
@@ -57,7 +59,7 @@ class ReasonSummary:
     rule_id: str
     description: str
     runlog_count: int
-    store_count: int
+    store_count: int | None
     pct_of_rows_read: float
 
 
@@ -104,7 +106,8 @@ class DqReport:
     reasons: tuple[ReasonSummary, ...]
     samples: tuple[RejectedSample, ...]
     rejected_file_present: bool
-    rejected_store_total: int
+    rejected_read_error: bool
+    rejected_store_total: int | None
     run_warnings: tuple[str, ...]
     reconciliation_warnings: tuple[str, ...]
 
@@ -113,19 +116,46 @@ def runs_log_path(data_dir: Path | str) -> Path:
     return Path(data_dir) / RUNS_DIR / "runs.jsonl"
 
 
+def _safe_filename_id(run_id: str) -> str:
+    cleaned = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in run_id.strip())
+    cleaned = cleaned.strip("_")[:MAX_REPORT_ID_LEN]
+    return cleaned or "unknown"
+
+
 def default_report_path(data_dir: Path | str, run_id: str) -> Path:
-    safe_id = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in run_id)
-    return Path(data_dir) / REPORTS_DIR / f"dq-{safe_id}.md"
+    return Path(data_dir) / REPORTS_DIR / f"dq-{_safe_filename_id(run_id)}.md"
 
 
 def default_batch_report_path(data_dir: Path | str, latest_run_id: str, count: int) -> Path:
-    safe_id = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in latest_run_id)
-    return Path(data_dir) / REPORTS_DIR / f"dq-last-{count}-{safe_id}.md"
+    return Path(data_dir) / REPORTS_DIR / f"dq-last-{count}-{_safe_filename_id(latest_run_id)}.md"
+
+
+def load_runs_with_stats(data_dir: Path | str) -> tuple[list[dict[str, Any]], int]:
+    """Read valid run log records and count any damaged JSONL lines in ``runs/runs.jsonl``."""
+    path = runs_log_path(data_dir)
+    if not path.exists():
+        return [], 0
+    records: list[dict[str, Any]] = []
+    damaged = 0
+    for line in path.read_bytes().split(b"\n"):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except ValueError:
+            damaged += 1
+            continue
+        if isinstance(record, dict):
+            records.append(record)
+        else:
+            damaged += 1
+    return records, damaged
 
 
 def load_runs(data_dir: Path | str) -> list[dict[str, Any]]:
     """Read all valid run log records from ``DATA_DIR/runs/runs.jsonl`` in file order."""
-    return read_jsonl(runs_log_path(data_dir))
+    records, _damaged = load_runs_with_stats(data_dir)
+    return records
 
 
 def select_run(runs: Sequence[dict[str, Any]], run_id: str | None = None) -> dict[str, Any]:
@@ -149,11 +179,18 @@ def select_recent_runs(runs: Sequence[dict[str, Any]], last: int) -> list[dict[s
     return list(runs[-last:])
 
 
-def _as_int(value: Any, default: int = 0) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
+def _parse_nonneg_int(
+    record: dict[str, Any], field_name: str, warnings: list[str], *, required: bool = True
+) -> tuple[int, bool]:
+    if field_name not in record or record[field_name] is None:
+        if required:
+            warnings.append(f"field '{field_name}' hilang atau kosong di run log")
+        return 0, not required
+    value = record[field_name]
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        warnings.append(f"field '{field_name}' tidak valid ({value!r}); harus integer >= 0")
+        return 0, False
+    return value, True
 
 
 def _pct(part: int, total: int) -> float:
@@ -164,23 +201,26 @@ def _pct(part: int, total: int) -> float:
 
 def _read_rejected_rows(
     data_dir: Path | str, run_id: str
-) -> tuple[list[RejectedRow], bool, list[str]]:
-    """Read rejected JSONL for ``run_id`` safely, collecting any structural warning."""
+) -> tuple[list[RejectedRow], bool, bool, list[str]]:
+    """Read rejected JSONL for ``run_id`` safely.
+
+    Returns ``(rows, file_present, read_error, warnings)``.
+    """
     store = RejectedStore(data_dir)
     warnings: list[str] = []
     try:
         path = store.path(run_id)
     except ValueError as exc:
         warnings.append(f"run_id tidak valid sebagai nama berkas rejected: {exc}")
-        return [], False, warnings
+        return [], False, False, warnings
     if not path.exists():
-        return [], False, warnings
+        return [], False, False, warnings
     try:
         rows = store.read(run_id)
     except (OSError, ValueError, TypeError) as exc:
         warnings.append(f"gagal membaca {path.name}: {exc}")
-        return [], True, warnings
-    return rows, True, warnings
+        return [], True, True, warnings
+    return rows, True, False, warnings
 
 
 def build_dq_report(
@@ -193,34 +233,71 @@ def build_dq_report(
     if max_samples_per_reason < 0:
         raise ReportError("max_samples_per_reason tidak boleh negatif")
 
-    run_id = str(run.get("run_id") or "")
-    rows_read = _as_int(run.get("rows_read"))
-    events_loaded = _as_int(run.get("events_loaded"))
-    outside_count = _as_int(run.get("outside_count"))
-    rejected_count = _as_int(run.get("rejected_count"))
-    duplicate_rows = _as_int(run.get("duplicate_rows"))
-    duplicate_conflicts = _as_int(run.get("duplicate_conflicts"))
+    reconciliation_warnings: list[str] = []
+    raw_run_id = run.get("run_id")
+    run_id = str(raw_run_id).strip() if raw_run_id is not None else ""
+    if not run_id:
+        run_id = "unknown"
+        reconciliation_warnings.append("field 'run_id' kosong di run log")
+
     status = str(run.get("status") or "UNKNOWN")
+    require_counts = status == "SUCCESS"
+
+    rows_read, ok_read = _parse_nonneg_int(
+        run, "rows_read", reconciliation_warnings, required=require_counts
+    )
+    events_loaded, ok_loaded = _parse_nonneg_int(
+        run, "events_loaded", reconciliation_warnings, required=require_counts
+    )
+    outside_count, ok_outside = _parse_nonneg_int(
+        run, "outside_count", reconciliation_warnings, required=require_counts
+    )
+    rejected_count, ok_rejected = _parse_nonneg_int(
+        run, "rejected_count", reconciliation_warnings, required=require_counts
+    )
+    duplicate_rows, ok_dups = _parse_nonneg_int(
+        run, "duplicate_rows", reconciliation_warnings, required=require_counts
+    )
+    duplicate_conflicts, _ok_conf = _parse_nonneg_int(
+        run, "duplicate_conflicts", reconciliation_warnings, required=False
+    )
+    window_days, _ok_days = _parse_nonneg_int(
+        run, "window_days", reconciliation_warnings, required=False
+    )
+    counts_valid = ok_read and ok_loaded and ok_outside and ok_rejected and ok_dups
 
     raw_by_reason = run.get("rejected_by_reason")
     runlog_by_reason: dict[str, int] = {}
-    if isinstance(raw_by_reason, dict):
+    if raw_by_reason is not None and not isinstance(raw_by_reason, dict):
+        reconciliation_warnings.append("field 'rejected_by_reason' bukan objek JSON di run log")
+    elif isinstance(raw_by_reason, dict):
         for code, count in raw_by_reason.items():
-            runlog_by_reason[str(code)] = _as_int(count)
+            code_str = str(code)
+            if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+                reconciliation_warnings.append(
+                    f"nilai rejected_by_reason[{code_str!r}] tidak valid ({count!r}); "
+                    "harus integer >= 0"
+                )
+                continue
+            runlog_by_reason[code_str] = count
 
-    rejected_rows, rejected_file_present, reconciliation_warnings = _read_rejected_rows(
+    rejected_rows, rejected_file_present, rejected_read_error, read_warnings = _read_rejected_rows(
         data_dir, run_id
     )
-    store_counts = Counter(row.reason_code for row in rejected_rows)
-    store_total = len(rejected_rows)
+    reconciliation_warnings.extend(read_warnings)
+    store_readable = rejected_file_present and not rejected_read_error
+    store_counts = (
+        Counter(row.reason_code for row in rejected_rows) if store_readable else Counter()
+    )
+    store_total: int | None = len(rejected_rows) if store_readable else None
 
-    # Reconcile runlog counts vs rejected/<run_id>.jsonl
+    # Reconcile runlog counts vs rejected/<run_id>.jsonl (skip count diffs when file read failed).
     if rejected_count > 0 and not rejected_file_present:
         reconciliation_warnings.append(
             f"run log mencatat rejected_count={rejected_count}, tetapi berkas "
             f"rejected/{run_id}.jsonl tidak ditemukan"
         )
-    elif rejected_file_present and store_total != rejected_count:
+    elif store_readable and store_total is not None and store_total != rejected_count:
         reconciliation_warnings.append(
             f"jumlah baris di rejected/{run_id}.jsonl ({store_total}) berbeda dengan "
             f"rejected_count di run log ({rejected_count})"
@@ -240,10 +317,10 @@ def build_dq_report(
     reasons: list[ReasonSummary] = []
     for code in ordered_codes:
         rl_n = runlog_by_reason.get(code, 0)
-        st_n = store_counts.get(code, 0)
-        if rl_n == 0 and st_n == 0:
+        st_n: int | None = store_counts.get(code, 0) if store_readable else None
+        if rl_n == 0 and (st_n is None or st_n == 0):
             continue
-        if rejected_file_present and rl_n != st_n:
+        if store_readable and st_n is not None and rl_n != st_n:
             reconciliation_warnings.append(
                 f"selisih jumlah reason_code {code}: run log={rl_n}, rejected JSONL={st_n}"
             )
@@ -260,7 +337,7 @@ def build_dq_report(
 
     # Collect bounded samples per reason code preserving file order.
     samples: list[RejectedSample] = []
-    if max_samples_per_reason > 0 and rejected_rows:
+    if max_samples_per_reason > 0 and store_readable and rejected_rows:
         seen_per_reason: Counter[str] = Counter()
         for row in rejected_rows:
             if seen_per_reason[row.reason_code] >= max_samples_per_reason:
@@ -279,14 +356,17 @@ def build_dq_report(
     # Accounting check applies to completed SUCCESS runs (03-etl-spec §7).
     accounting_ok: bool | None = None
     if status == "SUCCESS":
-        accounted = events_loaded + outside_count + rejected_count + duplicate_rows
-        accounting_ok = accounted == rows_read
-        if not accounting_ok:
-            reconciliation_warnings.append(
-                f"rekonsiliasi S7 gagal: rows_read={rows_read} != "
-                f"events_loaded({events_loaded}) + outside({outside_count}) + "
-                f"rejected({rejected_count}) + duplicates({duplicate_rows}) = {accounted}"
-            )
+        if not counts_valid:
+            accounting_ok = False
+        else:
+            accounted = events_loaded + outside_count + rejected_count + duplicate_rows
+            accounting_ok = accounted == rows_read
+            if not accounting_ok:
+                reconciliation_warnings.append(
+                    f"rekonsiliasi S7 gagal: rows_read={rows_read} != "
+                    f"events_loaded({events_loaded}) + outside({outside_count}) + "
+                    f"rejected({rejected_count}) + duplicates({duplicate_rows}) = {accounted}"
+                )
 
     error_code = run.get("error_code")
     file_rejection_rule = FILE_REASONS.get(str(error_code)) if error_code else None
@@ -303,7 +383,7 @@ def build_dq_report(
         satellite=str(run.get("satellite") or "unknown"),
         processing_level=str(run.get("processing_level") or "unknown"),
         window_start=str(run.get("window_start") or "—"),
-        window_days=_as_int(run.get("window_days")),
+        window_days=window_days,
         started_at_utc=str(run.get("started_at_utc") or "—"),
         finished_at_utc=str(run["finished_at_utc"]) if run.get("finished_at_utc") else None,
         status=status,
@@ -325,6 +405,7 @@ def build_dq_report(
         reasons=tuple(reasons),
         samples=tuple(samples),
         rejected_file_present=rejected_file_present,
+        rejected_read_error=rejected_read_error,
         rejected_store_total=store_total,
         run_warnings=run_warnings,
         reconciliation_warnings=tuple(reconciliation_warnings),
@@ -332,10 +413,17 @@ def build_dq_report(
 
 
 def _md_cell(text: str, *, max_len: int | None = None) -> str:
-    cleaned = text.replace("\r", " ").replace("\n", " ").replace("|", "\\|").replace("`", "'")
+    """Sanitize text for Markdown table cells/headings; truncate before escaping pipes."""
+    cleaned = text.replace("\r", " ").replace("\n", " ").replace("`", "'")
     if max_len is not None and len(cleaned) > max_len:
         cleaned = cleaned[: max_len - 1] + "…"
-    return cleaned
+    return cleaned.replace("|", "\\|")
+
+
+def _md_code_cell(text: str, *, empty_label: str = "*(kosong)*", max_len: int | None = None) -> str:
+    if not text:
+        return empty_label
+    return f"`{_md_cell(text, max_len=max_len)}`"
 
 
 def _fmt_int(value: int) -> str:
@@ -346,21 +434,29 @@ def _fmt_pct(value: float) -> str:
     return f"{value:.2f}%"
 
 
-def render_markdown(report: DqReport) -> str:
+def render_markdown(report: DqReport, *, heading_level: int = 1) -> str:
     """Render a single-run DQ report as GitHub-Flavored Markdown (Bahasa Indonesia)."""
+    h1 = "#" * max(1, min(heading_level, 5))
+    h2 = "#" * max(2, min(heading_level + 1, 6))
+    rows_read_pct = "`100.00%`" if report.rows_read > 0 else "`—`"
+
     lines: list[str] = [
-        f"# Laporan Kualitas Data Run — `{report.run_id}`",
+        f"{h1} Laporan Kualitas Data Run — `{_md_cell(report.run_id)}`",
         "",
-        "Status sumber: `VERIFIED` (dihasilkan otomatis dari `runs/runs.jsonl` dan `rejected/<run_id>.jsonl`).",
+        "Status sumber: `VERIFIED` (dihasilkan otomatis dari `runs/runs.jsonl` dan "
+        "`rejected/<run_id>.jsonl`).",
         "",
-        "## 1. Metadata Run",
+        f"{h2} 1. Metadata Run",
         "",
         "| Field | Nilai |",
         "|---|---|",
         f"| `run_id` | `{_md_cell(report.run_id)}` |",
         f"| `status` | `{_md_cell(report.status)}` |",
         f"| `mode` | `{_md_cell(report.mode)}` |",
-        f"| `source_id` | `{_md_cell(report.source_id)}` (`{report.satellite}` / `{report.processing_level}`) |",
+        (
+            f"| `source_id` | `{_md_cell(report.source_id)}` "
+            f"(`{_md_cell(report.satellite)}` / `{_md_cell(report.processing_level)}`) |"
+        ),
         f"| Jendela | `{_md_cell(report.window_start)}` (`{report.window_days}` hari) |",
         f"| Waktu mulai (UTC) | `{_md_cell(report.started_at_utc)}` |",
         f"| Waktu selesai (UTC) | `{_md_cell(report.finished_at_utc or '—')}` |",
@@ -369,11 +465,12 @@ def render_markdown(report: DqReport) -> str:
         f"| `boundary_version` | `{_md_cell(report.boundary_version or '—')}` |",
         f"| `pipeline_version` | `{_md_cell(report.pipeline_version or '—')}` |",
         "",
-        "## 2. Ringkasan Volume & Rekonsiliasi",
+        f"{h2} 2. Ringkasan Volume & Rekonsiliasi",
         "",
         "| Metrik | Jumlah | Persentase dari `rows_read` | Keterangan |",
         "|---|---:|---:|---|",
-        f"| `rows_read` | `{_fmt_int(report.rows_read)}` | `100.00%` | Total baris data dibaca di S4 |",
+        f"| `rows_read` | `{_fmt_int(report.rows_read)}` | {rows_read_pct} | "
+        "Total baris data dibaca di S4 |",
         (
             f"| `events_loaded` | `{_fmt_int(report.events_loaded)}` | "
             f"`{_fmt_pct(_pct(report.events_loaded, report.rows_read))}` | "
@@ -392,7 +489,8 @@ def render_markdown(report: DqReport) -> str:
         (
             f"| `duplicate_rows` | `{_fmt_int(report.duplicate_rows)}` | "
             f"`{_fmt_pct(_pct(report.duplicate_rows, report.rows_read))}` | "
-            f"Baris duplikat dalam berkas di S5 (`duplicate_conflicts={report.duplicate_conflicts}`) |"
+            "Baris duplikat dalam berkas di S5 "
+            f"(`duplicate_conflicts={report.duplicate_conflicts}`) |"
         ),
         "",
     ]
@@ -408,19 +506,20 @@ def render_markdown(report: DqReport) -> str:
         )
     else:
         lines.append(
-            f"- **Rekonsiliasi akuntansi (S7):** tidak diterapkan untuk status `{report.status}`."
+            f"- **Rekonsiliasi akuntansi (S7):** tidak diterapkan untuk status "
+            f"`{_md_cell(report.status)}`."
         )
     lines.append("")
 
     section_no = 3
     if report.status == "FAILED" or report.error_code:
-        lines.extend([f"## {section_no}. Penolakan Berkas / Kegagalan Run", ""])
+        lines.extend([f"{h2} {section_no}. Penolakan Berkas / Kegagalan Run", ""])
         section_no += 1
         if report.file_rejection_rule:
             desc = REASON_DESCRIPTIONS.get(report.error_code or "", "Penolakan tingkat berkas (S3)")
             lines.append(
-                f"- **Penolakan tingkat berkas (S3):** `{report.error_code}` "
-                f"(aturan `{report.file_rejection_rule}` — {desc})."
+                f"- **Penolakan tingkat berkas (S3):** `{_md_cell(report.error_code or '—')}` "
+                f"(aturan `{_md_cell(report.file_rejection_rule)}` — {_md_cell(desc)})."
             )
             lines.append(
                 "- Seluruh berkas ditolak dan tidak disalin ke `rejected/`; "
@@ -428,17 +527,23 @@ def render_markdown(report: DqReport) -> str:
             )
         else:
             lines.append(
-                f"- **Tahap gagal:** `{report.failed_stage or '—'}` · "
-                f"**Kode:** `{report.error_code or '—'}`"
+                f"- **Tahap gagal:** `{_md_cell(report.failed_stage or '—')}` · "
+                f"**Kode:** `{_md_cell(report.error_code or '—')}`"
             )
         if report.error_detail:
             lines.append(f"- **Detail:** `{_md_cell(report.error_detail)}`")
         lines.append("")
 
-    lines.extend([f"## {section_no}. Ringkasan Penolakan Baris per `reason_code`", ""])
+    lines.extend([f"{h2} {section_no}. Ringkasan Penolakan Baris per `reason_code`", ""])
     section_no += 1
     if not report.reasons:
-        lines.append("Tidak ada baris yang ditolak (`rejected_count = 0`).")
+        if report.rejected_count == 0:
+            lines.append("Tidak ada baris yang ditolak (`rejected_count = 0`).")
+        else:
+            lines.append(
+                f"Run log mencatat `rejected_count = {_fmt_int(report.rejected_count)}`, "
+                "tetapi rincian per `reason_code` tidak tersedia (lihat bagian Peringatan)."
+            )
         lines.append("")
     else:
         lines.extend(
@@ -448,11 +553,12 @@ def render_markdown(report: DqReport) -> str:
             ]
         )
         for reason in report.reasons:
-            store_col = (
-                f"`{_fmt_int(reason.store_count)}`"
-                if report.rejected_file_present
-                else "*(tidak ada)*"
-            )
+            if report.rejected_read_error:
+                store_col = "*(gagal dibaca)*"
+            elif reason.store_count is None:
+                store_col = "*(tidak ada)*"
+            else:
+                store_col = f"`{_fmt_int(reason.store_count)}`"
             lines.append(
                 f"| `{_md_cell(reason.reason_code)}` | `{_md_cell(reason.rule_id)}` | "
                 f"`{_fmt_int(reason.runlog_count)}` | {store_col} | "
@@ -463,7 +569,7 @@ def render_markdown(report: DqReport) -> str:
     if report.samples:
         lines.extend(
             [
-                f"## {section_no}. Contoh Baris Ditolak (`rejected/<run_id>.jsonl`)",
+                f"{h2} {section_no}. Contoh Baris Ditolak (`rejected/<run_id>.jsonl`)",
                 "",
                 "| Baris | `reason_code` | `source_file` | Detail | Potongan `raw_line` |",
                 "|---:|---|---|---|---|",
@@ -471,15 +577,20 @@ def render_markdown(report: DqReport) -> str:
         )
         section_no += 1
         for sample in report.samples:
+            raw_preview = _md_code_cell(
+                sample.raw_line,
+                empty_label="*(baris kosong)*",
+                max_len=RAW_LINE_PREVIEW_MAX,
+            )
             lines.append(
                 f"| `{sample.line_no}` | `{_md_cell(sample.reason_code)}` | "
                 f"`{_md_cell(sample.source_file)}` | {_md_cell(sample.detail, max_len=120)} | "
-                f"`{_md_cell(sample.raw_line, max_len=RAW_LINE_PREVIEW_MAX)}` |"
+                f"{raw_preview} |"
             )
         lines.append("")
 
     if report.run_warnings or report.reconciliation_warnings:
-        lines.extend([f"## {section_no}. Peringatan", ""])
+        lines.extend([f"{h2} {section_no}. Peringatan", ""])
         for warning in report.run_warnings:
             lines.append(f"- **[Run]** {_md_cell(warning)}")
         for warning in report.reconciliation_warnings:
@@ -487,6 +598,18 @@ def render_markdown(report: DqReport) -> str:
         lines.append("")
 
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _run_note_cell(rep: DqReport) -> str:
+    notes: list[str] = []
+    if rep.error_code:
+        notes.append(f"error={_md_cell(rep.error_code)}")
+    if rep.accounting_ok is False:
+        notes.append("S7=MISMATCH")
+    warn_n = len(rep.run_warnings) + len(rep.reconciliation_warnings)
+    if warn_n > 0:
+        notes.append(f"{warn_n} peringatan")
+    return "; ".join(notes) if notes else "OK"
 
 
 def render_batch_markdown(reports: Sequence[DqReport]) -> str:
@@ -505,44 +628,84 @@ def render_batch_markdown(reports: Sequence[DqReport]) -> str:
     reason_totals: Counter[str] = Counter()
     for rep in reports:
         for reason in rep.reasons:
-            reason_totals[reason.reason_code] += reason.runlog_count
+            if reason.runlog_count > 0:
+                reason_totals[reason.reason_code] += reason.runlog_count
 
-    status_summary = ", ".join(f"`{st}={cnt}`" for st, cnt in sorted(status_counts.items()))
+    status_summary = ", ".join(
+        f"`{_md_cell(st)}={cnt}`" for st, cnt in sorted(status_counts.items())
+    )
     lines: list[str] = [
         f"# Ringkasan Kualitas Data — {len(reports)} Run Terakhir",
         "",
-        "Status sumber: `VERIFIED` (dihasilkan otomatis dari `runs/runs.jsonl` dan `rejected/*.jsonl`).",
+        "Status sumber: `VERIFIED` (dihasilkan otomatis dari `runs/runs.jsonl` dan "
+        "`rejected/*.jsonl`).",
         "",
-        f"- **Cakupan run:** `{reports[0].run_id}` s.d. `{reports[-1].run_id}` ({status_summary})",
         (
-            f"- **Total volume:** `rows_read={_fmt_int(total_read)}`, "
+            f"- **Cakupan run:** `{_md_cell(reports[0].run_id)}` s.d. "
+            f"`{_md_cell(reports[-1].run_id)}` ({status_summary})"
+        ),
+        (
+            f"- **Total volume lintas run:** `rows_read={_fmt_int(total_read)}`, "
             f"`events_loaded={_fmt_int(total_loaded)}`, "
             f"`outside_count={_fmt_int(total_outside)}`, "
             f"`rejected_count={_fmt_int(total_rejected)}`, "
             f"`duplicate_rows={_fmt_int(total_dups)}`"
         ),
+        (
+            "- *Catatan:* angka total di atas adalah penjumlahan mentah antar run ingestion "
+            "(bukan total deteksi terdeduplikasi lintas ulangan dan bukan perbandingan antar sensor)."
+        ),
         "",
         "## Ringkasan per Run",
         "",
-        "| `run_id` | `source_id` | Status | `rows_read` | `events_loaded` | `outside` | `rejected` | `duplicates` |",
-        "|---|---|---|---:|---:|---:|---:|---:|",
+        "| `run_id` | `source_id` | Status | `rows_read` | `events_loaded` | `outside` | "
+        "`rejected` | `duplicates` | Catatan |",
+        "|---|---|---|---:|---:|---:|---:|---:|---|",
     ]
     for rep in reports:
         lines.append(
-            f"| `{_md_cell(rep.run_id)}` | `{_md_cell(rep.source_id)}` | `{_md_cell(rep.status)}` | "
-            f"`{_fmt_int(rep.rows_read)}` | `{_fmt_int(rep.events_loaded)}` | "
-            f"`{_fmt_int(rep.outside_count)}` | `{_fmt_int(rep.rejected_count)}` | "
-            f"`{_fmt_int(rep.duplicate_rows)}` |"
+            f"| `{_md_cell(rep.run_id)}` | `{_md_cell(rep.source_id)}` | "
+            f"`{_md_cell(rep.status)}` | `{_fmt_int(rep.rows_read)}` | "
+            f"`{_fmt_int(rep.events_loaded)}` | `{_fmt_int(rep.outside_count)}` | "
+            f"`{_fmt_int(rep.rejected_count)}` | `{_fmt_int(rep.duplicate_rows)}` | "
+            f"{_run_note_cell(rep)} |"
         )
     lines.append("")
 
+    earlier_issues: list[str] = []
+    for rep in reports[:-1]:
+        if rep.error_code:
+            detail_suffix = f" ({_md_cell(rep.error_detail)})" if rep.error_detail else ""
+            earlier_issues.append(
+                f"- `{_md_cell(rep.run_id)}` **[Error]** `{_md_cell(rep.error_code)}`{detail_suffix}"
+            )
+        for warning in rep.run_warnings:
+            earlier_issues.append(f"- `{_md_cell(rep.run_id)}` **[Run]** {_md_cell(warning)}")
+        for warning in rep.reconciliation_warnings:
+            earlier_issues.append(
+                f"- `{_md_cell(rep.run_id)}` **[Rekonsiliasi]** {_md_cell(warning)}"
+            )
+    if earlier_issues:
+        lines.extend(["## Peringatan & Kegagalan Run Non-Terakhir", "", *earlier_issues, ""])
+
     lines.extend(["## Agregasi Penolakan Baris per `reason_code`", ""])
     if not reason_totals:
-        lines.append("Tidak ada baris yang ditolak pada rentang run ini (`rejected_count = 0`).")
+        if total_rejected == 0:
+            lines.append(
+                "Tidak ada baris yang ditolak pada rentang run ini (`rejected_count = 0`)."
+            )
+        else:
+            lines.append(
+                f"Run log mencatat total `rejected_count = {_fmt_int(total_rejected)}`, "
+                "tetapi rincian per `reason_code` tidak tersedia."
+            )
         lines.append("")
     else:
         lines.extend(
-            ["| `reason_code` | Aturan | Total ditolak | `% rows_read` |", "|---|---|---:|---:|"]
+            [
+                "| `reason_code` | Aturan | Total ditolak | `% rows_read` |",
+                "|---|---|---:|---:|",
+            ]
         )
         ordered = [*ROW_REASON_ORDER, *sorted(set(reason_totals) - set(ROW_REASONS))]
         for code in ordered:
@@ -555,7 +718,7 @@ def render_batch_markdown(reports: Sequence[DqReport]) -> str:
             )
         lines.append("")
 
-    lines.extend(["---", "", render_markdown(reports[-1]).rstrip(), ""])
+    lines.extend(["---", "", render_markdown(reports[-1], heading_level=2).rstrip(), ""])
     return "\n".join(lines)
 
 
@@ -564,6 +727,17 @@ def write_report(markdown: str, output_path: Path | str) -> Path:
     path = Path(output_path)
     write_atomic(path, markdown.encode("utf-8"))
     return path
+
+
+def _write_stdout_utf8(text: str) -> None:
+    """Write UTF-8 text to stdout safely even when Windows default encoding is cp1252."""
+    buffer = getattr(sys.stdout, "buffer", None)
+    if buffer is not None:
+        sys.stdout.flush()
+        buffer.write(text.encode("utf-8"))
+        buffer.flush()
+    else:
+        sys.stdout.write(text)
 
 
 def generate_latest_report(
@@ -580,10 +754,13 @@ def generate_latest_report(
     to ``DATA_DIR/reports/dq-<run_id>.md`` (or ``dq-last-<N>-<run_id>.md`` when ``last > 1``).
     Pass ``output_path="-"`` to skip writing a file and return Markdown only.
     """
-    runs = load_runs(data_dir)
+    if last <= 0:
+        raise ReportError("--last harus lebih besar dari 0")
+    if run_id is not None and last != 1:
+        raise ReportError("--run-id tidak dapat digabung dengan --last > 1")
+
+    runs, damaged_lines = load_runs_with_stats(data_dir)
     if run_id is not None:
-        if last != 1:
-            raise ReportError("--run-id tidak dapat digabung dengan --last > 1")
         selected = [select_run(runs, run_id=run_id)]
     else:
         selected = select_recent_runs(runs, last=last)
@@ -592,6 +769,15 @@ def generate_latest_report(
         build_dq_report(r, data_dir, max_samples_per_reason=max_samples_per_reason)
         for r in selected
     ]
+    if damaged_lines > 0:
+        damaged_warning = (
+            f"ditemukan {damaged_lines} baris rusak di runs/runs.jsonl yang dilewati saat pembacaan"
+        )
+        reports[-1] = replace(
+            reports[-1],
+            reconciliation_warnings=(*reports[-1].reconciliation_warnings, damaged_warning),
+        )
+
     latest = reports[-1]
     markdown = render_batch_markdown(reports)
 
@@ -616,7 +802,10 @@ def add_report_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--data-dir",
         default=None,
-        help="direktori DATA_DIR berisi runs/runs.jsonl dan rejected/ (default: env DATA_DIR atau data)",
+        help=(
+            "direktori DATA_DIR berisi runs/runs.jsonl dan rejected/ "
+            "(default: env DATA_DIR atau data)"
+        ),
     )
     parser.add_argument(
         "--run-id",
@@ -632,7 +821,10 @@ def add_report_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--output",
         default=None,
-        help="path berkas Markdown keluaran, atau '-' untuk cetak ke stdout (default: DATA_DIR/reports/dq-<run_id>.md)",
+        help=(
+            "path berkas Markdown keluaran, atau '-' untuk cetak ke stdout "
+            "(default: DATA_DIR/reports/dq-<run_id>.md)"
+        ),
     )
     parser.add_argument(
         "--max-samples",
@@ -656,9 +848,16 @@ def run_report_cli(args: argparse.Namespace) -> int:
     except ReportError as exc:
         print(f"REPORT_ERROR: {exc}", file=sys.stderr)
         return 2
+    except OSError as exc:
+        print(f"REPORT_ERROR: gagal membaca/menulis laporan: {exc}", file=sys.stderr)
+        return 2
 
     if written is None:
-        sys.stdout.write(markdown)
+        try:
+            _write_stdout_utf8(markdown)
+        except OSError as exc:
+            print(f"REPORT_ERROR: gagal menulis ke stdout: {exc}", file=sys.stderr)
+            return 2
     else:
         print(f"DQ report written for {latest.run_id}: {written}")
     return 0
