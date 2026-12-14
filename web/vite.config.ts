@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -13,6 +13,8 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Tes Playwright (web/e2e, D-P7-001) dijalankan `npm run e2e`, bukan oleh Vitest.
+    exclude: [...configDefaults.exclude, 'e2e/**'],
     // Coverage komponen inti (D-P6-009): `npm run test:coverage`. Bukan bagian `npm test` karena lambat.
     coverage: {
       provider: 'v8',
