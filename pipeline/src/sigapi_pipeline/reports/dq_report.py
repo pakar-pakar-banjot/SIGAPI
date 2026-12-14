@@ -117,7 +117,9 @@ def runs_log_path(data_dir: Path | str) -> Path:
 
 
 def _safe_filename_id(run_id: str) -> str:
-    cleaned = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in run_id.strip())
+    cleaned = "".join(
+        ch if (ch.isascii() and ch.isalnum()) or ch in ("-", "_") else "_" for ch in run_id.strip()
+    )
     cleaned = cleaned.strip("_")[:MAX_REPORT_ID_LEN]
     return cleaned or "unknown"
 
@@ -217,6 +219,14 @@ def _read_rejected_rows(
         return [], False, False, warnings
     try:
         rows = store.read(run_id)
+        for row in rows:
+            if not (
+                isinstance(row.run_id, str)
+                and isinstance(row.source_file, str)
+                and isinstance(row.detail, str)
+                and isinstance(row.raw_line, str)
+            ):
+                raise TypeError("field teks pada baris rejected bukan string")
     except (OSError, ValueError, TypeError) as exc:
         warnings.append(f"gagal membaca {path.name}: {exc}")
         return [], True, True, warnings
@@ -604,6 +614,9 @@ def _run_note_cell(rep: DqReport) -> str:
     notes: list[str] = []
     if rep.error_code:
         notes.append(f"error={_md_cell(rep.error_code)}")
+    elif rep.status == "FAILED":
+        stage = f" ({_md_cell(rep.failed_stage)})" if rep.failed_stage else ""
+        notes.append(f"FAILED{stage}")
     if rep.accounting_ok is False:
         notes.append("S7=MISMATCH")
     warn_n = len(rep.run_warnings) + len(rep.reconciliation_warnings)
@@ -674,10 +687,15 @@ def render_batch_markdown(reports: Sequence[DqReport]) -> str:
 
     earlier_issues: list[str] = []
     for rep in reports[:-1]:
-        if rep.error_code:
+        if rep.status == "FAILED" or rep.error_code:
+            code_part = (
+                f"`{_md_cell(rep.error_code)}`"
+                if rep.error_code
+                else (f"tahap `{_md_cell(rep.failed_stage)}`" if rep.failed_stage else "`FAILED`")
+            )
             detail_suffix = f" ({_md_cell(rep.error_detail)})" if rep.error_detail else ""
             earlier_issues.append(
-                f"- `{_md_cell(rep.run_id)}` **[Error]** `{_md_cell(rep.error_code)}`{detail_suffix}"
+                f"- `{_md_cell(rep.run_id)}` **[Error]** {code_part}{detail_suffix}"
             )
         for warning in rep.run_warnings:
             earlier_issues.append(f"- `{_md_cell(rep.run_id)}` **[Run]** {_md_cell(warning)}")
@@ -724,7 +742,10 @@ def render_batch_markdown(reports: Sequence[DqReport]) -> str:
 
 def write_report(markdown: str, output_path: Path | str) -> Path:
     """Write Markdown report atomically (UTF-8, LF)."""
+    raw = str(output_path)
     path = Path(output_path)
+    if not raw.strip() or not path.name:
+        raise ReportError(f"path keluaran tidak valid (tidak memiliki nama berkas): {raw!r}")
     write_atomic(path, markdown.encode("utf-8"))
     return path
 
@@ -852,14 +873,14 @@ def run_report_cli(args: argparse.Namespace) -> int:
         print(f"REPORT_ERROR: gagal membaca/menulis laporan: {exc}", file=sys.stderr)
         return 2
 
-    if written is None:
-        try:
-            _write_stdout_utf8(markdown)
-        except OSError as exc:
-            print(f"REPORT_ERROR: gagal menulis ke stdout: {exc}", file=sys.stderr)
-            return 2
-    else:
-        print(f"DQ report written for {latest.run_id}: {written}")
+    output_text = (
+        markdown if written is None else f"DQ report written for {latest.run_id}: {written}\n"
+    )
+    try:
+        _write_stdout_utf8(output_text)
+    except OSError as exc:
+        print(f"REPORT_ERROR: gagal menulis ke stdout: {exc}", file=sys.stderr)
+        return 2
     return 0
 
 
