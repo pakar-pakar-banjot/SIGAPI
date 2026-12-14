@@ -258,3 +258,29 @@ Memerlukan persetujuan manusia sebelum mengosongkan tabel:
 
 - `docker-compose.yml` di root mewarisi fragmen lewat `extends` dan hanya menimpa port serta profil memori. Perubahan konfigurasi Cassandra dilakukan di fragmen ini (R2); perubahan stack di compose root (R3).
 - Gunakan `service_healthy` pada `depends_on` untuk service backend, atau panggil `db/scripts/wait-for-cassandra.sh` di skrip startup/CI.
+
+## 8. Hardening pasca-freeze & triase bug DB (`B-P7-004`)
+
+### 8.1 Perubahan
+- **Retry tulis terbatas** (`sigapi_db.writer.execute_write_with_retry`): semua tulis idempoten (upsert/delete per kunci primer) di `CassandraWriter`, `AggregateBuilder`, dan `RunLogStore` mengulang `WriteTimeout`/`OperationTimedOut` sebanyak `WriterConfig.max_write_retries` (default `3`) dengan jeda `retry_backoff_s × 2^percobaan` (default `0,5 s`, jadi `0,5 → 1 → 2 s`). Error lain tidak diulang. SELECT tidak diulang.
+- Alasannya: insiden `VERIFIED` di §4.2 (`WriteTimeout` di S7 meninggalkan detail tertulis tanpa indeks dan agregat).
+
+### 8.2 Triase (sumber yang diperiksa 2026-12-14)
+
+Daftar bug resmi (Input tugas) tidak ada di repo; daftar di bawah disusun dari sumber berikut. Status "bukan kritis" adalah penilaian implementer (`ASSUMPTION`); klasifikasi akhir ada pada tim.
+
+| # | Temuan | Sumber | Status |
+|---|---|---|---|
+| 1 | `WriteTimeout` pada batch puncak membuat detail/indeks/agregat tidak sinkron (pulih lewat rerun idempoten) | §4.2 (B-P5-006, `VERIFIED`) | **Dimitigasi** oleh retry di PR ini. Test unit membuktikan jumlah percobaan dan backoff; **belum diuji dengan timeout nyata** |
+| 2 | Tombstone koleksi `dq_flags` (rata-rata 2.517 per *slice*) | §4.5 (`ASSUMPTION`) | **Terbuka, tidak diubah:** butuh perubahan skema, hanya lewat CR (freeze). Tidak ada kegagalan terukur, hanya peringatan |
+| 3 | Duplikasi `record_run`/`upsert_source_status` antara `writer.py` dan `runlog.py` | tracker B-P5-004 (MINOR) | **Terbuka (MINOR):** jalur produksi memakai `RunLogStore` (`pipeline/.../sink.py:86-87`); salinan writer dipakai test saja. Menghapusnya mengubah antarmuka (CR-05), jadi tidak dilakukan di sini |
+| 4 | Test syarat SP pada hitungan veg | tracker B-P5-003 (MINOR) | **Tertutup:** `test_recompute_aggregates_counts_veg_and_cleans_zero_rows` dan `test_recompute_aggregates_excludes_nrt_type0_from_veg_count` |
+| 5 | Test pergantian Januari/Desember dan run terbaru gagal | tracker B-P5-004 (MINOR) | **Tertutup:** `test_get_last_successful_run_looks_back_from_january_into_december` |
+| 6 | Impor `Session`/`PreparedStatement` di `TYPE_CHECKING` | tracker B-P5-003/004 (MINOR) | **Tertutup** (`aggregates.py`, `runlog.py`, `writer.py`). Dampaknya kosmetik: `writer.py` tetap mengimpor `cassandra` saat runtime untuk `ConsistencyLevel` dan exception |
+| 7 | Baris PROVINCE/SYSTEM `metadata_registry` kosong di keyspace baru (`/meta` 503) | tracker C-P7-005 bug #1 | **Tertutup di luar `db/`** (PR #123, `db-bootstrap`) |
+| 8 | Bug web→API (proksi Vite), konsol Windows | PR #122, tracker C-P7-005 #2 | Bukan area DB |
+| 9 | Fix harness `env_record` (`tuple_factory`, RAM macOS) | PR #130 (B-P7-001) | Bukan kode runtime `db/` (`experiments/`) |
+| 10 | Bug DB dari laporan eksperimen | B-P7-002 (PR #141) | Tidak ada temuan bug DB; hanya revisi interpretasi laporan |
+| 11 | Issue GitHub terbuka | `gh issue list --state all` | Tidak ada issue |
+
+**Kesimpulan (`ASSUMPTION`, perlu dikonfirmasi tim):** dari sumber di atas tidak ada bug DB kritis yang terbuka dan belum ditangani. Dua catatan jujur: butir 1 dimitigasi tetapi belum terbukti terhadap timeout nyata, dan butir 2–3 terbuka sebagai non-kritis menurut penilaian implementer. Cakupan terbatas pada sumber yang tertulis di repo; bug yang tidak tercatat tidak terdeteksi.
