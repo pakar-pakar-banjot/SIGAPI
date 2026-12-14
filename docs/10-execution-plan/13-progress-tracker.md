@@ -193,7 +193,7 @@ Menunggu persetujuan manusia: B-P4-002, C-P7-004, C-P8-002.
 
 ### P8 — Documentation & Final Delivery
 
-- [ ] **C-P8-001** Panduan instalasi & reproduksibilitas + uji fresh clone · R3 · bukti: — · disetujui: —
+- [ ] **C-P8-001** Panduan instalasi & reproduksibilitas + uji fresh clone · R3 · bukti: berjalan (2026-12-14): README instalasi ditulis; diuji agen dari clone bersih (compose up, seed demo, API 200, Playwright 6/6), dengan CA antivirus lokal; uji fresh clone oleh anggota lain BELUM dilakukan · disetujui: —
 - [x] **C-P8-002** Dokumentasi API, deployment, ADR final · R3 · bukti: `docs/08-delivery/api-deploy.md` (2026-12-14): API, stack lokal, keamanan, ADR, runbook cloud ditandai ditunda; grep pola secret tanpa temuan; dikerjakan sebelum GATE-G7 atas izin pemilik tugas (sesi agen, 2026-12-14) · disetujui: —
 
 ## Role D (R4)
