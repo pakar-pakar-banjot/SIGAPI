@@ -290,7 +290,7 @@ def run_command(
         )
         return poller.run(once=args.once, monotonic=monotonic)
     satellites = SATELLITES if args.satellite == "all" else (args.satellite,)
-    first, last = date_range(args.command, args.first, args.last, now().date())
+    first, last = date_range(args.command, args.first, args.last, now().astimezone(UTC).date())
     if boundaries is None:
         boundaries = _load_boundaries
     locate, boundary_version = boundaries(config.data_dir)  # wrong snapshot: CONFIG_ERROR

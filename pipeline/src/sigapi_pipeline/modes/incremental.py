@@ -132,8 +132,9 @@ class Poller:
         )
         failed = 0
         for satellite, source_id in POLL_SOURCES:
-            run = self._poll_source(ctx, run_log, versions, satellite, source_id, today)
-            failed += run["status"] == "FAILED"
+            run, stored = self._poll_source(ctx, run_log, versions, satellite, source_id, today)
+            if run["status"] == "FAILED" or (run["status"] != "SKIPPED" and not stored):
+                failed += 1
         return failed
 
     def _poll_source(
@@ -144,18 +145,36 @@ class Poller:
         satellite: str,
         source_id: str,
         today: date,
-    ) -> dict:
-        request, warnings = poll_window(
-            satellite, today, self.state.last_success_date(source_id), self.config.sp_end[satellite]
-        )
+    ) -> tuple[dict, bool]:
+        try:
+            request, warnings = poll_window(
+                satellite,
+                today,
+                self.state.last_success_date(source_id),
+                self.config.sp_end[satellite],
+            )
+        except ConfigError as exc:
+            ctx.warnings = ()
+            run = new_run(ctx, FetchRequest(source_id, today, 1), "incremental")
+            detail = self._redact(f"{type(exc).__name__}: {exc}")[:ERROR_DETAIL_MAX]
+            run.update(
+                failed_stage="S1",
+                error_code=exc.error_code,
+                error_detail=detail,
+                finished_at_utc=normalize.format_utc(self._now()),
+            )
+            log.error("poll %s cannot plan window: %s %s", source_id, exc.error_code, detail)
+            stored = run_log.record(run)
+            self.state.failed(source_id)
+            return run, stored
         lock = lock_status(self.config.data_dir)
         if lock == "held":  # ETL-01: no request, watermark and failure count stay
             ctx.warnings = (BACKFILL_RUNNING,)
             run = new_run(ctx, request, "incremental", status="SKIPPED")
             run["finished_at_utc"] = run["started_at_utc"]
-            run_log.record(run)
+            stored = run_log.record(run)
             log.info("poll %s skipped: a backfill holds the lock", source_id)
-            return run
+            return run, stored
 
         ctx.warnings = warnings + ((STALE_LOCK,) if lock == "stale" else ())
         for warning in warnings:
@@ -191,7 +210,7 @@ class Poller:
             run["outside_count"],
             run["rejected_count"],
         )
-        return run
+        return run, stored
 
     def _cannot_start(self, today: date, exc: Exception) -> int:
         """No boundaries, another boundary version or no database: nothing is requested. The runs are kept in
@@ -209,12 +228,15 @@ class Poller:
             now=self._now,
         )
         for satellite, source_id in POLL_SOURCES:
-            request, _warnings = poll_window(
-                satellite,
-                today,
-                self.state.last_success_date(source_id),
-                self.config.sp_end[satellite],
-            )
+            try:
+                request, _warnings = poll_window(
+                    satellite,
+                    today,
+                    self.state.last_success_date(source_id),
+                    self.config.sp_end[satellite],
+                )
+            except ConfigError:
+                request = FetchRequest(source_id, today, 1)
             run = new_run(ctx, request, "incremental")
             run.update(failed_stage="S1", error_code=code, error_detail=detail)
             run["finished_at_utc"] = normalize.format_utc(self._now())
