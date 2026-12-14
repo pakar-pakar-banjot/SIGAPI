@@ -10,6 +10,7 @@ experiments/
 ├── common/                    # Pencatat env.json, statistik persentil, helper nodetool
 ├── env-3node/                 # Konfigurasi & smoke test klaster 3 node (B-P4-002)
 ├── exp_a_partition/           # Skema V1/V2/V3, ekstraktor dataset, runner & unit test (B-P7-001)
+├── exp_b_replication/         # Runner S1/S2/S3 replikasi & kegagalan node + unit test (B-P7-003)
 └── results/                   # Artefak hasil mentah ber-timestamp
     └── exp_a/<timestamp>/
 ```
@@ -86,3 +87,34 @@ Skrip menjalankan seluruh tahapan secara otomatis:
 - `summary.json` — verifikasi kesetaraan V1=V2=V3, ringkasan ukuran partisi, serta persentil gabungan & antar-repetisi yang dihitung dari `raw_latencies.csv`.
 
 > **Catatan keterbatasan:** Hasil eksekusi pada laptop (`MAX_HEAP_SIZE=1G`, single-node lokal) tidak boleh dibandingkan langsung dengan benchmark cloud produksi. Analisis dan kesimpulan resmi disusun terpisah pada tugas `B-P7-002` (`HD-26`).
+
+---
+
+## Eksperimen B — Replikasi & Kegagalan Node 3 Node (`B-P7-003`, Should)
+
+Menguji H4–H6 ([05-experiment-plan §4](../docs/03-specs/database/05-experiment-plan.md)) pada klaster 3 node `cassandra:5.0.9` (`RF=3`, `NetworkTopologyStrategy dc1: 3`): S1 normal → S2 `cassandra-3` dihentikan → S3 dinyalakan lagi, dengan `LOCAL_ONE`, `LOCAL_QUORUM`, dan `ALL` (20 percobaan, S2). Beban memakai data sintetis deterministik (`make_row`), bukan data FIRMS, karena yang diuji adalah ketersediaan dan konsistensi, bukan realisme data.
+
+### Prasyarat
+- Smoke test `B-P4-002` lulus di mesin yang sama ([SMOKE.md](env-3node/SMOKE.md)). RAM Docker/WSL2 ≥ 8 GiB **bebas** (3 node ±4,5 GiB), jadi hentikan container lain dulu.
+- Port `9142` bebas, dan tidak ada proyek Compose `sigapi-exp-3node` yang sedang berjalan dari percobaan lain.
+- Linux/WSL2 dengan `uv` (driver `cassandra-driver` dari `db/`).
+
+### Perintah (dari root repositori)
+```bash
+# 1. Unit test deterministik (tanpa Docker/Cassandra)
+python -I -m unittest discover -s experiments/exp_b_replication -p "test_*.py" -v
+
+# 2. Nyalakan klaster 3 node dan tunggu 3 x UN
+docker compose -f experiments/env-3node/docker-compose.3node.yml up -d --wait
+docker compose -f experiments/env-3node/docker-compose.3node.yml exec -T cassandra-1 nodetool status
+
+# 3. Jalankan eksperimen (±10-20 menit); runner sendiri menghentikan/menyalakan cassandra-3
+uv --directory db run --locked python ../experiments/exp_b_replication/run_exp_b.py \
+  --host 127.0.0.1 --port 9142 --reps 3
+
+# 4. Matikan klaster setelah selesai (menghapus volume proyek eksperimen ini saja)
+docker compose -f experiments/env-3node/docker-compose.3node.yml down -v
+```
+Artefak tersimpan di `experiments/results/exp_b/<timestamp>/`: `raw_latencies.csv`, `summary.json` (verdict H4/H5/H6 dihitung dari data), `env.json`, dan `nodetool_status_{S1_before,S2,S3}.txt`.
+
+Runner hanya mengendalikan proyek Compose `sigapi-exp-3node` dan berhenti dengan galat bila klaster tidak 3/3 `UN` di awal. Driver terhubung hanya ke `127.0.0.1:9142` (node lain ada di jaringan Docker); selama S2 `cassandra-1` tetap hidup sebagai koordinator, sehingga hasil tidak mencakup kegagalan koordinator.
