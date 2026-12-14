@@ -12,12 +12,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import UTC, datetime
-from typing import Any
-
-from cassandra.cluster import Session
-from cassandra.query import PreparedStatement
+from typing import TYPE_CHECKING, Any
 
 from sigapi_db.writer import WriterConfig, _parse_date, _parse_datetime_utc
+
+if TYPE_CHECKING:
+    from cassandra.cluster import Session
+    from cassandra.query import PreparedStatement
 
 _MAX_RUN_LIMIT = 100
 _DEFAULT_FILTER_SCAN_LIMIT = 10_000

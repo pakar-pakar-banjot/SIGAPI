@@ -15,12 +15,13 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
-
-from cassandra.cluster import Session
-from cassandra.query import PreparedStatement
+from typing import TYPE_CHECKING, Any
 
 from sigapi_db.writer import WriterConfig, _parse_date, _parse_datetime_utc
+
+if TYPE_CHECKING:
+    from cassandra.cluster import Session
+    from cassandra.query import PreparedStatement
 
 # Canonical 38 BIG province codes (docs/03-specs/data/samples/canonical_event.py)
 PROVINCE_CODES: tuple[str, ...] = (

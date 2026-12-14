@@ -232,3 +232,21 @@ def test_full_rebuild_validates_date_order() -> None:
     builder = AggregateBuilder(session, province_codes=("62",))
     with pytest.raises(ValueError, match="date_to"):
         builder.full_rebuild("2026-10-25", "2026-10-20")
+
+
+def test_recompute_aggregates_excludes_nrt_type0_from_veg_count() -> None:
+    session = _FakeAggSession()
+    d = date(2026, 10, 22)
+    session.detail[("62", d)] = [
+        SimpleNamespace(
+            satellite="N20", confidence_raw="n", processing_level="NRT", type=0, frp=20.0
+        ),
+        SimpleNamespace(
+            satellite="N20", confidence_raw="n", processing_level="NRT", type=None, frp=15.0
+        ),
+    ]
+    builder = AggregateBuilder(session, province_codes=("62",))
+    builder.recompute_aggregates("N20", [d])
+    row = session.daily_prov[("2026-10", d, "62", "N20", "n")]
+    assert row["detection_count"] == 2
+    assert row["veg_detection_count"] == 0

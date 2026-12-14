@@ -368,3 +368,37 @@ def test_upsert_source_status_syncs_system_latest_monotonically_per_satellite() 
     assert session.system_latest["latest_acq_n20_utc"] == datetime(2026, 12, 1, 6, 0, tzinfo=UTC)
     assert session.system_latest["latest_acq_n21_utc"] == datetime(2026, 12, 1, 7, 30, tzinfo=UTC)
     assert not any("latest_acq_n20_utc" in cql for cql, _ in session.executed if "INSERT" in cql)
+
+
+def test_get_last_successful_run_rolls_over_january_to_december() -> None:
+    session = _FakeRunLogSession()
+    store = RunLogStore(session)
+    store.record_run(
+        {
+            "run_id": "run-dec",
+            "started_at_utc": "2025-12-31T23:45:00Z",
+            "mode": "incremental",
+            "source_id": "VIIRS_NOAA20_NRT",
+            "processing_level": "NRT",
+            "satellite": "N20",
+            "status": "SUCCESS",
+        }
+    )
+    store.record_run(
+        {
+            "run_id": "run-jan-fail",
+            "started_at_utc": "2026-01-01T00:05:00Z",
+            "mode": "incremental",
+            "source_id": "VIIRS_NOAA20_NRT",
+            "processing_level": "NRT",
+            "satellite": "N20",
+            "status": "FAILED",
+            "error_code": "HTTP_ERROR",
+        }
+    )
+
+    last_ok = store.get_last_successful_run(
+        "VIIRS_NOAA20_NRT", run_month="2026-01", months_to_scan=2
+    )
+    assert last_ok is not None
+    assert last_ok["run_id"] == "run-dec"
