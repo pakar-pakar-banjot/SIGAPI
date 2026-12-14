@@ -33,7 +33,7 @@ Format sel: **disetujui (Done) / dicentang / total**. Diperbarui otomatis oleh `
 | Role C (R3) | 1 / 1 / 1 | 1 / 1 / 1 | 3 / 3 / 3 | 3 / 3 / 3 | · | 10 / 10 / 10 | 0 / 1 / 5 | 0 / 0 / 2 | **18 / 19 / 25** |
 | Role D (R4) | 1 / 1 / 1 | 3 / 3 / 3 | 1 / 1 / 1 | 3 / 3 / 3 | · | 9 / 9 / 9 | 1 / 1 / 3 | 0 / 0 / 3 | **18 / 18 / 23** |
 | Koordinator integrasi (tugas X-) | 2 / 2 / 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 0 / 0 / 2 | 0 / 0 / 2 | **7 / 7 / 11** |
-| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 4 / 5 / 18 | 0 / 0 / 10 | **85 / 87 / 110** |
+| **Tim** | 15 / 15 / 15 | 7 / 7 / 7 | 11 / 11 / 11 | 10 / 11 / 11 | 18 / 18 / 18 | 20 / 20 / 20 | 5 / 6 / 18 | 0 / 0 / 10 | **86 / 88 / 110** |
 
 Gerbang disetujui: GATE-EP, GATE-G1, GATE-G2, GATE-G3, GATE-G4, GATE-G5, GATE-G6.
 Menunggu persetujuan manusia: B-P4-002, C-P7-001.
@@ -139,7 +139,7 @@ Menunggu persetujuan manusia: B-P4-002, C-P7-001.
 
 ### P7 — Integration, Testing & Experiments
 
-- [ ] **B-P7-001** Eksekusi eksperimen bucketing (Must) · R2 · bukti: — · disetujui: —
+- [ ] **B-P7-001** Eksekusi eksperimen bucketing (Must) · R2 · bukti: branch `b/B-P7-001-bucketing-experiment` (2026-12-14, sebagian — harness, skema V1/V2/V3, ekstraktor offline, runner & 10/10 unit test disiapkan Lanang/R1 atas izin Abi Funn/R2; eksekusi penuh & penyimpanan `experiments/results/exp_a/<timestamp>/` dilanjutkan Abi Funn/R2 di branch yang sama) · disetujui: —
 - [ ] **B-P7-002** Laporan eksperimen · R2 · bukti: — · disetujui: —
 - [ ] **B-P7-003** Eksperimen replikasi/konsistensi/failure 3 node (Should) (Should) · R2 · bukti: — · disetujui: —
 - [ ] **B-P7-004** Hardening & perbaikan bug DB (time-box) · R2 · bukti: — · disetujui: —
