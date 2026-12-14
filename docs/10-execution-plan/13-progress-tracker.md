@@ -96,7 +96,7 @@ Menunggu persetujuan manusia: B-P4-002, C-P7-001, A-P7-002.
 ### P7 — Integration, Testing & Experiments
 
 - [x] **A-P7-001** Uji idempotensi pada data nyata · R1 · bukti: PR #121 (2026-12-14); pipeline/README.md + scripts/verify_real_idempotency.py — 0 selisih baris & agregat · disetujui: Abigail (R4) & Zita (R3), 2026-12-14, offline di Stulo (16:06 WIB); dicatat Lanang (R1)
-- [x] **A-P7-002** Laporan kualitas data per run · R1 · bukti: branch a/A-P7-002-dq-report-per-run (2026-12-14); pipeline/src/sigapi_pipeline/reports/ + tests/test_dq_report.py — 8/8 DQ report tests & 714/714 pipeline tests pass · disetujui: —
+- [x] **A-P7-002** Laporan kualitas data per run · R1 · bukti: PR #126 (2026-12-14); pipeline/src/sigapi_pipeline/reports/ + tests/test_dq_report.py — 8/8 DQ report tests & 714/714 pipeline tests pass · disetujui: —
 - [ ] **A-P7-003** Rekonsiliasi NRT→SP manual (Should) (Should) · R1 · bukti: — · disetujui: —
 - [ ] **A-P7-004** Hardening & perbaikan bug data (time-box) · R1 · bukti: — · disetujui: —
 
