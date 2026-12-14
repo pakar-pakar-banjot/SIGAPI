@@ -146,7 +146,7 @@ Menunggu persetujuan manusia: B-P4-002, B-P7-001, B-P7-002.
 
 ### P8 — Documentation & Final Delivery
 
-- [ ] **B-P8-001** Dokumentasi database + hasil eksperimen · R2 · bukti: — · disetujui: —
+- [ ] **B-P8-001** Dokumentasi database + hasil eksperimen · R2 · bukti: berjalan (2026-12-14), branch `b/B-P8-001-database-documentation`: `docs/08-delivery/database.md` (model 10 tabel, rekonsiliasi 2.233.526 baris, Eksperimen A, keterbatasan); angka Eksperimen A dicocokkan dengan `summary.json` (9 sel latensi p50/p95/p99, ukuran partisi, jumlah partisi, waktu muat: 0 selisih) dan 29 tautan relatif diperiksa (0 rusak); **belum lengkap**: bagian Eksperimen B `PENDING` (menunggu hasil B-P7-003 di laptop Lanang), `HD-26` belum diputuskan; dimulai saat `GATE-G7` belum disetujui atas izin eksplisit Abi Funn (R2), 2026-12-14 · disetujui: —
 
 ## Role C (R3)
 
