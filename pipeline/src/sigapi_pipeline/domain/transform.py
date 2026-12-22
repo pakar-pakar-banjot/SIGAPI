@@ -11,9 +11,10 @@ from pathlib import Path
 
 from sigapi_pipeline import canonical_event as ce
 from sigapi_pipeline.domain.validate.file import ValidatedFile
-from sigapi_pipeline.domain.validate.reasons import ROW_REASONS
-from sigapi_pipeline.domain.validate.rows import RegionLookup, rejection_detail, validate_row
-from sigapi_pipeline.storage.rejected import RejectedRow, RejectedStore
+from sigapi_pipeline.domain.validate.reasons import ROW_REASONS, RejectedRow
+from sigapi_pipeline.domain.validate.rows import rejection_detail, validate_row
+from sigapi_pipeline.models import RegionLookup
+from sigapi_pipeline.storage.rejected import RejectedStore
 
 log = logging.getLogger(__name__)
 

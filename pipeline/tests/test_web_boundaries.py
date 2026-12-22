@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pytest
 from sigapi_pipeline.canonical_event import PROVINCE_NAME
-from sigapi_pipeline.domain.region import BOUNDARY_VERSION, BoundaryIndex
+from sigapi_pipeline.domain.region import BoundaryIndex
+from sigapi_pipeline.storage.boundaries import BOUNDARY_VERSION
 from sigapi_pipeline.tools import web_boundaries as wb
 
 REPO = Path(__file__).resolve().parents[2]

@@ -16,18 +16,14 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sigapi_pipeline import cli
 from sigapi_pipeline.canonical_event import CONTENT_FIELDS
 from sigapi_pipeline.config import ConfigError, load_config
+from sigapi_pipeline.domain.planning import plan_reconcile_units, validate_reconcile_range
 from sigapi_pipeline.domain.validate import NRT_HEADER, SP_HEADER
-from sigapi_pipeline.flows import backfill
-from sigapi_pipeline.flows.reconcile import (
-    NRT_TO_SP_RECONCILE,
-    plan_reconcile_units,
-    run_reconcile,
-    validate_reconcile_range,
-)
-from sigapi_pipeline.sources.firms import HttpResponse
-from sigapi_pipeline.storage.runlog import read_jsonl
+from sigapi_pipeline.flows.reconcile import NRT_TO_SP_RECONCILE, run_reconcile
+from sigapi_pipeline.sources.http import HttpResponse
+from sigapi_pipeline.storage.files import read_jsonl
 from sigapi_pipeline.storage.sink import connect_cassandra
 from sigapi_pipeline.storage.state import BackfillLock, state_dir
 
@@ -214,7 +210,7 @@ def _seed_nrt(data_dir: Path, sink, nrt_1: bytes, nrt_2: bytes, monkeypatch) -> 
     def connect():
         yield sink
 
-    code = backfill.main(
+    code = cli.main(
         ["backfill", "--satellite", "N21", "--from", "2025-08-01", "--to", "2025-08-06"],
         connect=connect,
         transport=transport,
@@ -245,7 +241,7 @@ def test_reconcile_without_confirm_flag_is_dry_run_and_deletes_nothing(
         yield  # pragma: no cover
 
     with caplog.at_level(logging.WARNING):
-        code = backfill.main(
+        code = cli.main(
             ["reconcile", "--satellite", "N21", "--from", "2025-08-01", "--to", "2025-08-05"],
             connect=connect,
             transport=fail_if_called,
@@ -290,7 +286,7 @@ def test_reconcile_s2_or_s3_failure_preserves_existing_nrt_and_sp_end(
     def connect():
         yield memory_sink
 
-    code = backfill.main(
+    code = cli.main(
         [
             "reconcile",
             "--satellite",
@@ -356,7 +352,7 @@ def test_reconcile_replaces_nrt_with_sp_on_overlapping_dates_and_is_idempotent(
         "--confirm-delete-nrt",
     ]
     assert (
-        backfill.main(
+        cli.main(
             argv,
             connect=connect,
             transport=transport,
@@ -417,7 +413,7 @@ def test_reconcile_replaces_nrt_with_sp_on_overlapping_dates_and_is_idempotent(
 
     snap = content_snapshot()
     assert (
-        backfill.main(
+        cli.main(
             argv,
             connect=connect,
             transport=transport,
@@ -453,7 +449,7 @@ def test_reconcile_respects_backfill_lock_and_boundary_version(tmp_path, memory_
     # Active backfill lock -> exit 2 before any request or delete.
     with BackfillLock(data_dir):
         assert (
-            backfill.main(
+            cli.main(
                 argv,
                 connect=connect,
                 transport=lambda _u, _t: HttpResponse(500, b""),
@@ -466,7 +462,7 @@ def test_reconcile_respects_backfill_lock_and_boundary_version(tmp_path, memory_
     # Changed boundary version (ETL-09) -> exit 2 before any request or delete.
     assert (state_dir(data_dir) / "versions.json").exists()
     assert (
-        backfill.main(
+        cli.main(
             argv,
             connect=connect,
             transport=lambda _u, _t: HttpResponse(500, b""),
@@ -576,11 +572,11 @@ def test_reconcile_nrt_to_sp_cassandra_integration(tmp_path):
                 yield sink
 
         # 1. Seed NRT 2025-08-01..2025-08-06 via backfill.
-        args = backfill.build_parser().parse_args(
+        args = cli.build_parser().parse_args(
             ["backfill", "--satellite", "N21", "--from", "2025-08-01", "--to", "2025-08-06"]
         )
         assert (
-            backfill.run_command(
+            cli.run_command(
                 args,
                 config,
                 connect=connect,

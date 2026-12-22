@@ -11,18 +11,12 @@ from pathlib import Path
 
 import pytest
 from sigapi_pipeline.config import ConfigError
-from sigapi_pipeline.models import FetchError, FetchRequest, SourceAdapter
+from sigapi_pipeline.models import FetchError, FetchRequest
 from sigapi_pipeline.redact import Secret
-from sigapi_pipeline.sources import firms as firms_module
-from sigapi_pipeline.sources.firms import (
-    BACKFILL_RETRY,
-    POLL_RETRY,
-    FirmsAdapter,
-    HttpResponse,
-    RetryPolicy,
-    TransportError,
-    urllib_transport,
-)
+from sigapi_pipeline.sources import SourceAdapter
+from sigapi_pipeline.sources import http as http_module
+from sigapi_pipeline.sources.firms import BACKFILL_RETRY, POLL_RETRY, FirmsAdapter, RetryPolicy
+from sigapi_pipeline.sources.http import HttpResponse, TransportError, urllib_transport
 from sigapi_pipeline.storage.raw_zone import RawZoneError
 
 SP_UNIT = FetchRequest("VIIRS_NOAA20_SP", date(2023, 1, 1), 5)
@@ -506,7 +500,7 @@ def test_urllib_transport_returns_status_and_body(monkeypatch):
         seen.append((url, timeout))
         return _FakeHttpResponse(200, b"latitude\n")
 
-    monkeypatch.setattr(firms_module.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(http_module.urllib.request, "urlopen", fake_urlopen)
     assert urllib_transport("https://example.invalid/x", 7) == HttpResponse(200, b"latitude\n")
     assert seen == [("https://example.invalid/x", 7)]
 
@@ -515,7 +509,7 @@ def test_urllib_transport_returns_http_errors_instead_of_raising(monkeypatch):
     def fake_urlopen(url, timeout):
         raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, io.BytesIO(b"slow down"))
 
-    monkeypatch.setattr(firms_module.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(http_module.urllib.request, "urlopen", fake_urlopen)
     assert urllib_transport("https://example.invalid/x", 7) == HttpResponse(429, b"slow down")
 
 
@@ -525,7 +519,7 @@ def test_urllib_transport_hides_the_url_of_a_network_error(monkeypatch, secret):
     def fake_urlopen(_url, timeout):
         raise urllib.error.URLError(TimeoutError("timed out"))
 
-    monkeypatch.setattr(firms_module.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(http_module.urllib.request, "urlopen", fake_urlopen)
     with pytest.raises(TransportError) as error:
         urllib_transport(url, 7)
     assert "timed out" in str(error.value)

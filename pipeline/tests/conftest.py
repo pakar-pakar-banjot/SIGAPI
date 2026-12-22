@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 from sigapi_pipeline.redact import Secret
-from sigapi_pipeline.sources.firms import FirmsAdapter, HttpResponse
+from sigapi_pipeline.sources.firms import FirmsAdapter
+from sigapi_pipeline.sources.http import HttpResponse
 from sigapi_pipeline.storage.raw_zone import RawZone
 
 FIXTURES = Path(__file__).parent / "fixtures"

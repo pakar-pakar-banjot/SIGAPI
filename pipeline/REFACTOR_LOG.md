@@ -186,3 +186,19 @@ import ke modul pipeline yang pindah). Referensi dokumen di luar `pipeline/` ke 
   termasuk parameter `(coverage, "coverage_records", …)` di test_idempotency), filter logger di test_transform
   `"sigapi_pipeline.transform"` → `"sigapi_pipeline.domain.transform"` (path modul). Bukti: 767 passed, 47 skipped;
   snapshot identik setelah pemetaan nama logger (8 logger berganti nama, isi pesan sama).
+- [x] Tahap 1 / langkah 2 (commit "split mixed modules"): definisi dipindah utuh tanpa diubah
+  (`move_defs.py`, potong-tempel per fungsi): CLI → `cli.py`; perencanaan S1 dari backfill/poll/reconcile →
+  `domain/planning.py` (`FIRST_DATE` milik reconcile ikut tergantikan oleh salinan identik di planning; dua-duanya
+  `{"N20": 2023-01-01, "N21": 2023-03-01}`); replay → `flows/replay.py`; pemuatan snapshot batas →
+  `storage/boundaries.py` (`BoundaryError` tetap di `domain/region.py` karena dipakai validasi fitur);
+  `load_file` → `flows/process_file.py`; `RejectedRow` → `domain/validate/reasons.py`; `validate_file` (baca berkas +
+  cek SHA-256) → `sources/firms.py`; transport HTTP → `sources/http.py`; `SourceAdapter` → `sources/__init__.py`;
+  `write_atomic`/`append_jsonl`/`read_jsonl` → `storage/files.py`; `DEFAULT_SP_END` → `config.py`; `RegionLookup`
+  → `models.py`; model + render laporan DQ → `domain/dq_report.py`. Satu-satunya perubahan pemanggilan:
+  `cli.run_command` memanggil `planning.plan_units` lewat modul (dulu nama global di modul backfill), supaya test
+  yang mengganti `plan_units` tetap mengenai fungsi yang dipakai. Test: hanya import dan kualifikasi modul
+  (`backfill.main` → `cli.main`, `backfill.plan_units` → `planning.plan_units`, `region.load_boundaries` →
+  `boundaries.load_boundaries`, `firms_module.urllib` → `http_module.urllib`, target `monkeypatch.setattr(planning,
+  "plan_units", …)`). Skrip subproses `KILLED_PROCESS` (test integrasi, tidak bisa dijalankan di sini) dicek
+  dengan `compile()` dan keberadaan nama yang dipakainya. Bukti: 767 passed, 47 skipped; snapshot identik setelah
+  pemetaan nama logger.

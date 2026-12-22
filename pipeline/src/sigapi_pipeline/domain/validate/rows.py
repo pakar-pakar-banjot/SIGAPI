@@ -10,16 +10,10 @@ The checks before it are repeated here in the same order, because DQ-06 and DQ-0
 and bbox) and have to sit right after the time and the coordinate checks.
 """
 
-from collections.abc import Callable
-
 from sigapi_pipeline import canonical_event as ce
 from sigapi_pipeline.canonical_event import RowRejected
 from sigapi_pipeline.domain.validate.file import HEADERS, Bbox, SourceRow
-from sigapi_pipeline.models import FetchRequest
-
-# (latitude, longitude) -> (province_code, province_name, n_polygon_hits), or None when the point is in no
-# province polygon (DQ-07: the event is kept with region_status OUTSIDE). Implemented by S6 (region.py).
-RegionLookup = Callable[[float, float], tuple[str, str, int] | None]
+from sigapi_pipeline.models import FetchRequest, RegionLookup
 
 
 def rejection_detail(exc: RowRejected) -> str:

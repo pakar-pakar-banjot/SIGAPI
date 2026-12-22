@@ -30,10 +30,10 @@ from sigapi_pipeline.domain.normalize import (
     utc_window,
     zone_of,
 )
-from sigapi_pipeline.domain.region import BOUNDARY_VERSION
 from sigapi_pipeline.domain.validate import HEADERS, SourceRow, validate_row
 from sigapi_pipeline.models import FetchRequest
 from sigapi_pipeline.sources.firms import BBOX_BOUNDS
+from sigapi_pipeline.storage.boundaries import BOUNDARY_VERSION
 
 GOLDEN = [
     json.loads(line)

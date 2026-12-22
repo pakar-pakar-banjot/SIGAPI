@@ -20,12 +20,6 @@ from datetime import date, datetime, timedelta
 
 from sigapi_pipeline import canonical_event as ce
 
-# ETL-02: SP_END_DATE_N20 = SP_END_DATE_N21 = 2026-07-31 (data_availability 2026-11-19, VERIFIED): the value
-# of the approved spec, for the configuration to fall back on. It is deliberately NOT a parameter default:
-# every function below takes ``sp_end`` explicitly, so a mode cannot silently use this value after the
-# reconciliation (A-P7-003) moved SP_END in the configuration (SP_END_DATE_N20/N21, A-P5-006/007).
-DEFAULT_SP_END: Mapping[str, date] = {"N20": date(2026, 7, 31), "N21": date(2026, 7, 31)}
-
 # (satellite, processing_level) -> source_id, from the one table in canonical_event.
 _SOURCE_ID = {(sat, level): sid for sid, (sat, level, _version) in ce.SOURCES.items()}
 SATELLITES = tuple(sorted({sat for sat, _level in _SOURCE_ID}))

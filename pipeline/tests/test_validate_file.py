@@ -15,7 +15,8 @@ from sigapi_pipeline.domain.validate import (
     parse_content,
     split_lines,
 )
-from sigapi_pipeline.models import ERROR_DETAIL_MAX, FetchRequest, SourceAdapter
+from sigapi_pipeline.models import ERROR_DETAIL_MAX, FetchRequest
+from sigapi_pipeline.sources import SourceAdapter
 from sigapi_pipeline.sources.firms import BBOX, BBOX_BOUNDS
 from sigapi_pipeline.storage.raw_zone import RawZoneError, count_data_rows
 

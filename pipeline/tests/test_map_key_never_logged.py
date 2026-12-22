@@ -11,7 +11,7 @@ from datetime import date
 
 import pytest
 from sigapi_pipeline.models import FetchError, FetchRequest
-from sigapi_pipeline.sources.firms import HttpResponse, TransportError
+from sigapi_pipeline.sources.http import HttpResponse, TransportError
 
 UNIT = FetchRequest("VIIRS_NOAA21_SP", date(2023, 3, 1), 5)
 POLL = FetchRequest("VIIRS_NOAA21_NRT", date(2026, 12, 6), 2)

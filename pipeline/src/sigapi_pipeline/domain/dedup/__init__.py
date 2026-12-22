@@ -14,7 +14,6 @@ Every function here is order-free: shuffling its input does not change its resul
 from sigapi_pipeline.canonical_event import detection_id
 from sigapi_pipeline.domain.dedup.duplicates import DedupResult, dedup_events, dedup_file
 from sigapi_pipeline.domain.dedup.precedence import (
-    DEFAULT_SP_END,
     PrecedenceError,
     PrecedenceResult,
     Segment,
@@ -26,7 +25,6 @@ from sigapi_pipeline.domain.dedup.precedence import (
 )
 
 __all__ = [
-    "DEFAULT_SP_END",
     "DedupResult",
     "PrecedenceError",
     "PrecedenceResult",

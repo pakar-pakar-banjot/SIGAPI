@@ -21,6 +21,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 from sigapi_pipeline.models import MAX_WINDOW_DAYS
+from sigapi_pipeline.storage.files import TMP_SUFFIX, write_atomic
 
 MANIFEST_FIELDS = (
     "source",
@@ -34,7 +35,6 @@ MANIFEST_FIELDS = (
     "file",
 )
 POLL_DIR = "poll"
-TMP_SUFFIX = ".tmp"
 
 _SOURCE_ID = re.compile(r"[A-Za-z0-9_]+")
 _POLL_STAMP = "%Y%m%dT%H%M%SZ"
@@ -89,21 +89,6 @@ def utc_seconds(moment: datetime) -> datetime:
     if moment.tzinfo is None:
         raise ValueError("timestamp without time zone")
     return moment.astimezone(UTC).replace(microsecond=0)
-
-
-def write_atomic(path: Path, content: bytes) -> None:
-    """Writes ``path`` through ``<name>.tmp`` + rename, so a half-written file is never visible."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + TMP_SUFFIX)
-    try:
-        with open(tmp, "wb") as fh:
-            fh.write(content)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        tmp.unlink(missing_ok=True)
-        raise
 
 
 class RawZone:

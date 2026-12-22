@@ -15,7 +15,6 @@ from pathlib import Path
 
 import pytest
 from sigapi_pipeline.canonical_event import SOURCES, RowRejected
-from sigapi_pipeline.domain.region import BOUNDARY_VERSION
 from sigapi_pipeline.domain.validate import (
     FILE_REASONS,
     HEADERS,
@@ -27,6 +26,7 @@ from sigapi_pipeline.domain.validate import (
 )
 from sigapi_pipeline.models import FetchRequest
 from sigapi_pipeline.sources.firms import BBOX_BOUNDS
+from sigapi_pipeline.storage.boundaries import BOUNDARY_VERSION
 
 FIXTURES = Path(__file__).parent / "fixtures" / "firms"
 SP = FetchRequest("VIIRS_NOAA20_SP", date(2023, 1, 1), 5)  # window 2023-01-01 .. 2023-01-05

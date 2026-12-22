@@ -11,55 +11,28 @@ import logging
 import time
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from sigapi_pipeline.config import Config, ConfigError
 from sigapi_pipeline.domain import normalize
-from sigapi_pipeline.domain.validate import RejectedStore
-from sigapi_pipeline.domain.validate.rows import RegionLookup
+from sigapi_pipeline.domain.planning import POLL_SOURCES, poll_window
 from sigapi_pipeline.flows.process_file import RunContext, new_run, process_file
-from sigapi_pipeline.models import ERROR_DETAIL_MAX, MAX_WINDOW_DAYS, FetchRequest
+from sigapi_pipeline.models import ERROR_DETAIL_MAX, FetchRequest, RegionLookup
 from sigapi_pipeline.redact import Redactor
 from sigapi_pipeline.sources import missing_data
-from sigapi_pipeline.sources.firms import FirmsAdapter, Transport
+from sigapi_pipeline.sources.firms import FirmsAdapter
+from sigapi_pipeline.sources.http import Transport
+from sigapi_pipeline.storage.files import append_jsonl
 from sigapi_pipeline.storage.raw_zone import RawZone
-from sigapi_pipeline.storage.runlog import RUNS_DIR, RunLog, append_jsonl
+from sigapi_pipeline.storage.rejected import RejectedStore
+from sigapi_pipeline.storage.runlog import RUNS_DIR, RunLog
 from sigapi_pipeline.storage.sink import Sink
 from sigapi_pipeline.storage.state import STALE_LOCK, PollerState, Versions, lock_status
 
-# Only NRT is polled; the two satellites run one after the other (§5).
-POLL_SOURCES = (("N20", "VIIRS_NOAA20_NRT"), ("N21", "VIIRS_NOAA21_NRT"))
-MIN_WINDOW_DAYS = 2  # yesterday and today: covers the source latency
 BACKFILL_RUNNING = "BACKFILL_RUNNING"
-GAP_EXCEEDS_WINDOW = "GAP_EXCEEDS_WINDOW"
 
 log = logging.getLogger(__name__)
-
-
-def poll_window(
-    satellite: str, today: date, last_success: date | None, sp_end: date
-) -> tuple[FetchRequest, tuple[str, ...]]:
-    """ETL-03: ``N = min(5, max(2, days since the last success + 2))``, ``DATE = today - (N - 1)``; without
-    state N = 5. DATE is never before SP_END + 1 (ETL-02). A gap the window cannot close gives a warning with
-    the range to backfill."""
-    warnings: tuple[str, ...] = ()
-    if last_success is None:
-        days = MAX_WINDOW_DAYS
-    else:
-        wanted = (today - last_success).days + 2
-        days = min(MAX_WINDOW_DAYS, max(MIN_WINDOW_DAYS, wanted))
-        if wanted > MAX_WINDOW_DAYS:
-            first = last_success - timedelta(days=1)
-            last = today - timedelta(days=MAX_WINDOW_DAYS)
-            warnings = (f"{GAP_EXCEEDS_WINDOW} {first.isoformat()}..{last.isoformat()}",)
-    start = max(today - timedelta(days=days - 1), sp_end + timedelta(days=1))
-    if start > today:
-        raise ConfigError(
-            f"SP_END_DATE_{satellite} is not before today: there is no NRT date to poll"
-        )
-    source_id = dict(POLL_SOURCES)[satellite]
-    return FetchRequest(source_id, start, (today - start).days + 1), warnings
 
 
 class Poller:

@@ -8,12 +8,9 @@ The MAP_KEY is part of the request URL. It is only ever handed to the transport;
 and stored text passes through the redactor first.
 """
 
-import http.client
 import json
 import logging
 import time
-import urllib.error
-import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -21,10 +18,11 @@ from urllib.parse import quote
 
 from sigapi_pipeline.canonical_event import SOURCES
 from sigapi_pipeline.config import DEFAULT_QUOTA_SOFT_LIMIT, ConfigError
-from sigapi_pipeline.domain.validate.file import Bbox, ValidatedFile, validate_file
+from sigapi_pipeline.domain.validate.file import Bbox, ValidatedFile, parse_content
 from sigapi_pipeline.models import FetchError, FetchRequest, RawFile
 from sigapi_pipeline.redact import Redactor, Secret
-from sigapi_pipeline.storage.raw_zone import ManifestRow, RawZone, sha256_hex
+from sigapi_pipeline.sources.http import HttpResponse, Transport, TransportError, urllib_transport
+from sigapi_pipeline.storage.raw_zone import ManifestRow, RawZone, RawZoneError, sha256_hex
 
 BASE_URL = "https://firms.modaps.eosdis.nasa.gov"
 BBOX = "94,-11.5,141.5,6.5"  # W,S,E,N: Indonesia with margin (01-source-inventory); a code constant, not config
@@ -52,33 +50,6 @@ class RetryPolicy:
 
 BACKFILL_RETRY = RetryPolicy(attempts=4, waits=(20, 40, 60))  # 03-etl-spec §4
 POLL_RETRY = RetryPolicy(attempts=3, waits=(30, 30))  # 03-etl-spec §5
-
-
-@dataclass(frozen=True)
-class HttpResponse:
-    status: int
-    body: bytes
-
-
-class TransportError(Exception):
-    """The request got no HTTP response (DNS, connection, timeout, broken stream)."""
-
-
-Transport = Callable[[str, float], HttpResponse]
-
-
-def urllib_transport(url: str, timeout: float) -> HttpResponse:
-    """Default transport (stdlib, no extra dependency). Any HTTP status is returned, not raised."""
-    try:
-        try:
-            with urllib.request.urlopen(url, timeout=timeout) as response:
-                return HttpResponse(response.status, response.read())
-        except urllib.error.HTTPError as exc:
-            with exc:
-                return HttpResponse(exc.code, exc.read())
-    except (OSError, http.client.HTTPException) as exc:
-        # `from None`: the original exception may carry the URL, and with it the MAP_KEY.
-        raise TransportError(f"{type(exc).__name__}: {exc}") from None
 
 
 def transaction_cost(days: int) -> int:
@@ -312,3 +283,16 @@ class FirmsAdapter:
             tx_cost=tx_cost,
             newly_stored=new,
         )
+
+
+def validate_file(raw: RawFile, *, bbox: Bbox) -> ValidatedFile:
+    """S3 for one raw-zone file. Raises :class:`FileRejected` (DQ-01, DQ-14, DQ-15).
+
+    The bytes that are parsed must be the bytes the manifest describes, because their SHA-256 becomes the
+    provenance of every event of the file (``source_file_sha256``).
+    """
+    content = raw.read_bytes()
+    if sha256_hex(content) != raw.sha256:
+        raise RawZoneError(f"raw file differs from its manifest sha256: {raw.source_file}")
+    header, rows = parse_content(content, raw.request.source_id)
+    return ValidatedFile(raw=raw, header=header, rows=rows, bbox=bbox)

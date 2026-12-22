@@ -12,7 +12,6 @@ from typing import Self
 from sigapi_pipeline.canonical_event import SOURCES
 from sigapi_pipeline.domain.validate.reasons import FILE_REASONS
 from sigapi_pipeline.models import ERROR_DETAIL_MAX, RawFile
-from sigapi_pipeline.storage.raw_zone import RawZoneError, sha256_hex
 
 # Registered headers (01-dataset/02-data-dictionary, DQ-01). NRT has no `type` column (OQ-12).
 NRT_HEADER = (
@@ -154,16 +153,3 @@ def parse_content(content: bytes, source_id: str) -> tuple[tuple[str, ...], tupl
                     f"expected {expected!r}",
                 )
     return header, rows
-
-
-def validate_file(raw: RawFile, *, bbox: Bbox) -> ValidatedFile:
-    """S3 for one raw-zone file. Raises :class:`FileRejected` (DQ-01, DQ-14, DQ-15).
-
-    The bytes that are parsed must be the bytes the manifest describes, because their SHA-256 becomes the
-    provenance of every event of the file (``source_file_sha256``).
-    """
-    content = raw.read_bytes()
-    if sha256_hex(content) != raw.sha256:
-        raise RawZoneError(f"raw file differs from its manifest sha256: {raw.source_file}")
-    header, rows = parse_content(content, raw.request.source_id)
-    return ValidatedFile(raw=raw, header=header, rows=rows, bbox=bbox)

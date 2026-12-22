@@ -6,13 +6,14 @@ and never learn where it came from, so another source (e.g. NOAA NODD) only need
 produces FIRMS-column CSV in the same shape.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, Protocol
+from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:  # validate/file.py imports this module, so the type is only named here
-    from sigapi_pipeline.domain.validate.file import ValidatedFile
+    pass
 
 MAX_WINDOW_DAYS = 5  # FIRMS DAY_RANGE maximum; one unit and one poll window never exceed it
 
@@ -73,19 +74,6 @@ class FetchError(Exception):
         super().__init__(f"{error_code} after {attempts} attempt(s): {self.detail}")
 
 
-class SourceAdapter(Protocol):
-    """S2 and S3 of a source. The fetch methods raise :class:`FetchError` when the file could not be obtained."""
-
-    source_ids: tuple[str, ...]
-
-    def fetch_unit(self, request: FetchRequest) -> RawFile:
-        """Backfill unit: returns the raw-zone file of the request, fetching it only if it is not there yet."""
-        ...
-
-    def fetch_poll(self, request: FetchRequest) -> RawFile:
-        """Incremental poll: always asks the source; stores the response only if its content is new."""
-        ...
-
-    def validate(self, raw_file: RawFile) -> "ValidatedFile":
-        """File validation: the FIRMS-column rows of an accepted file, or ``FileRejected`` (run FAILED)."""
-        ...
+# (latitude, longitude) -> (province_code, province_name, n_polygon_hits), or None when the point is in no
+# province polygon (DQ-07: the event is kept with region_status OUTSIDE). Implemented by S6 (region.py).
+RegionLookup = Callable[[float, float], tuple[str, str, int] | None]

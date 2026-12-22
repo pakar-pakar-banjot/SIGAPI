@@ -32,32 +32,24 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from sigapi_pipeline.canonical_event import SOURCES
-from sigapi_pipeline.config import Config, ConfigError
-from sigapi_pipeline.domain import coverage, region
-from sigapi_pipeline.domain.validate import RejectedStore
-from sigapi_pipeline.domain.validate.rows import RegionLookup
+from sigapi_pipeline.config import Config
+from sigapi_pipeline.domain import coverage
+from sigapi_pipeline.domain.planning import plan_reconcile_units, validate_reconcile_range
 from sigapi_pipeline.flows.process_file import RunContext, process_file
-from sigapi_pipeline.models import MAX_WINDOW_DAYS, FetchRequest
+from sigapi_pipeline.models import FetchRequest, RegionLookup
 from sigapi_pipeline.redact import Redactor
 from sigapi_pipeline.sources import missing_data
-from sigapi_pipeline.sources.firms import (
-    FirmsAdapter,
-    Transport,
-    transaction_cost,
-    urllib_transport,
-)
+from sigapi_pipeline.sources.firms import FirmsAdapter, transaction_cost
+from sigapi_pipeline.sources.http import Transport, urllib_transport
+from sigapi_pipeline.storage import boundaries
 from sigapi_pipeline.storage.raw_zone import RawZone
+from sigapi_pipeline.storage.rejected import RejectedStore
 from sigapi_pipeline.storage.runlog import RunLog
 from sigapi_pipeline.storage.sink import Sink, connect_cassandra
 from sigapi_pipeline.storage.state import BackfillLock, Versions
 
 # First date of each satellite in the project period (HD-09).
 FIRST_DATE = {"N20": date(2023, 1, 1), "N21": date(2023, 3, 1)}
-SP_SOURCE_ID = {
-    satellite: source_id
-    for source_id, (satellite, level, _version) in SOURCES.items()
-    if level == "SP"
-}
 NRT_TO_SP_RECONCILE = "NRT_TO_SP_RECONCILE"
 
 log = logging.getLogger(__name__)
@@ -80,52 +72,6 @@ class ReconcileSummary:
             f"{prefix}units planned={self.units_planned} done={self.done} "
             f"failed={self.failed} nrt_deleted={self.nrt_deleted} new_sp_end={self.new_sp_end}"
         )
-
-
-def validate_reconcile_range(
-    satellite: str,
-    first: date,
-    last: date,
-    *,
-    current_sp_end: date,
-    new_sp_end: date | None,
-    today: date,
-) -> date:
-    """Validates reconcile bounds and returns the effective ``new_sp_end`` (HD-09, HD-10, ETL-02)."""
-    if satellite not in SP_SOURCE_ID:
-        raise ConfigError(f"unknown satellite: {satellite!r} (expected N20 or N21)")
-    if last < first:
-        raise ConfigError(f"--to {last} is before --from {first}")
-    if first < FIRST_DATE[satellite]:
-        raise ConfigError(
-            f"--from {first} is before the project start date {FIRST_DATE[satellite]} for {satellite}"
-        )
-    if last >= today:
-        raise ConfigError(
-            f"--to {last} must be before today UTC ({today}): SP data is not available for today or future dates"
-        )
-    effective_sp_end = max(current_sp_end, last) if new_sp_end is None else new_sp_end
-    if effective_sp_end < last:
-        raise ConfigError(f"--new-sp-end {effective_sp_end} cannot be before --to {last}")
-    if effective_sp_end >= today:
-        raise ConfigError(f"--new-sp-end {effective_sp_end} must be before today UTC ({today})")
-    return effective_sp_end
-
-
-def plan_reconcile_units(satellite: str, first: date, last: date) -> list[FetchRequest]:
-    """Splits ``[first, last]`` into exact 5-day SP units covering no dates outside ``[first, last]``."""
-    if satellite not in SP_SOURCE_ID:
-        raise ConfigError(f"unknown satellite: {satellite!r}")
-    if last < first:
-        raise ConfigError(f"--to {last} is before --from {first}")
-    source_id = SP_SOURCE_ID[satellite]
-    units: list[FetchRequest] = []
-    start = first
-    while start <= last:
-        days = min(MAX_WINDOW_DAYS, (last - start).days + 1)
-        units.append(FetchRequest(source_id, start, days))
-        start += timedelta(days=MAX_WINDOW_DAYS)
-    return units
 
 
 def _source_metadata(sp_end: Mapping[str, date]) -> list[dict]:
@@ -193,7 +139,7 @@ def reconcile_units(
 
 
 def _load_boundaries(data_dir: Path) -> tuple[RegionLookup, str]:
-    return region.load_boundaries(data_dir).locate, region.BOUNDARY_VERSION
+    return boundaries.load_boundaries(data_dir).locate, boundaries.BOUNDARY_VERSION
 
 
 def run_reconcile(

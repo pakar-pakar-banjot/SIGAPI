@@ -12,15 +12,17 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sigapi_pipeline import cli
 from sigapi_pipeline.config import ConfigError, load_config
-from sigapi_pipeline.domain import coverage, region
+from sigapi_pipeline.domain import coverage, planning, region
 from sigapi_pipeline.domain.validate import NRT_HEADER, SP_HEADER
-from sigapi_pipeline.flows import backfill
 from sigapi_pipeline.models import FetchRequest
 from sigapi_pipeline.sources import missing_data
-from sigapi_pipeline.sources.firms import HttpResponse
+from sigapi_pipeline.sources.http import HttpResponse
+from sigapi_pipeline.storage import boundaries
+from sigapi_pipeline.storage.files import read_jsonl
 from sigapi_pipeline.storage.raw_zone import RawZone
-from sigapi_pipeline.storage.runlog import read_jsonl, source_status
+from sigapi_pipeline.storage.runlog import source_status
 from sigapi_pipeline.storage.state import BackfillLock, LockHeld, state_dir
 
 NOW = datetime(2026, 12, 10, 8, 0, 0, tzinfo=UTC)
@@ -109,7 +111,7 @@ def run(data_dir, memory_sink, monkeypatch):
 
         started = NOW + timedelta(minutes=len(commands))
         commands.append(1)
-        return backfill.main(
+        return cli.main(
             list(argv),
             connect=connect,
             transport=firms or FakeFirms(),
@@ -129,7 +131,7 @@ def checkpoint_lines(data_dir: Path) -> list[dict]:
 
 
 def units(first: str, last: str, satellites=("N20", "N21")) -> list[tuple[str, str, int]]:
-    plan = backfill.plan_units(
+    plan = planning.plan_units(
         satellites, date.fromisoformat(first), date.fromisoformat(last), SP_END
     )
     return [(u.source_id, u.start.isoformat(), u.days) for u in plan]
@@ -165,13 +167,13 @@ def test_the_whole_period_covers_every_date_exactly_once():
 
 def test_default_ranges_and_invalid_range():
     today = date(2026, 12, 10)
-    assert backfill.date_range("backfill", None, None, today) == (
+    assert planning.date_range("backfill", None, None, today) == (
         date(2023, 1, 1),
         date(2026, 12, 8),
     )
-    assert backfill.date_range("replay-poll", None, None, today) == (date(2026, 12, 8), today)
+    assert planning.date_range("replay-poll", None, None, today) == (date(2026, 12, 8), today)
     with pytest.raises(ConfigError, match="before --from"):
-        backfill.date_range("backfill", date(2026, 1, 2), date(2026, 1, 1), today)
+        planning.date_range("backfill", date(2026, 1, 2), date(2026, 1, 1), today)
 
 
 def test_sp_end_comes_from_the_environment():
@@ -396,10 +398,10 @@ def test_another_boundary_version_loads_nothing(run, data_dir, memory_sink):
 def test_a_wrong_snapshot_stops_before_any_request(data_dir, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(data_dir))
     firms = FakeFirms()
-    assert backfill.main(list(TWO_UNITS), transport=firms) == 2
+    assert cli.main(list(TWO_UNITS), transport=firms) == 2
     assert firms.urls == [] and not data_dir.exists()
     with pytest.raises(region.BoundaryError):
-        region.load_boundaries(data_dir)
+        boundaries.load_boundaries(data_dir)
 
 
 # --- replay-poll (CR-06) -----------------------------------------------------------------------------------

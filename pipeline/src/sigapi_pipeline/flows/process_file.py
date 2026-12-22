@@ -12,12 +12,14 @@ from importlib.metadata import version
 
 from sigapi_pipeline.canonical_event import SOURCES
 from sigapi_pipeline.domain import coverage, dedup, normalize, region, transform
-from sigapi_pipeline.domain.validate import FileRejected, RejectedStore
-from sigapi_pipeline.domain.validate.rows import RegionLookup
-from sigapi_pipeline.models import ERROR_DETAIL_MAX, FetchError, FetchRequest, RawFile
+from sigapi_pipeline.domain.coverage import window_dates
+from sigapi_pipeline.domain.region import RegionSplit
+from sigapi_pipeline.domain.validate import FileRejected
+from sigapi_pipeline.models import ERROR_DETAIL_MAX, FetchError, FetchRequest, RawFile, RegionLookup
 from sigapi_pipeline.redact import Redactor
 from sigapi_pipeline.sources.firms import FirmsAdapter
 from sigapi_pipeline.storage.raw_zone import RawZoneError
+from sigapi_pipeline.storage.rejected import RejectedStore
 from sigapi_pipeline.storage.sink import Sink
 
 PIPELINE_VERSION = version("sigapi-pipeline")
@@ -179,7 +181,7 @@ def process_file(
             recorded_at=started,
         )
         ctx.before_load()
-        coverage.load_file(ctx.sink, request, satellite, split, coverage_rows)
+        load_file(ctx.sink, request, satellite, split, coverage_rows)
         run["status"] = "SUCCESS"
     except Exception as exc:  # one failed file must not stop the other files of the command
         run.update(
@@ -209,3 +211,20 @@ def _error_code(exc: Exception, stage: str) -> str:
     if isinstance(exc, RawZoneError):
         return "INTERNAL_ERROR"
     return getattr(exc, "error_code", "INTERNAL_ERROR")  # ConfigError: CONFIG_ERROR
+
+
+def load_file(
+    sink: Sink,
+    request: FetchRequest,
+    satellite: str,
+    split: RegionSplit,
+    coverage: list[dict],
+) -> None:
+    """S7 of one file. Every call is idempotent, so a load that stopped halfway is simply repeated."""
+    sink.upsert_events(list(split.inside))
+    last = request.start + timedelta(days=request.days - 1)
+    sink.recompute_aggregates(satellite, normalize.local_dates_of_utc_dates(request.start, last))
+    sink.upsert_coverage(coverage)
+    sink.upsert_outside_counts(
+        split.outside_counts, satellite=satellite, window_dates=window_dates(request)
+    )

@@ -25,7 +25,8 @@ import shutil
 import sys
 
 from sigapi_pipeline import canonical_event as ce
-from sigapi_pipeline.domain.region import BOUNDARY_VERSION, BoundaryError, load_boundaries
+from sigapi_pipeline.domain.region import BoundaryError
+from sigapi_pipeline.storage.boundaries import BOUNDARY_VERSION, load_boundaries
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 FIX = REPO / "pipeline" / "tests" / "fixtures"

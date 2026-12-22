@@ -19,7 +19,7 @@ import pathlib
 import sys
 import time
 
-from sigapi_pipeline.domain.region import BOUNDARY_SHA256, BOUNDARY_VERSION, snapshot_dir
+from sigapi_pipeline.storage.boundaries import BOUNDARY_SHA256, BOUNDARY_VERSION, snapshot_dir
 from sigapi_pipeline.tools import web_boundaries as wb
 
 REPO = pathlib.Path(__file__).resolve().parents[2]

@@ -9,9 +9,7 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime, timedelta
 
 from sigapi_pipeline.domain import normalize
-from sigapi_pipeline.domain.region import RegionSplit
 from sigapi_pipeline.models import FetchRequest
-from sigapi_pipeline.storage.sink import Sink
 
 # `reason_code` of an INCOMPLETE_DAY row: why the date is incomplete.
 LISTED_MISSING = "MISSING_DATA_LISTED"
@@ -56,20 +54,3 @@ def coverage_records(
             }
         )
     return records
-
-
-def load_file(
-    sink: Sink,
-    request: FetchRequest,
-    satellite: str,
-    split: RegionSplit,
-    coverage: list[dict],
-) -> None:
-    """S7 of one file. Every call is idempotent, so a load that stopped halfway is simply repeated."""
-    sink.upsert_events(list(split.inside))
-    last = request.start + timedelta(days=request.days - 1)
-    sink.recompute_aggregates(satellite, normalize.local_dates_of_utc_dates(request.start, last))
-    sink.upsert_coverage(coverage)
-    sink.upsert_outside_counts(
-        split.outside_counts, satellite=satellite, window_dates=window_dates(request)
-    )

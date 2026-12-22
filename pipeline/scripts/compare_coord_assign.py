@@ -17,7 +17,7 @@ import pathlib
 import sys
 import time
 
-from sigapi_pipeline.domain.region import load_boundaries
+from sigapi_pipeline.storage.boundaries import load_boundaries
 
 SHOWN = 10  # differing coordinates printed in full
 

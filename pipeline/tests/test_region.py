@@ -18,12 +18,14 @@ from pathlib import Path
 import pytest
 from sigapi_pipeline import canonical_event as ce
 from sigapi_pipeline.config import ConfigError
-from sigapi_pipeline.domain import region
-from sigapi_pipeline.domain.region import BoundaryError, load_boundaries, split_by_region
+from sigapi_pipeline.domain.region import BoundaryError, split_by_region
 from sigapi_pipeline.domain.transform import transform_file
-from sigapi_pipeline.domain.validate import SP_HEADER, RejectedStore, ValidatedFile, parse_content
+from sigapi_pipeline.domain.validate import SP_HEADER, ValidatedFile, parse_content
 from sigapi_pipeline.models import FetchRequest, RawFile
 from sigapi_pipeline.sources.firms import BBOX_BOUNDS
+from sigapi_pipeline.storage import boundaries
+from sigapi_pipeline.storage.boundaries import load_boundaries
+from sigapi_pipeline.storage.rejected import RejectedStore
 
 FIX = Path(__file__).parent / "fixtures"
 REPO = Path(__file__).resolve().parents[2]
@@ -51,7 +53,7 @@ def feature(province, *polygons):
 
 def write_snapshot(data_dir, files):
     """files: file name -> list of features. Returns the SHA-256 of the snapshot (file name order)."""
-    folder = region.snapshot_dir(data_dir, "test_snapshot")
+    folder = boundaries.snapshot_dir(data_dir, "test_snapshot")
     folder.mkdir(parents=True)
     for name, features in files.items():
         text = json.dumps({"type": "FeatureCollection", "features": features})
@@ -91,7 +93,7 @@ def reference_locate(features, lat, lon):
 
 
 def test_boundary_version_is_the_approved_one():
-    assert region.BOUNDARY_VERSION == "BIG-2026-06-g0.001-0382eeeeb559"  # CE-06
+    assert boundaries.BOUNDARY_VERSION == "BIG-2026-06-g0.001-0382eeeeb559"  # CE-06
 
 
 def test_loader_accepts_the_snapshot_with_the_expected_checksum(tmp_path):
@@ -114,7 +116,7 @@ def test_loader_refuses_a_changed_file(tmp_path):
     checksum = write_snapshot(
         tmp_path, {"part_0000.geojson": [feature(ACEH, [square(0, 0, 1, 1)])]}
     )
-    file = region.snapshot_dir(tmp_path, "test_snapshot") / "part_0000.geojson"
+    file = boundaries.snapshot_dir(tmp_path, "test_snapshot") / "part_0000.geojson"
     file.write_bytes(file.read_bytes() + b"\n")
     with pytest.raises(BoundaryError, match="checksum mismatch"):
         load_boundaries(tmp_path, directory="test_snapshot", sha256=checksum)
@@ -123,13 +125,13 @@ def test_loader_refuses_a_changed_file(tmp_path):
 def test_loader_refuses_a_missing_snapshot(tmp_path):
     with pytest.raises(BoundaryError, match="not found"):
         load_boundaries(tmp_path)
-    region.snapshot_dir(tmp_path).mkdir(parents=True)  # folder without *.geojson
+    boundaries.snapshot_dir(tmp_path).mkdir(parents=True)  # folder without *.geojson
     with pytest.raises(BoundaryError, match="not found"):
         load_boundaries(tmp_path)
 
 
 def test_loader_refuses_a_file_that_is_not_geojson(tmp_path):
-    folder = region.snapshot_dir(tmp_path, "test_snapshot")
+    folder = boundaries.snapshot_dir(tmp_path, "test_snapshot")
     folder.mkdir(parents=True)
     (folder / "part_0000.geojson").write_bytes(b"<html>503</html>")
     checksum = hashlib.sha256(b"<html>503</html>").hexdigest()
@@ -393,7 +395,7 @@ def test_transform_file_with_the_boundary_index_finds_the_province(tmp_path):
         ValidatedFile(raw=raw, header=header, rows=rows, bbox=BBOX_BOUNDS),
         run_id="20261209T080000Z-b-VIIRS_NOAA20_SP-20230101-5d",
         locate=index.locate,
-        boundary_version=region.BOUNDARY_VERSION,
+        boundary_version=boundaries.BOUNDARY_VERSION,
         rejected_store=RejectedStore(tmp_path),
     )
     assert result.rejected == ()
@@ -435,9 +437,9 @@ def test_locate_takes_latitude_then_longitude(tmp_path):
 @pytest.fixture(scope="module")
 def big_index():
     data_dir = Path(os.environ.get("DATA_DIR", "").strip() or REPO / "data")
-    if not any(region.snapshot_dir(data_dir).glob("*.geojson")):
+    if not any(boundaries.snapshot_dir(data_dir).glob("*.geojson")):
         pytest.skip(
-            f"BIG snapshot is not in {region.snapshot_dir(data_dir)} (not committed; set DATA_DIR)"
+            f"BIG snapshot is not in {boundaries.snapshot_dir(data_dir)} (not committed; set DATA_DIR)"
         )
     return load_boundaries(data_dir)  # a snapshot that is there but wrong fails, it is not skipped
 
@@ -472,7 +474,7 @@ def _validated_fixture(fixture_file, case):
 
 
 def test_real_snapshot_is_the_one_described_in_05_boundary_sources(big_index):
-    assert big_index.sha256 == region.BOUNDARY_SHA256
+    assert big_index.sha256 == boundaries.BOUNDARY_SHA256
     assert (big_index.feature_count, big_index.polygon_count) == (541, 23063)
     assert big_index.province_codes == ce.PROVINCE_NAME.keys()
 
@@ -506,7 +508,7 @@ def test_real_snapshot_rebuilds_the_golden_events_through_s4(big_index, tmp_path
             _validated_fixture(fixture_file, pairs[0][0]),
             run_id=pairs[0][1]["ingest_run_id"],
             locate=big_index.locate,
-            boundary_version=region.BOUNDARY_VERSION,
+            boundary_version=boundaries.BOUNDARY_VERSION,
             rejected_store=RejectedStore(tmp_path),
         )
         by_line = {int(case["fixture_line"]): event for case, event in pairs}
