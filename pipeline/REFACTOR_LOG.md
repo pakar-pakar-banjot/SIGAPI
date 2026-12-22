@@ -245,3 +245,10 @@ import ke modul pipeline yang pindah). Referensi dokumen di luar `pipeline/` ke 
     dipakai. Fungsi lain (`pad_acq_time`, `zone_of`, `local_date`, `province_local_date`, `rollover_hour_utc`,
     `utc_window`, `utc_dates_of_local_date`, `normalize.attributes`) hanya dipakai `test_normalize.py` (deliverable
     A-P5-003). Menghapusnya berarti menghapus test, jadi tidak dilakukan.
+- [x] Tahap 1 / langkah 7a (commit "CLI only dispatches"): orkestrasi `backfill` dan `replay-poll` keluar dari
+  `cli.run_command` ke `flows/backfill.run_backfill` dan `flows/replay.run_replay`, dibaca dari atas ke bawah. Urutan
+  langkah sama: cek batas + versi → kunci + DB + bersihkan `*.tmp` → (backfill) seed SOURCE + refresh missing-data /
+  (replay) snapshot missing-data + `POLL_REPLAY` → context → rencana → unit. CLI kini hanya memilih rentang tanggal,
+  memanggil flow, menulis ringkasan dan memetakan exit code. Log "backfill …: N units" dan "replay-poll …: N files"
+  kini dari logger `flows.backfill`/`flows.replay` (dulu `modes.backfill`). Bukti: 773 passed, 47 skipped; snapshot
+  identik setelah pemetaan logger.

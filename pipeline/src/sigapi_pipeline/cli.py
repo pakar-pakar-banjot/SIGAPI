@@ -21,29 +21,22 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime
 
 from sigapi_pipeline.config import Config, ConfigError, load_config
-from sigapi_pipeline.domain import planning
-from sigapi_pipeline.domain.planning import SATELLITES, date_range, source_metadata
-from sigapi_pipeline.flows.backfill import run_units
+from sigapi_pipeline.domain.planning import SATELLITES, date_range
+from sigapi_pipeline.flows.backfill import run_backfill
 from sigapi_pipeline.flows.dq_report import add_report_arguments, run_report_cli
 from sigapi_pipeline.flows.poll import Poller
 from sigapi_pipeline.flows.reconcile import run_reconcile
-from sigapi_pipeline.flows.replay import POLL_REPLAY, poll_replay_plan, replay_polls
+from sigapi_pipeline.flows.replay import run_replay
 from sigapi_pipeline.flows.session import (
     BoundaryLoader,
     Connect,
-    checked_boundaries,
-    exclusive_load,
-    firms_context,
 )
 from sigapi_pipeline.redact import RedactingFilter, Redactor
-from sigapi_pipeline.sources import missing_data
 from sigapi_pipeline.sources.http import Transport, urllib_transport
 from sigapi_pipeline.storage.boundaries import load_lookup
-from sigapi_pipeline.storage.runlog import RunLog
 from sigapi_pipeline.storage.sink import connect_cassandra
 from sigapi_pipeline.storage.state import (
     BoundaryVersionChanged,
-    Checkpoint,
     LockHeld,
 )
 
@@ -112,12 +105,13 @@ def run_command(
     monotonic: Callable[[], float] = time.monotonic,
 ) -> int:
     """One command. Everything that can stop it is checked before the first request."""
+    boundaries = boundaries or load_lookup
     if args.command == "poll":
         poller = Poller(
             config,
             connect=connect,
             transport=transport,
-            boundaries=boundaries or load_lookup,
+            boundaries=boundaries,
             now=now,
             sleep=sleep,
         )
@@ -132,52 +126,27 @@ def run_command(
             confirm_delete_nrt=args.confirm_delete_nrt,
             connect=connect,
             transport=transport,
-            boundaries=boundaries or load_lookup,
+            boundaries=boundaries,
             now=now,
             sleep=sleep,
         )
         return exit_code
     satellites = SATELLITES if args.satellite == "all" else (args.satellite,)
     first, last = date_range(args.command, args.first, args.last, now().astimezone(UTC).date())
-    locate, boundary_version, versions = checked_boundaries(config, boundaries or load_lookup)
-    with exclusive_load(config, connect) as (raw_zone, sink, warnings):
-        if args.command == "backfill":
-            # All four sources, also with --satellite: the API reads them together.
-            sink.seed_source_metadata(source_metadata(config.sp_end))
-            missing, stale = missing_data.refresh(config.data_dir, transport)
-            warnings += stale
-        else:
-            missing = missing_data.load_snapshot(config.data_dir)
-            warnings += (POLL_REPLAY,)
-        ctx = firms_context(
-            config,
-            raw_zone,
-            sink,
-            locate=locate,
-            boundary_version=boundary_version,
-            transport=transport,
-            now=now,
-            sleep=sleep,
-            missing_dates=missing,
-            warnings=warnings,
-            before_load=versions.save,
-        )
-        run_log = RunLog(config.data_dir, sink)
-        if args.command == "backfill":
-            units = planning.plan_units(satellites, first, last, config.sp_end)
-            log.info("backfill %s..%s: %d units", first, last, len(units))
-            summary = run_units(
-                ctx,
-                units,
-                raw_zone=raw_zone,
-                run_log=run_log,
-                checkpoint=Checkpoint(config.data_dir),
-                force=args.force,
-            )
-        else:
-            plan = poll_replay_plan(raw_zone, satellites, first, last)
-            log.info("replay-poll %s..%s: %d files", first, last, len(plan))
-            summary = replay_polls(ctx, plan, raw_zone=raw_zone, run_log=run_log)
+    common = {
+        "satellites": satellites,
+        "first": first,
+        "last": last,
+        "connect": connect,
+        "transport": transport,
+        "boundaries": boundaries,
+        "now": now,
+        "sleep": sleep,
+    }
+    if args.command == "backfill":
+        summary = run_backfill(config, force=args.force, **common)
+    else:
+        summary = run_replay(config, **common)
     log.info("%s %s", args.command, summary)
     return 1 if summary.failed else 0
 

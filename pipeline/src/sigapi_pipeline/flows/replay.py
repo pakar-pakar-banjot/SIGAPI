@@ -1,18 +1,32 @@
 """Replay of stored poll files (`replay-poll`, 03-etl-spec §4, CR-06): S3-S8 of every stored NRT poll file in fetch
 order, without any request, checkpoint or poller state."""
 
-from collections.abc import Iterable, Sequence
+import logging
+from collections.abc import Callable, Iterable, Sequence
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from sigapi_pipeline.canonical_event import SOURCES
+from sigapi_pipeline.config import Config
 from sigapi_pipeline.flows.process_file import RunContext, process_file
-from sigapi_pipeline.flows.session import Summary, record
+from sigapi_pipeline.flows.session import (
+    BoundaryLoader,
+    Connect,
+    Summary,
+    checked_boundaries,
+    exclusive_load,
+    firms_context,
+    record,
+)
 from sigapi_pipeline.models import FetchRequest, RawFile
+from sigapi_pipeline.sources import missing_data
+from sigapi_pipeline.sources.http import Transport
 from sigapi_pipeline.storage.raw_zone import RawZone
 from sigapi_pipeline.storage.runlog import RunLog
 
 POLL_REPLAY = "POLL_REPLAY"
+
+log = logging.getLogger(__name__)
 
 
 def poll_replay_plan(
@@ -72,3 +86,38 @@ def replay_polls(
         run = process_file(ctx, request, _stored_poll(raw_zone, path, fetched_at))
         record(run_log, run, summary)
     return summary
+
+
+def run_replay(
+    config: Config,
+    *,
+    satellites: Sequence[str],
+    first: date,
+    last: date,
+    connect: Connect,
+    transport: Transport,
+    boundaries: BoundaryLoader,
+    now: Callable[[], datetime],
+    sleep: Callable[[float], None],
+) -> Summary:
+    """The ``replay-poll`` command: S3-S8 of the stored poll files of ``first..last`` under the backfill lock,
+    without any request (CR-06)."""
+    locate, boundary_version, versions = checked_boundaries(config, boundaries)
+    with exclusive_load(config, connect) as (raw_zone, sink, warnings):
+        ctx = firms_context(
+            config,
+            raw_zone,
+            sink,
+            locate=locate,
+            boundary_version=boundary_version,
+            transport=transport,
+            now=now,
+            sleep=sleep,
+            missing_dates=missing_data.load_snapshot(config.data_dir),
+            warnings=warnings + (POLL_REPLAY,),
+            before_load=versions.save,
+        )
+        run_log = RunLog(config.data_dir, sink)
+        plan = poll_replay_plan(raw_zone, satellites, first, last)
+        log.info("replay-poll %s..%s: %d files", first, last, len(plan))
+        return replay_polls(ctx, plan, raw_zone=raw_zone, run_log=run_log)
