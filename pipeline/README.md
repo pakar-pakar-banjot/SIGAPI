@@ -120,9 +120,49 @@ CASSANDRA_HOSTS=127.0.0.1 uv run --project pipeline python -m sigapi_pipeline ba
    - Tambahkan `--force` → unit diproses ulang dari raw zone (`fetched_from="RAW_ZONE"`, `tx_cost=0`)
      tanpa menggandakan data di Cassandra.
 
+## Struktur kode
+
+Lapisan diimpor satu arah: `cli` → `flows` → `domain` (aturan, tanpa I/O) dan `sources`/`storage` (I/O).
+`models`, `config`, `redact`, dan `canonical_event` dipakai semua lapisan. Isi `src/sigapi_pipeline/`:
+
+| Berkas | Isi |
+|---|---|
+| `cli.py` | Parser argumen, logging tersensor, exit code 0/1/2/130; memanggil satu flow |
+| `__main__.py`, `reports/` | Entry point `python -m sigapi_pipeline` dan `python -m sigapi_pipeline.reports` |
+| `config.py` | Konfigurasi dari environment (`load_config`, default SP_END) |
+| `models.py` | Nilai antar-lapisan: `FetchRequest`, `RawFile`, `RunRecord` (run log 28 kunci), `RegionLookup`, `FetchError` |
+| `redact.py` | `Secret` dan penyensoran MAP_KEY di log, error, dan teks tersimpan |
+| `canonical_event.py` | Salinan kontrak canonical event (**jangan diubah**) |
+| `flows/backfill.py` | Perintah `backfill`: unit 5 hari, checkpoint |
+| `flows/replay.py` | Perintah `replay-poll`: berkas poll tersimpan, tanpa request |
+| `flows/poll.py` | Perintah `poll`: siklus poller NRT dan loopnya |
+| `flows/reconcile.py` | Perintah `reconcile`: ganti NRT dengan SP (dry-run kecuali `--confirm-delete-nrt`) |
+| `flows/dq_report.py` | Perintah `dq-report`: baca run log + rejected, tulis laporan |
+| `flows/process_file.py` | Jalur S2–S8 satu berkas yang dipakai semua perintah; membangun `RunRecord` |
+| `flows/session.py` | Persiapan bersama: cek batas + versi, kunci backfill + DB, `RunContext` FIRMS |
+| `domain/planning.py` | S1: unit backfill, jendela poll, rentang reconcile, metadata SOURCE |
+| `domain/validate/` | S3–S4: parser per header, aturan berkas dan baris, daftar reason code |
+| `domain/transform.py` | S4: baris → event atau satu reason code |
+| `domain/dedup/` | S5 dan prioritas SP > NRT |
+| `domain/region.py` | S6: indeks provinsi (ray casting) dan pemisahan INSIDE/OUTSIDE |
+| `domain/coverage.py` | S7: tanggal jendela dan record coverage |
+| `domain/normalize/` | Zona waktu, tanggal lokal, jendela UTC ↔ lokal, atribut sumber |
+| `domain/dq_report.py`, `domain/templates/` | Model laporan DQ, rekonsiliasi, template Markdown (jinja2) |
+| `sources/firms.py` | Adapter FIRMS: request, retry, kuota, simpan ke raw zone, baca balik (S2–S3) |
+| `sources/http.py` | Transport HTTP (urllib) tanpa membocorkan URL |
+| `sources/missing_data.py` | Snapshot tabel hari kosong FIRMS (DQ-12) |
+| `storage/raw_zone.py` | Berkas mentah dan manifest SHA-256 |
+| `storage/state.py` | `state/`: kunci backfill (ETL-01), checkpoint, watermark poller, versi batas |
+| `storage/boundaries.py` | Snapshot batas BIG di disk dan cek checksum |
+| `storage/rejected.py` | `rejected/<run_id>.jsonl` |
+| `storage/runlog.py` | `runs/runs.jsonl` + `record_run`, status sumber |
+| `storage/sink.py` | Koneksi Cassandra dan writer R2 |
+| `storage/files.py` | Tulis atomik dan append JSONL |
+| `tools/web_boundaries.py` | Alat offline: batas provinsi sederhana untuk peta web |
+
 ## Mode pipeline
 
-Semua mode memakai jalur S2–S8 yang sama (`sigapi_pipeline.run`) dan satu perintah CLI:
+Semua mode memakai jalur S2–S8 yang sama (`flows/process_file.py`) dan satu perintah CLI:
 
 ```
 python -m sigapi_pipeline {backfill,replay-poll,poll,reconcile,dq-report} ...
@@ -381,7 +421,8 @@ Penolakan dibagi menjadi dua tingkat agar tidak ada baris yang hilang diam-diam 
 
 ## Laporan kualitas data per run (`dq-report`, A-P7-002)
 
-Modul [`src/sigapi_pipeline/reports/`](src/sigapi_pipeline/reports/) menghasilkan laporan kualitas
+Modul [`flows/dq_report.py`](src/sigapi_pipeline/flows/dq_report.py) (template di
+[`domain/templates/`](src/sigapi_pipeline/domain/templates/)) menghasilkan laporan kualitas
 data (DQ) dalam format Markdown secara offline dari `DATA_DIR/runs/runs.jsonl` dan
 `DATA_DIR/rejected/<run_id>.jsonl` (tanpa koneksi Cassandra maupun API FIRMS). Secara bawaan
 laporan dibuat untuk **run terakhir** dan disimpan ke `DATA_DIR/reports/dq-<run_id>.md`:

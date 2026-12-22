@@ -498,3 +498,40 @@ sepadan. Rekomendasi: tidak dipakai.
   sudah ada di pipeline dengan cara yang disetujui: retry (`RetryPolicy`), checkpoint (`state/backfill_done.jsonl`),
   watermark poller (`PollerState`), kunci ETL-01, run log (`runs.jsonl` + Cassandra), dan penjadwalan
   (`Poller.run`, NFR-10). Rekomendasi: tidak dipakai. Bila tim ingin mempertimbangkannya, jalurnya CR ke charter.
+
+## Tahap 4 — baca ulang sebagai developer baru
+
+- Fungsi yang hanya dipakai di modulnya sendiri diberi awalan `_` (tidak dirujuk test/skrip mana pun):
+  `flows/dq_report` (`_default_batch_report_path`, `_load_runs_with_stats`, `_select_recent_runs`, `_write_report`),
+  `flows/process_file` (`_run_id_for`, `_load_file`), `flows/reconcile._reconcile_units`, `flows/replay`
+  (`_poll_replay_plan`, `_replay_polls`), `storage/raw_zone._utc_seconds`, `tools/web_boundaries`
+  (`_trace_arcs`, `_simplify_arc`, `_province_rings`). Konstanta dan tipe bernama tetap publik.
+- Kode mati: tidak ada. Setiap nama tingkat modul dirujuk kode lain, test, atau skrip (pindai AST + grep atas
+  `pipeline/`, `experiments/`, `db/`, `api/`). Sisa pemindahan yang dibuang: blok kosong `if TYPE_CHECKING: pass`
+  di `models.py`.
+- Docstring modul yang basi setelah pemindahan diperbaiki: `domain/coverage.py` (load kini di
+  `flows/process_file`), `domain/region.py` (pemuatan snapshot di `storage/boundaries`), `models.py` (bukan lagi
+  "source adapter interface"), `storage/raw_zone.py` (bukan lagi "local state … atomic writes"), `sources/firms.py`
+  (S1 kini di `domain/planning`), `flows/dq_report.py`, `storage/runlog.py`. `STAGES` di `__init__.py` kini
+  menunjuk modul yang benar (S1 `domain.planning`, S7 `flows.process_file`); test `test_skeleton` hanya mengimpornya.
+  `DEFAULT_SP_END` dan `RegionLookup` dipindah ke atas modulnya, dekat konstanta lain.
+- `pipeline/README.md`: bagian baru "Struktur kode" (satu baris per berkas) dan dua rujukan basi
+  (`sigapi_pipeline.run`, `src/sigapi_pipeline/reports/`) diperbaiki.
+- Dependensi tak terpakai: tidak ada (`sigapi-db`, `jinja2`; dev `pytest`). Import tak terpakai: `ruff` bersih.
+- Rujukan path lama **di luar `/pipeline`** (tidak diubah, karena aturan hanya mengubah `/pipeline`):
+  `docs/10-execution-plan/tools/build_plan.py` (3× `pipeline/src/.../modes/*.py` sebagai output tugas A-P5-006,
+  A-P5-007, A-P7-003) beserta hasil generatornya (`02-work-breakdown-structure.md/.csv`, `03-dependency-matrix.md`),
+  dan bukti historis di `13-progress-tracker.md` (baris A-P5-006, A-P5-007, A-P7-003). CI tidak merujuk path modul.
+
+### Hasil akhir
+
+| Cek | Awal (baseline) | Akhir |
+|---|---|---|
+| `pytest` tanpa `DATA_DIR` | 763 passed, 51 skipped | 772 passed, 51 skipped (+9 test baru) |
+| `pytest` dengan `DATA_DIR` | 767 passed, 47 skipped | 776 passed, 47 skipped (+9 test baru) |
+| Test integrasi Cassandra (`-m integration`) | tidak bisa dijalankan di sini (Docker mati) | sama; hanya dijalankan CI |
+| Snapshot 38 skenario | — | **identik** setelah pemetaan nama logger (10 nama logger berubah mengikuti path modul); nilai yang dinormalisasi: `<TMP>`, `<KEY>`, `renewed <N> s ago`, `(<N> s old)` |
+| `compare_coord_assign` | beda provinsi 0, beda jumlah poligon 0 | **beda provinsi 0, beda jumlah poligon 0** (2.555.369 koordinat; INSIDE 2.234.753; OUTSIDE 320.616; multi 101) |
+| `ruff check` / `ruff format --check` (0.17.6) | — | lulus; 88 berkas terformat |
+| Graf import | — | pelanggaran arah 0, siklus 0 |
+| Baris Python `src/` | 5.818 (36 berkas) | 5.831 (47 berkas) + 147 baris template |
