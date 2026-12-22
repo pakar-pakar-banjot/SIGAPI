@@ -1,7 +1,8 @@
-"""S7: load through the R2 writer only (upsert_events, recompute_aggregates, upsert_coverage). No CQL here.
+"""S7 coverage: the UTC dates of a request window and the coverage record of each date (DQ-12, ETL-10).
 
-Order of 03-etl-spec §3 S7: (1) events, (2) aggregates of the local dates the window can touch, (3) coverage
-per UTC date of the window (DQ-12, ETL-10), (4) OUTSIDE counts per UTC date of the window.
+The load itself, in the order of 03-etl-spec §3 S7 ((1) events, (2) aggregates of the local dates the window
+can touch, (3) coverage per UTC date, (4) OUTSIDE counts per UTC date), is ``flows.process_file._load_file``
+through the R2 writer. This module only computes what it writes. No CQL here.
 """
 
 from collections import Counter

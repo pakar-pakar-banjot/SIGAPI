@@ -2,8 +2,9 @@
 
 Three parts (A-P5-004):
 
-1. :func:`load_boundaries` reads the approved snapshot from ``DATA_DIR/boundaries/`` and refuses it unless its
-   SHA-256 is the approved one (03-etl-spec §3 S1: a wrong snapshot stops the run before any request).
+1. :class:`BoundaryIndex` is built from the features of the approved snapshot. Reading the files and refusing
+   a snapshot whose SHA-256 is not the approved one is ``storage.boundaries.load_boundaries`` (03-etl-spec §3
+   S1: a wrong snapshot stops the run before any request).
 2. :meth:`BoundaryIndex.locate` assigns a point to a province: even-odd ray casting against every polygon, the
    first polygon in BIG feature order wins, and the number of polygons hit is reported (DQ-07b
    ``MULTI_POLYGON``). No snapping (HD-11). The rule and the arithmetic are those of the Phase 1 run

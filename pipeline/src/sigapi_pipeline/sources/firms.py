@@ -1,8 +1,8 @@
-"""NASA FIRMS adapter: S1 plan, S2 fetch, S3 file validation (03-etl-spec §3-§5, ETL-02/03/04/08).
+"""NASA FIRMS adapter: S2 fetch and the start of S3 (03-etl-spec §3-§5, ETL-02/03/04/08).
 
-A-P5-001 implements S2: Area API request, retry, quota guard (ETL-08), raw zone + SHA-256 manifest. A-P5-002
-adds S3: the parser and the file rules live in ``validate/file.py``. The plan (S1) comes with the modes
-(A-P5-006/007).
+S2 (A-P5-001): Area API request, retry, quota guard (ETL-08), raw zone + SHA-256 manifest. S3 (A-P5-002):
+:func:`validate_file` reads the stored file back, checks its SHA-256 and hands the content to the parser and
+file rules in ``domain/validate/file.py``. Which requests to make (S1) is ``domain/planning.py``.
 
 The MAP_KEY is part of the request URL. It is only ever handed to the transport; every log line, error detail
 and stored text passes through the redactor first.

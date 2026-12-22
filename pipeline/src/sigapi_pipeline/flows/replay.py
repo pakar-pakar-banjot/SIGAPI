@@ -29,7 +29,7 @@ POLL_REPLAY = "POLL_REPLAY"
 log = logging.getLogger(__name__)
 
 
-def poll_replay_plan(
+def _poll_replay_plan(
     raw_zone: RawZone,
     satellites: Sequence[str],
     first: date,
@@ -73,7 +73,7 @@ def _stored_poll(raw_zone: RawZone, path: Path, fetched_at: datetime):
     return fetch
 
 
-def replay_polls(
+def _replay_polls(
     ctx: RunContext,
     plan: Iterable[tuple[datetime, FetchRequest, Path]],
     *,
@@ -118,6 +118,6 @@ def run_replay(
             before_load=versions.save,
         )
         run_log = RunLog(config.data_dir, sink)
-        plan = poll_replay_plan(raw_zone, satellites, first, last)
+        plan = _poll_replay_plan(raw_zone, satellites, first, last)
         log.info("replay-poll %s..%s: %d files", first, last, len(plan))
-        return replay_polls(ctx, plan, raw_zone=raw_zone, run_log=run_log)
+        return _replay_polls(ctx, plan, raw_zone=raw_zone, run_log=run_log)

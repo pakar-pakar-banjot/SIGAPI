@@ -1,7 +1,7 @@
 """S8: run log (local JSONL + record_run) and source status (03-etl-spec §8, §10).
 
 The local line is written first and always. A writer that cannot be reached leaves the run local only; the
-caller then must not advance its checkpoint. Checkpoint and watermark belong to the modes.
+caller then must not advance its checkpoint. Checkpoint and watermark belong to the flows.
 """
 
 import logging

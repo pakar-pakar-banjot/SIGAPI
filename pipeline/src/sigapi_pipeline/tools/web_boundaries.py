@@ -162,7 +162,7 @@ def _segments(grid: Grid) -> dict[_Vertex, list[tuple[_Vertex, int, int]]]:
     return out
 
 
-def trace_arcs(grid: Grid) -> list[Arc]:
+def _trace_arcs(grid: Grid) -> list[Arc]:
     """Cuts the borders into arcs at vertices where the border branches; closed loops become one arc each."""
     adjacency = _segments(grid)
     used: set[tuple[_Vertex, _Vertex]] = set()
@@ -223,7 +223,7 @@ def _douglas_peucker(points: Sequence[_Vertex], tolerance: float) -> list[_Verte
     return [p for p, k in zip(points, keep, strict=True) if k]
 
 
-def simplify_arc(arc: Arc, tolerance: float) -> Arc:
+def _simplify_arc(arc: Arc, tolerance: float) -> Arc:
     """Douglas-Peucker in grid units. A closed arc is split at the vertex farthest from its start."""
     points = arc.points
     if arc.closed:
@@ -274,7 +274,7 @@ def _step(a: _Vertex, b: _Vertex) -> _Vertex:
     return b[0] - a[0], b[1] - a[1]
 
 
-def province_rings(raw: Sequence[Arc], simple: Sequence[Arc], label: int) -> list[list[_Vertex]]:
+def _province_rings(raw: Sequence[Arc], simple: Sequence[Arc], label: int) -> list[list[_Vertex]]:
     """Closed rings of one label, interior on the left (exterior counter-clockwise, holes clockwise).
 
     Arcs are chained on the raw (unsimplified) geometry; where the label touches itself at a vertex the
@@ -361,13 +361,13 @@ def build_feature_collection(
 ) -> dict:
     """The province layer: one MultiPolygon feature per province, in province code order."""
     grid = rasterize(features, res)
-    raw = trace_arcs(grid)
-    simple = [simplify_arc(arc, tolerance) for arc in raw]
+    raw = _trace_arcs(grid)
+    simple = [_simplify_arc(arc, tolerance) for arc in raw]
     # Kept vertices are grid vertices, so lon/lat have no more decimals than the grid size.
     digits = len(repr(res).partition(".")[2])
     out = []
     for label, code in enumerate(grid.codes, start=1):
-        polygons = _polygons_of(province_rings(raw, simple, label), res, digits, min_hole_cells)
+        polygons = _polygons_of(_province_rings(raw, simple, label), res, digits, min_hole_cells)
         out.append(
             {
                 "type": "Feature",

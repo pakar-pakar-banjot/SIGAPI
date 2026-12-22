@@ -3,6 +3,9 @@
 Reads ``DATA_DIR/runs/runs.jsonl`` (S8) and ``DATA_DIR/rejected/<run_id>.jsonl`` (S4) completely
 offline (no network, no Cassandra connection, never reads ``.env``), reconciles per-reason counts,
 and exports a Markdown report for the latest run (or a specific ``run_id`` / recent batch of runs).
+
+This module is the I/O and the command line (``dq-report`` and ``python -m sigapi_pipeline.reports``); the
+report model, the reconciliation and the Markdown templates are ``domain/dq_report.py``.
 """
 
 from __future__ import annotations
@@ -45,11 +48,11 @@ def default_report_path(data_dir: Path | str, run_id: str) -> Path:
     return Path(data_dir) / REPORTS_DIR / f"dq-{_safe_filename_id(run_id)}.md"
 
 
-def default_batch_report_path(data_dir: Path | str, latest_run_id: str, count: int) -> Path:
+def _default_batch_report_path(data_dir: Path | str, latest_run_id: str, count: int) -> Path:
     return Path(data_dir) / REPORTS_DIR / f"dq-last-{count}-{_safe_filename_id(latest_run_id)}.md"
 
 
-def load_runs_with_stats(data_dir: Path | str) -> tuple[list[dict[str, Any]], int]:
+def _load_runs_with_stats(data_dir: Path | str) -> tuple[list[dict[str, Any]], int]:
     """Read valid run log records and count any damaged JSONL lines in ``runs/runs.jsonl``."""
     path = runs_log_path(data_dir)
     if not path.exists():
@@ -73,7 +76,7 @@ def load_runs_with_stats(data_dir: Path | str) -> tuple[list[dict[str, Any]], in
 
 def load_runs(data_dir: Path | str) -> list[dict[str, Any]]:
     """Read all valid run log records from ``DATA_DIR/runs/runs.jsonl`` in file order."""
-    records, _damaged = load_runs_with_stats(data_dir)
+    records, _damaged = _load_runs_with_stats(data_dir)
     return records
 
 
@@ -89,7 +92,7 @@ def select_run(runs: Sequence[dict[str, Any]], run_id: str | None = None) -> dic
     raise ReportError(f"run_id tidak ditemukan di run log: {run_id!r}")
 
 
-def select_recent_runs(runs: Sequence[dict[str, Any]], last: int) -> list[dict[str, Any]]:
+def _select_recent_runs(runs: Sequence[dict[str, Any]], last: int) -> list[dict[str, Any]]:
     """Return the last ``last`` runs in chronological order (oldest -> newest)."""
     if last <= 0:
         raise ReportError("--last harus lebih besar dari 0")
@@ -144,7 +147,7 @@ def build_dq_report(
     )
 
 
-def write_report(markdown: str, output_path: Path | str) -> Path:
+def _write_report(markdown: str, output_path: Path | str) -> Path:
     """Write Markdown report atomically (UTF-8, LF)."""
     raw = str(output_path)
     path = Path(output_path)
@@ -184,11 +187,11 @@ def generate_latest_report(
     if run_id is not None and last != 1:
         raise ReportError("--run-id tidak dapat digabung dengan --last > 1")
 
-    runs, damaged_lines = load_runs_with_stats(data_dir)
+    runs, damaged_lines = _load_runs_with_stats(data_dir)
     if run_id is not None:
         selected = [select_run(runs, run_id=run_id)]
     else:
-        selected = select_recent_runs(runs, last=last)
+        selected = _select_recent_runs(runs, last=last)
 
     reports = [
         build_dq_report(r, data_dir, max_samples_per_reason=max_samples_per_reason)
@@ -215,10 +218,10 @@ def generate_latest_report(
         else (
             default_report_path(data_dir, latest.run_id)
             if len(reports) == 1
-            else default_batch_report_path(data_dir, latest.run_id, len(reports))
+            else _default_batch_report_path(data_dir, latest.run_id, len(reports))
         )
     )
-    written = write_report(markdown, target)
+    written = _write_report(markdown, target)
     return latest, markdown, written
 
 

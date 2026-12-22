@@ -1,4 +1,4 @@
-"""Raw zone and local state under DATA_DIR (03-etl-spec §6): immutable files, append-only manifest, atomic writes.
+"""Raw zone under DATA_DIR (03-etl-spec §6): immutable source files and their append-only manifest.
 
 Layout (same as the Phase 1 download, so those files are reused as they are):
 
@@ -7,7 +7,7 @@ Layout (same as the Phase 1 download, so those files are reused as they are):
     DATA_DIR/firms/manifest.csv                                     one row per stored file
 
 This module covers the raw files and the manifest (A-P5-001). Checkpoints, watermark and lock under
-``state/`` come with the modes (A-P5-006/007) and can reuse :func:`write_atomic`.
+``state/`` are ``storage.state``; both write through ``storage.files``.
 """
 
 import csv
@@ -85,7 +85,7 @@ def count_data_rows(content: bytes) -> int:
     return max(lines - 1, 0)
 
 
-def utc_seconds(moment: datetime) -> datetime:
+def _utc_seconds(moment: datetime) -> datetime:
     if moment.tzinfo is None:
         raise ValueError("timestamp without time zone")
     return moment.astimezone(UTC).replace(microsecond=0)
@@ -109,7 +109,7 @@ class RawZone:
         return self._source_dir(source_id) / f"{start.isoformat()}_{days}d.csv"
 
     def poll_path(self, source_id: str, start: date, days: int, fetched_at: datetime) -> Path:
-        stamp = utc_seconds(fetched_at).strftime(_POLL_STAMP)
+        stamp = _utc_seconds(fetched_at).strftime(_POLL_STAMP)
         return self._source_dir(source_id) / POLL_DIR / f"{start.isoformat()}_{days}d_{stamp}.csv"
 
     def manifest_file(self, path: Path) -> str:
@@ -169,7 +169,7 @@ class RawZone:
             rows=int(rows),
             bytes=int(size),
             sha256=sha256,
-            fetched_at_utc=utc_seconds(datetime.fromisoformat(fetched)),
+            fetched_at_utc=_utc_seconds(datetime.fromisoformat(fetched)),
             file=file,
         )
 
@@ -228,7 +228,7 @@ class RawZone:
             rows=count_data_rows(content),
             bytes=len(content),
             sha256=sha256_hex(content),
-            fetched_at_utc=utc_seconds(fetched_at),
+            fetched_at_utc=_utc_seconds(fetched_at),
             file=self.manifest_file(path),
         )
         self._append(row)
@@ -259,7 +259,7 @@ class RawZone:
             rows=count_data_rows(content),
             bytes=len(content),
             sha256=sha256_hex(content),
-            fetched_at_utc=utc_seconds(fetched_at),
+            fetched_at_utc=_utc_seconds(fetched_at),
             file=self.manifest_file(path),
         )
         self._append(row)

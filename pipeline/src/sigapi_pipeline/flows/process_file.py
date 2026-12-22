@@ -67,7 +67,7 @@ class RunContext:
         return moment
 
 
-def run_id_for(mode: str, started: datetime, request: FetchRequest) -> str:
+def _run_id_for(mode: str, started: datetime, request: FetchRequest) -> str:
     """ETL-05: ``<started>-<b|i>-<source_id>-<DATE>-<N>d``."""
     return (
         f"{started.strftime('%Y%m%dT%H%M%SZ')}-{MODE_LETTER[mode]}-{request.source_id}-"
@@ -93,7 +93,7 @@ def new_run(
     satellite, level, _version = SOURCES[request.source_id]
     started = ctx.started()
     return RunRecord(
-        run_id=run_id_for(mode, started, request),
+        run_id=_run_id_for(mode, started, request),
         mode=mode,
         source_id=request.source_id,
         processing_level=level,
@@ -180,7 +180,7 @@ def process_file(
             recorded_at=started,
         )
         (before_load or ctx.before_load)()
-        load_file(ctx.sink, request, satellite, split, coverage_rows)
+        _load_file(ctx.sink, request, satellite, split, coverage_rows)
         run.status = "SUCCESS"
     except Exception as exc:  # one failed file must not stop the other files of the command
         run.failed_stage = stage
@@ -204,7 +204,7 @@ def _error_code(exc: Exception, stage: str) -> str:
     return getattr(exc, "error_code", "INTERNAL_ERROR")  # ConfigError: CONFIG_ERROR
 
 
-def load_file(
+def _load_file(
     sink: Sink,
     request: FetchRequest,
     satellite: str,

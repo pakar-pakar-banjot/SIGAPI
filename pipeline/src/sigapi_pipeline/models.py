@@ -1,25 +1,27 @@
-"""Source adapter interface (OQ-28, 03-etl-spec §13).
+"""Values passed between the layers: the request and raw file of a source adapter (OQ-28, 03-etl-spec §13), the
+run log record (§8), the province lookup type and the S2 error.
 
-An adapter turns a request ``(source_id, DATE, N)`` into one immutable file in the raw zone plus its metadata
-``(source_id, DATE, N, sha256, fetched_at_utc)``. Later stages (S3-S8) read the file through :class:`RawFile`
-and never learn where it came from, so another source (e.g. NOAA NODD) only needs another adapter that
-produces FIRMS-column CSV in the same shape.
+An adapter (:class:`sigapi_pipeline.sources.SourceAdapter`) turns a request ``(source_id, DATE, N)`` into one
+immutable file in the raw zone plus its metadata ``(source_id, DATE, N, sha256, fetched_at_utc)``. Later stages
+(S3-S8) read the file through :class:`RawFile` and never learn where it came from, so another source (e.g. NOAA
+NODD) only needs another adapter that produces FIRMS-column CSV in the same shape.
 """
 
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
-
-if TYPE_CHECKING:  # validate/file.py imports this module, so the type is only named here
-    pass
+from typing import Literal
 
 MAX_WINDOW_DAYS = 5  # FIRMS DAY_RANGE maximum; one unit and one poll window never exceed it
 
 # Run error codes of S2 (03-etl-spec §7).
 FETCH_ERROR_CODES = ("HTTP_ERROR", "FIRMS_ERROR", "QUOTA_WAIT_TIMEOUT")
 ERROR_DETAIL_MAX = 500  # run log `error_detail` limit (§8)
+# (latitude, longitude) -> (province_code, province_name, n_polygon_hits), or None when the point is in no
+# province polygon (DQ-07: the event is kept with region_status OUTSIDE). Implemented by S6
+# (``domain.region.BoundaryIndex.locate``).
+RegionLookup = Callable[[float, float], tuple[str, str, int] | None]
 
 
 @dataclass(frozen=True)
@@ -111,8 +113,3 @@ class FetchError(Exception):
         self.detail = detail[:ERROR_DETAIL_MAX]
         self.attempts = attempts
         super().__init__(f"{error_code} after {attempts} attempt(s): {self.detail}")
-
-
-# (latitude, longitude) -> (province_code, province_name, n_polygon_hits), or None when the point is in no
-# province polygon (DQ-07: the event is kept with region_status OUTSIDE). Implemented by S6 (region.py).
-RegionLookup = Callable[[float, float], tuple[str, str, int] | None]

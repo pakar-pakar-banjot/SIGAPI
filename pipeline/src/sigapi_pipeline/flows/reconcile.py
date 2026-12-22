@@ -78,7 +78,7 @@ class ReconcileSummary:
         )
 
 
-def reconcile_units(
+def _reconcile_units(
     ctx: RunContext,
     units: Iterable[FetchRequest],
     *,
@@ -212,7 +212,7 @@ def run_reconcile(
             satellite,
             effective_sp_end,
         )
-        summary = reconcile_units(
+        summary = _reconcile_units(
             ctx,
             units,
             satellite=satellite,
