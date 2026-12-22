@@ -423,3 +423,78 @@ sumber env milik pydantic-settings sendiri tidak terpakai.
   baru termasuk `python-dotenv` (pembaca `.env`, padahal `.env` tidak boleh dibaca pipeline sendiri).
 - Prototipe di-revert (`config.py`, `pyproject.toml`, `uv.lock`; `uv sync --locked` menghapus 7 paket). Tidak ada
   commit kode.
+
+## Tahap 3 — evaluasi tertulis (tidak diimplementasikan)
+
+### 3.1 polars/pandas + pydantic untuk validasi baris CSV (S3–S4)
+
+Diuji dengan probe sekali pakai (`uvx --with pandas --with polars`, tanpa mengubah proyek) pada CSV:
+
+```
+latitude,longitude,confidence,acq_time
+-7e-05,110.10000,n,508
+                                   <- baris kosong
+-2.5,NA,null,0005
++1.5,1_0,h,12
+-2.5,3.0,n                         <- kurang satu kolom
+```
+
+| Hasil | pandas default | pandas `dtype=str, keep_default_na=False` | polars default | polars `infer_schema=False` |
+|---|---|---|---|---|
+| Jumlah baris (seharusnya 5) | **4**: baris kosong hilang diam-diam | **4**: `skip_blank_lines=True` tetap membuangnya | 5 (baris kosong jadi `null` semua) | 5 |
+| `-7e-05` | float `-0.00007` | teks `-7e-05` | f64 | teks |
+| `+1.5` (kontrak: NON_NUMERIC) | diterima, 1.5 | teks (aman) | diterima, 1.5 | teks |
+| `NA` / `null` | NaN, jadi "hilang" (MISSING_FIELD, bukan NON_NUMERIC/INVALID_CONFIDENCE) | teks | `null` | ambigu: tampil `null` |
+| `0005` (acq_time) | float `5.0` | teks | i64 `5` | teks |
+| Baris kurang kolom | dipad NaN tanpa jejak | dipad `""`, tidak bisa dibedakan dari nilai kosong | `null`, tidak bisa dibedakan | sama |
+| `raw_line` dan `line_no` | tidak ada | tidak ada | tidak ada | tidak ada |
+
+Aturan yang bertabrakan:
+1. **ID deteksi dari teks koordinat asli.** `detection_id` memakai `canonical_decimal(lat_text)` atas teks sumber.
+   Inferensi tipe pandas/polars mengubah teks menjadi float sebelum ID dihitung, dan ini dilarang. Satu-satunya
+   cara aman adalah membaca semua kolom sebagai string (`dtype=str` / `infer_schema=False`). Setelah itu library
+   hanya memotong baris di koma, yang sekarang sudah dilakukan `line.split(",")` dalam satu baris.
+2. **Tidak ada baris hilang tanpa catatan.** Manifest mendefinisikan `rows` sebagai jumlah baris fisik setelah
+   header (`split_lines`); baris kosong dihitung dan ditolak di S4. pandas membuang baris kosong secara default,
+   bahkan dengan `dtype=str`, sehingga akuntansi `rows_read = events + outside + rejected + duplicates` (§7) jadi
+   tidak cocok dengan manifest.
+3. **Tepat satu reason code, sesuai urutan aturan.** `validate_row`/`canonical_event` mengecek berurutan
+   (MISSING_FIELD → NON_NUMERIC → COORD_OUT_OF_RANGE → INVALID_TIME → OUT_OF_WINDOW → INVALID_CONFIDENCE →
+   CONTRACT_VIOLATION) dan berhenti di kegagalan pertama. Versi vektor harus menulis ulang urutan itu, misalnya:
+   ```python
+   reason = (
+       pl.when(missing)
+       .then(pl.lit("MISSING_FIELD"))
+       .when(~pl.col("latitude").str.contains(r"^-?[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?$"))
+       .then(pl.lit("NON_NUMERIC"))
+       .when(...)  # tiap aturan kontrak ditulis ulang di luar canonical_event
+   )
+   ```
+   Itu menduplikasi aturan yang menurut kontrak hanya hidup di `canonical_event.py`, salinan kontrak yang tidak
+   boleh diubah. Dua implementasi aturan yang sama akan berbeda suatu saat.
+4. **Semantik angka kontrak** (`_DECIMAL` menolak `+`, `_`, `1.`, `.5`, NaN, Infinity) lebih ketat daripada
+   parser float pandas/polars dan daripada mode lax pydantic. Pydantic `float` menerima `"+1.5"`, `"1_0"`, `"inf"`
+   dan `"nan"`; `int` menerima `"4000.0"` (terbukti di 2.6). Model pydantic per baris tetap butuh validator regex
+   buatan sendiri untuk setiap kolom angka, jadi pydantic hanya membungkus kode yang sudah ada.
+5. **`rejected/<run_id>.jsonl` butuh `raw_line` dan `line_no`** per baris ditolak. DataFrame tidak menyimpan
+   teks baris asli; kita tetap harus membelah berkas sendiri.
+6. **Volume tidak menuntut vektorisasi**: satu unit adalah 5 hari satu satelit (paling banyak puluhan ribu
+   baris). Backfill penuh 2,56 juta baris diproses unit demi unit.
+
+Bagian kecil yang aman: **tidak ada di paket `sigapi_pipeline`.** Yang secara teknis aman adalah analisis offline
+yang tidak memengaruhi ID atau run log, misalnya agregasi `compare_coord_assign.py` atau skrip eksperimen. Itu di
+luar cakupan refactor ini, dan menambah pandas/polars (puluhan MB) ke dependensi pipeline hanya untuk skrip tidak
+sepadan. Rekomendasi: tidak dipakai.
+
+### 3.2 Prefect / Airflow
+
+- Airflow dilarang: `docs/00-discovery/01-project-charter.md` §6.3 *Di luar ruang lingkup*: "Kafka, Spark,
+  Airflow, Kubernetes, **atau orkestrator lain** (`USER` + `RECOMMENDATION`)". Juga C-02 di
+  `02-analysis-and-feasibility.md`: "Kafka/Airflow tidak dijustifikasi: satu sumber pull, volume kecil, … micro-batch
+  polling berkala dengan loop sederhana di container". (OQ-10 sendiri hanya menolak infrastruktur streaming; larangan
+  orkestrator ada di charter, dan OQ-25 merekomendasikan "loop sederhana di dalam container, tanpa orkestrator".)
+- **Prefect termasuk** "orkestrator lain", jadi sama-sama di luar ruang lingkup tanpa CR. Prefect juga membawa
+  server/API dan database state sendiri (atau Prefect Cloud), worker, dan dependensi besar. Fitur yang ditawarkan
+  sudah ada di pipeline dengan cara yang disetujui: retry (`RetryPolicy`), checkpoint (`state/backfill_done.jsonl`),
+  watermark poller (`PollerState`), kunci ETL-01, run log (`runs.jsonl` + Cassandra), dan penjadwalan
+  (`Poller.run`, NFR-10). Rekomendasi: tidak dipakai. Bila tim ingin mempertimbangkannya, jalurnya CR ke charter.
