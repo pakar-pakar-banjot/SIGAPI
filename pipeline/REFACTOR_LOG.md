@@ -400,3 +400,26 @@ langsung (dulu ±280 baris `lines.append(f"…")` dengan potongan string). jinja
 Python plus markupsafe (wheel cp313 tersedia).
 Catatan risiko: `trim_blocks` membuang baris baru setelah tag blok. Satu tempat memakai `{% endif +%}` untuk
 mempertahankannya (baris "[Error]" di batch); perubahan template berikutnya harus dicek dengan test DQ.
+
+### 2.6 pydantic-settings (`config.py`) — **DIBATALKAN**
+
+Prototipe `pydantic-settings==2.12.0` (+ pydantic 2.14.4, pydantic-core, annotated-types, typing-extensions,
+typing-inspection, **python-dotenv**): `_Environment(BaseSettings)` dengan `PositiveInt`/`date`,
+`hide_input_in_errors=True`, validator "nilai kosong = default" + strip, validator spasi di kunci, dan pemetaan
+`ValidationError` → `ConfigError("<VAR> must be …")`. `load_config(env)` harus memvalidasi mapping yang diberikan
+(`model_validate`), bukan `os.environ`: test memberi dict, dan lingkungan CI bisa punya `DATA_DIR` sendiri. Akibatnya
+sumber env milik pydantic-settings sendiri tidak terpakai.
+
+- Test konfigurasi lulus (92 passed di test_config/backfill/incremental/hardening). Pesan error tidak memuat nilai
+  karena dibuat ulang sendiri dan `from None`.
+- **Uji diferensial lama vs baru, 80 kasus: 7 berbeda.**
+  - `FIRMS_QUOTA_SOFT_LIMIT`/`POLL_INTERVAL_SECONDS`/`POLL_INTERVAL_MINUTES = "4000.0"`: lama `ConfigError`, baru
+    diterima sebagai 4000 (pydantic menerima string float berpecahan nol).
+  - Digit Unicode `"٥"`: lama diterima (`int()` Python), baru `ConfigError`.
+  - Dua variabel salah sekaligus (`POLL_INTERVAL_SECONDS=0`, `POLL_INTERVAL_MINUTES=x`): variabel yang dilaporkan
+    berbeda (urutan validasi).
+- Menyamakan perilaku berarti mengganti tipe pydantic dengan validator `int()`/`date.fromisoformat` buatan sendiri,
+  sehingga library tidak lagi menyederhanakan apa pun. Kode `config.py` +57/−37 (bertambah 20 baris), dan 7 paket
+  baru termasuk `python-dotenv` (pembaca `.env`, padahal `.env` tidak boleh dibaca pipeline sendiri).
+- Prototipe di-revert (`config.py`, `pyproject.toml`, `uv.lock`; `uv sync --locked` menghapus 7 paket). Tidak ada
+  commit kode.
