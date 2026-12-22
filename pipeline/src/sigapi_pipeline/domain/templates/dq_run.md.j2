@@ -1,0 +1,93 @@
+{{ h1 }} Laporan Kualitas Data Run — `{{ r.run_id | cell }}`
+
+Status sumber: `VERIFIED` (dihasilkan otomatis dari `runs/runs.jsonl` dan `rejected/<run_id>.jsonl`).
+
+{{ h2 }} 1. Metadata Run
+
+| Field | Nilai |
+|---|---|
+| `run_id` | `{{ r.run_id | cell }}` |
+| `status` | `{{ r.status | cell }}` |
+| `mode` | `{{ r.mode | cell }}` |
+| `source_id` | `{{ r.source_id | cell }}` (`{{ r.satellite | cell }}` / `{{ r.processing_level | cell }}`) |
+| Jendela | `{{ r.window_start | cell }}` (`{{ r.window_days }}` hari) |
+| Waktu mulai (UTC) | `{{ r.started_at_utc | cell }}` |
+| Waktu selesai (UTC) | `{{ (r.finished_at_utc or '—') | cell }}` |
+| `fetched_from` | `{{ (r.fetched_from or '—') | cell }}` |
+| `source_file` | `{{ (r.source_file or '—') | cell }}` |
+| `boundary_version` | `{{ (r.boundary_version or '—') | cell }}` |
+| `pipeline_version` | `{{ (r.pipeline_version or '—') | cell }}` |
+
+{{ h2 }} 2. Ringkasan Volume & Rekonsiliasi
+
+| Metrik | Jumlah | Persentase dari `rows_read` | Keterangan |
+|---|---:|---:|---|
+| `rows_read` | `{{ r.rows_read | num }}` | {{ '`100.00%`' if r.rows_read > 0 else '`—`' }} | Total baris data dibaca di S4 |
+| `events_loaded` | `{{ r.events_loaded | num }}` | `{{ r.events_loaded | share(r.rows_read) }}` | Deteksi `INSIDE` 38 provinsi BIG dimuat ke Cassandra |
+| `outside_count` | `{{ r.outside_count | num }}` | `{{ r.outside_count | share(r.rows_read) }}` | Deteksi sah `OUTSIDE` (OQ-11; **bukan** rejected record) |
+| `rejected_count` | `{{ r.rejected_count | num }}` | `{{ r.rejected_count | share(r.rows_read) }}` | Baris ditolak di tahap S4 |
+| `duplicate_rows` | `{{ r.duplicate_rows | num }}` | `{{ r.duplicate_rows | share(r.rows_read) }}` | Baris duplikat dalam berkas di S5 (`duplicate_conflicts={{ r.duplicate_conflicts }}`) |
+
+{% if r.accounting_ok is sameas true %}
+- **Rekonsiliasi akuntansi (S7):** `OK` (`rows_read == events_loaded + outside_count + rejected_count + duplicate_rows`).
+{% elif r.accounting_ok is sameas false %}
+- **Rekonsiliasi akuntansi (S7):** `MISMATCH` — lihat bagian Peringatan di bawah.
+{% else %}
+- **Rekonsiliasi akuntansi (S7):** tidak diterapkan untuk status `{{ r.status | cell }}`.
+{% endif %}
+
+{# Sections 3 and later are numbered in the order they appear. #}
+{% set section = namespace(no=3) %}
+{% if r.status == "FAILED" or r.error_code %}
+{{ h2 }} {{ section.no }}. Penolakan Berkas / Kegagalan Run
+{% set section.no = section.no + 1 %}
+
+{% if r.file_rejection_rule %}
+- **Penolakan tingkat berkas (S3):** `{{ (r.error_code or '—') | cell }}` (aturan `{{ r.file_rejection_rule | cell }}` — {{ file_rejection_description | cell }}).
+- Seluruh berkas ditolak dan tidak disalin ke `rejected/`; bukti asli tetap di raw zone.
+{% else %}
+- **Tahap gagal:** `{{ (r.failed_stage or '—') | cell }}` · **Kode:** `{{ (r.error_code or '—') | cell }}`
+{% endif %}
+{% if r.error_detail %}
+- **Detail:** `{{ r.error_detail | cell }}`
+{% endif %}
+
+{% endif %}
+{{ h2 }} {{ section.no }}. Ringkasan Penolakan Baris per `reason_code`
+{% set section.no = section.no + 1 %}
+
+{% if not r.reasons %}
+{% if r.rejected_count == 0 %}
+Tidak ada baris yang ditolak (`rejected_count = 0`).
+{% else %}
+Run log mencatat `rejected_count = {{ r.rejected_count | num }}`, tetapi rincian per `reason_code` tidak tersedia (lihat bagian Peringatan).
+{% endif %}
+{% else %}
+| `reason_code` | Aturan | Run log | Rejected JSONL | `% rows_read` | Keterangan |
+|---|---|---:|---:|---:|---|
+{% for reason in r.reasons %}
+| `{{ reason.reason_code | cell }}` | `{{ reason.rule_id | cell }}` | `{{ reason.runlog_count | num }}` | {% if r.rejected_read_error %}*(gagal dibaca)*{% elif reason.store_count is none %}*(tidak ada)*{% else %}`{{ reason.store_count | num }}`{% endif %} | `{{ reason.pct_of_rows_read | pct }}` | {{ reason.description | cell }} |
+{% endfor %}
+{% endif %}
+
+{% if r.samples %}
+{{ h2 }} {{ section.no }}. Contoh Baris Ditolak (`rejected/<run_id>.jsonl`)
+{% set section.no = section.no + 1 %}
+
+| Baris | `reason_code` | `source_file` | Detail | Potongan `raw_line` |
+|---:|---|---|---|---|
+{% for sample in r.samples %}
+| `{{ sample.line_no }}` | `{{ sample.reason_code | cell }}` | `{{ sample.source_file | cell }}` | {{ sample.detail | cell(120) }} | {{ sample.raw_line | raw_line }} |
+{% endfor %}
+
+{% endif %}
+{% if r.run_warnings or r.reconciliation_warnings %}
+{{ h2 }} {{ section.no }}. Peringatan
+
+{% for warning in r.run_warnings %}
+- **[Run]** {{ warning | cell }}
+{% endfor %}
+{% for warning in r.reconciliation_warnings %}
+- **[Rekonsiliasi]** {{ warning | cell }}
+{% endfor %}
+{% endif %}

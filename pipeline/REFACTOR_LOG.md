@@ -372,3 +372,31 @@ Prototipe `click==8.3.3`: `build_parser` (argparse) diganti grup `@click.group` 
   typer.Option("--from")]` per parameter, dan alasan di atas tetap berlaku.
 - Prototipe di-revert (`cli.py`, `pyproject.toml`, `uv.lock`; `uv sync --locked` menghapus click). Tidak ada commit
   kode.
+
+### 2.5 jinja2 (`domain/dq_report.py`) — **DIPAKAI**
+
+`jinja2==3.1.6` (+ `markupsafe==3.0.4`), dipin di `pyproject.toml` sebagai `jinja2>=3.1,<3.2`; versi persis ada
+di `uv.lock`. `render_markdown` dan `render_batch_markdown` kini merender `domain/templates/dq_run.md.j2` dan
+`dq_batch.md.j2`. Layout Markdown terbaca seperti hasilnya. Logika (agregasi, urutan reason code, sanitasi
+`_md_cell`, format angka) tetap di Python dan dipakai template sebagai filter (`cell`, `num`, `pct`, `share`,
+`raw_line`, `run_note`). Pengaturan: `autoescape=False` (Markdown, bukan HTML; setiap nilai lewat `cell`),
+`trim_blocks`/`lstrip_blocks`, `StrictUndefined`. Rendering murni (template dibaca lewat `PackageLoader`, tanpa
+I/O data).
+
+Bukti:
+- **Identik karakter per karakter**: fuzz 20.000 laporan satu run (semua status, `heading_level` 0–7, teks dengan
+  `|`, `\n`, `\r`, backtick, unicode, 200 karakter, `None`) dan 3.000 laporan batch (1–4 run), versi lama
+  (salinan `dq_report.py` sebelum perubahan) vs baru: `identical: 20000 single reports, 3000 batch reports`.
+- `test_dq_report.py` 13 passed; seluruh suite 776 passed, 47 skipped; snapshot 38 skenario identik (termasuk
+  semua skenario `dq-report`). Satu beda yang muncul adalah usia kunci dalam detik (`(1861 s old)` vs
+  `(1862 s old)`), nilai jam dinding sejenis `renewed <N> s ago` yang sudah dinormalisasi. Normalisasinya ditambah
+  di `snapshot_outputs.py` (commit terpisah) dan di skrip pembanding.
+- Wheel (`uv build --wheel`) memuat `sigapi_pipeline/domain/templates/*.j2`. Tidak ada Dockerfile pipeline:
+  pipeline dijalankan dari sumber dengan uv.
+- Selisih baris: `dq_report.py` +50/−261 (625 → 414); template baru 147 baris; **neto −64 baris**.
+
+Alasan dipertahankan: semua test lulus, keluaran identik, kode lebih ringkas, dan bagian Markdown kini terbaca
+langsung (dulu ±280 baris `lines.append(f"…")` dengan potongan string). jinja2 stabil, banyak dipakai, dan murni
+Python plus markupsafe (wheel cp313 tersedia).
+Catatan risiko: `trim_blocks` membuang baris baru setelah tag blok. Satu tempat memakai `{% endif +%}` untuk
+mempertahankannya (baris "[Error]" di batch); perubahan template berikutnya harus dicek dengan test DQ.

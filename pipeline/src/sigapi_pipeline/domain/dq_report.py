@@ -5,6 +5,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+import jinja2
+
 from sigapi_pipeline.domain.validate.reasons import FILE_REASONS, ROW_REASONS, RejectedRow
 
 RAW_LINE_PREVIEW_MAX = 160
@@ -123,170 +125,37 @@ def _pct(part: int, total: int) -> float:
     return (part / total) * 100.0
 
 
+# Markdown is not HTML: no autoescaping. Every value goes through `cell` (or a number format) instead.
+_TEMPLATES = jinja2.Environment(
+    loader=jinja2.PackageLoader("sigapi_pipeline.domain", "templates"),
+    autoescape=False,
+    trim_blocks=True,
+    lstrip_blocks=True,
+    undefined=jinja2.StrictUndefined,
+)
+_TEMPLATES.filters.update(
+    cell=lambda text, max_len=None: _md_cell(text, max_len=max_len),
+    raw_line=lambda text: _md_code_cell(
+        text, empty_label="*(baris kosong)*", max_len=RAW_LINE_PREVIEW_MAX
+    ),
+    num=_fmt_int,
+    pct=_fmt_pct,
+    share=lambda part, total: _fmt_pct(_pct(part, total)),
+    run_note=lambda rep: _run_note_cell(rep),
+)
+
+
 def render_markdown(report: DqReport, *, heading_level: int = 1) -> str:
     """Render a single-run DQ report as GitHub-Flavored Markdown (Bahasa Indonesia)."""
-    h1 = "#" * max(1, min(heading_level, 5))
-    h2 = "#" * max(2, min(heading_level + 1, 6))
-    rows_read_pct = "`100.00%`" if report.rows_read > 0 else "`—`"
-
-    lines: list[str] = [
-        f"{h1} Laporan Kualitas Data Run — `{_md_cell(report.run_id)}`",
-        "",
-        "Status sumber: `VERIFIED` (dihasilkan otomatis dari `runs/runs.jsonl` dan "
-        "`rejected/<run_id>.jsonl`).",
-        "",
-        f"{h2} 1. Metadata Run",
-        "",
-        "| Field | Nilai |",
-        "|---|---|",
-        f"| `run_id` | `{_md_cell(report.run_id)}` |",
-        f"| `status` | `{_md_cell(report.status)}` |",
-        f"| `mode` | `{_md_cell(report.mode)}` |",
-        (
-            f"| `source_id` | `{_md_cell(report.source_id)}` "
-            f"(`{_md_cell(report.satellite)}` / `{_md_cell(report.processing_level)}`) |"
+    text = _TEMPLATES.get_template("dq_run.md.j2").render(
+        r=report,
+        h1="#" * max(1, min(heading_level, 5)),
+        h2="#" * max(2, min(heading_level + 1, 6)),
+        file_rejection_description=REASON_DESCRIPTIONS.get(
+            report.error_code or "", "Penolakan tingkat berkas (S3)"
         ),
-        f"| Jendela | `{_md_cell(report.window_start)}` (`{report.window_days}` hari) |",
-        f"| Waktu mulai (UTC) | `{_md_cell(report.started_at_utc)}` |",
-        f"| Waktu selesai (UTC) | `{_md_cell(report.finished_at_utc or '—')}` |",
-        f"| `fetched_from` | `{_md_cell(report.fetched_from or '—')}` |",
-        f"| `source_file` | `{_md_cell(report.source_file or '—')}` |",
-        f"| `boundary_version` | `{_md_cell(report.boundary_version or '—')}` |",
-        f"| `pipeline_version` | `{_md_cell(report.pipeline_version or '—')}` |",
-        "",
-        f"{h2} 2. Ringkasan Volume & Rekonsiliasi",
-        "",
-        "| Metrik | Jumlah | Persentase dari `rows_read` | Keterangan |",
-        "|---|---:|---:|---|",
-        f"| `rows_read` | `{_fmt_int(report.rows_read)}` | {rows_read_pct} | "
-        "Total baris data dibaca di S4 |",
-        (
-            f"| `events_loaded` | `{_fmt_int(report.events_loaded)}` | "
-            f"`{_fmt_pct(_pct(report.events_loaded, report.rows_read))}` | "
-            "Deteksi `INSIDE` 38 provinsi BIG dimuat ke Cassandra |"
-        ),
-        (
-            f"| `outside_count` | `{_fmt_int(report.outside_count)}` | "
-            f"`{_fmt_pct(_pct(report.outside_count, report.rows_read))}` | "
-            "Deteksi sah `OUTSIDE` (OQ-11; **bukan** rejected record) |"
-        ),
-        (
-            f"| `rejected_count` | `{_fmt_int(report.rejected_count)}` | "
-            f"`{_fmt_pct(_pct(report.rejected_count, report.rows_read))}` | "
-            "Baris ditolak di tahap S4 |"
-        ),
-        (
-            f"| `duplicate_rows` | `{_fmt_int(report.duplicate_rows)}` | "
-            f"`{_fmt_pct(_pct(report.duplicate_rows, report.rows_read))}` | "
-            "Baris duplikat dalam berkas di S5 "
-            f"(`duplicate_conflicts={report.duplicate_conflicts}`) |"
-        ),
-        "",
-    ]
-
-    if report.accounting_ok is True:
-        lines.append(
-            "- **Rekonsiliasi akuntansi (S7):** `OK` "
-            "(`rows_read == events_loaded + outside_count + rejected_count + duplicate_rows`)."
-        )
-    elif report.accounting_ok is False:
-        lines.append(
-            "- **Rekonsiliasi akuntansi (S7):** `MISMATCH` — lihat bagian Peringatan di bawah."
-        )
-    else:
-        lines.append(
-            f"- **Rekonsiliasi akuntansi (S7):** tidak diterapkan untuk status "
-            f"`{_md_cell(report.status)}`."
-        )
-    lines.append("")
-
-    section_no = 3
-    if report.status == "FAILED" or report.error_code:
-        lines.extend([f"{h2} {section_no}. Penolakan Berkas / Kegagalan Run", ""])
-        section_no += 1
-        if report.file_rejection_rule:
-            desc = REASON_DESCRIPTIONS.get(report.error_code or "", "Penolakan tingkat berkas (S3)")
-            lines.append(
-                f"- **Penolakan tingkat berkas (S3):** `{_md_cell(report.error_code or '—')}` "
-                f"(aturan `{_md_cell(report.file_rejection_rule)}` — {_md_cell(desc)})."
-            )
-            lines.append(
-                "- Seluruh berkas ditolak dan tidak disalin ke `rejected/`; "
-                "bukti asli tetap di raw zone."
-            )
-        else:
-            lines.append(
-                f"- **Tahap gagal:** `{_md_cell(report.failed_stage or '—')}` · "
-                f"**Kode:** `{_md_cell(report.error_code or '—')}`"
-            )
-        if report.error_detail:
-            lines.append(f"- **Detail:** `{_md_cell(report.error_detail)}`")
-        lines.append("")
-
-    lines.extend([f"{h2} {section_no}. Ringkasan Penolakan Baris per `reason_code`", ""])
-    section_no += 1
-    if not report.reasons:
-        if report.rejected_count == 0:
-            lines.append("Tidak ada baris yang ditolak (`rejected_count = 0`).")
-        else:
-            lines.append(
-                f"Run log mencatat `rejected_count = {_fmt_int(report.rejected_count)}`, "
-                "tetapi rincian per `reason_code` tidak tersedia (lihat bagian Peringatan)."
-            )
-        lines.append("")
-    else:
-        lines.extend(
-            [
-                "| `reason_code` | Aturan | Run log | Rejected JSONL | `% rows_read` | Keterangan |",
-                "|---|---|---:|---:|---:|---|",
-            ]
-        )
-        for reason in report.reasons:
-            if report.rejected_read_error:
-                store_col = "*(gagal dibaca)*"
-            elif reason.store_count is None:
-                store_col = "*(tidak ada)*"
-            else:
-                store_col = f"`{_fmt_int(reason.store_count)}`"
-            lines.append(
-                f"| `{_md_cell(reason.reason_code)}` | `{_md_cell(reason.rule_id)}` | "
-                f"`{_fmt_int(reason.runlog_count)}` | {store_col} | "
-                f"`{_fmt_pct(reason.pct_of_rows_read)}` | {_md_cell(reason.description)} |"
-            )
-        lines.append("")
-
-    if report.samples:
-        lines.extend(
-            [
-                f"{h2} {section_no}. Contoh Baris Ditolak (`rejected/<run_id>.jsonl`)",
-                "",
-                "| Baris | `reason_code` | `source_file` | Detail | Potongan `raw_line` |",
-                "|---:|---|---|---|---|",
-            ]
-        )
-        section_no += 1
-        for sample in report.samples:
-            raw_preview = _md_code_cell(
-                sample.raw_line,
-                empty_label="*(baris kosong)*",
-                max_len=RAW_LINE_PREVIEW_MAX,
-            )
-            lines.append(
-                f"| `{sample.line_no}` | `{_md_cell(sample.reason_code)}` | "
-                f"`{_md_cell(sample.source_file)}` | {_md_cell(sample.detail, max_len=120)} | "
-                f"{raw_preview} |"
-            )
-        lines.append("")
-
-    if report.run_warnings or report.reconciliation_warnings:
-        lines.extend([f"{h2} {section_no}. Peringatan", ""])
-        for warning in report.run_warnings:
-            lines.append(f"- **[Run]** {_md_cell(warning)}")
-        for warning in report.reconciliation_warnings:
-            lines.append(f"- **[Rekonsiliasi]** {_md_cell(warning)}")
-        lines.append("")
-
-    return "\n".join(lines).rstrip() + "\n"
+    )
+    return text.rstrip() + "\n"
 
 
 def _run_note_cell(rep: DqReport) -> str:
@@ -311,112 +180,32 @@ def render_batch_markdown(reports: Sequence[DqReport]) -> str:
     if len(reports) == 1:
         return render_markdown(reports[0])
 
-    status_counts = Counter(r.status for r in reports)
-    total_read = sum(r.rows_read for r in reports)
-    total_loaded = sum(r.events_loaded for r in reports)
-    total_outside = sum(r.outside_count for r in reports)
-    total_rejected = sum(r.rejected_count for r in reports)
-    total_dups = sum(r.duplicate_rows for r in reports)
     reason_totals: Counter[str] = Counter()
     for rep in reports:
         for reason in rep.reasons:
             if reason.runlog_count > 0:
                 reason_totals[reason.reason_code] += reason.runlog_count
-
-    status_summary = ", ".join(
-        f"`{_md_cell(st)}={cnt}`" for st, cnt in sorted(status_counts.items())
+    ordered = [*ROW_REASON_ORDER, *sorted(set(reason_totals) - set(ROW_REASONS))]
+    text = _TEMPLATES.get_template("dq_batch.md.j2").render(
+        reports=reports,
+        status_counts=sorted(Counter(r.status for r in reports).items()),
+        total={
+            field: sum(getattr(r, field) for r in reports)
+            for field in (
+                "rows_read",
+                "events_loaded",
+                "outside_count",
+                "rejected_count",
+                "duplicate_rows",
+            )
+        },
+        reason_totals=[
+            (code, reason_totals[code]) for code in ordered if reason_totals.get(code, 0)
+        ],
+        rules=ROW_REASONS,
+        latest=render_markdown(reports[-1], heading_level=2).rstrip(),
     )
-    lines: list[str] = [
-        f"# Ringkasan Kualitas Data — {len(reports)} Run Terakhir",
-        "",
-        "Status sumber: `VERIFIED` (dihasilkan otomatis dari `runs/runs.jsonl` dan "
-        "`rejected/*.jsonl`).",
-        "",
-        (
-            f"- **Cakupan run:** `{_md_cell(reports[0].run_id)}` s.d. "
-            f"`{_md_cell(reports[-1].run_id)}` ({status_summary})"
-        ),
-        (
-            f"- **Total volume lintas run:** `rows_read={_fmt_int(total_read)}`, "
-            f"`events_loaded={_fmt_int(total_loaded)}`, "
-            f"`outside_count={_fmt_int(total_outside)}`, "
-            f"`rejected_count={_fmt_int(total_rejected)}`, "
-            f"`duplicate_rows={_fmt_int(total_dups)}`"
-        ),
-        (
-            "- *Catatan:* angka total di atas adalah penjumlahan mentah antar run ingestion "
-            "(bukan total deteksi terdeduplikasi lintas ulangan dan bukan perbandingan antar sensor)."
-        ),
-        "",
-        "## Ringkasan per Run",
-        "",
-        "| `run_id` | `source_id` | Status | `rows_read` | `events_loaded` | `outside` | "
-        "`rejected` | `duplicates` | Catatan |",
-        "|---|---|---|---:|---:|---:|---:|---:|---|",
-    ]
-    for rep in reports:
-        lines.append(
-            f"| `{_md_cell(rep.run_id)}` | `{_md_cell(rep.source_id)}` | "
-            f"`{_md_cell(rep.status)}` | `{_fmt_int(rep.rows_read)}` | "
-            f"`{_fmt_int(rep.events_loaded)}` | `{_fmt_int(rep.outside_count)}` | "
-            f"`{_fmt_int(rep.rejected_count)}` | `{_fmt_int(rep.duplicate_rows)}` | "
-            f"{_run_note_cell(rep)} |"
-        )
-    lines.append("")
-
-    earlier_issues: list[str] = []
-    for rep in reports[:-1]:
-        if rep.status == "FAILED" or rep.error_code:
-            code_part = (
-                f"`{_md_cell(rep.error_code)}`"
-                if rep.error_code
-                else (f"tahap `{_md_cell(rep.failed_stage)}`" if rep.failed_stage else "`FAILED`")
-            )
-            detail_suffix = f" ({_md_cell(rep.error_detail)})" if rep.error_detail else ""
-            earlier_issues.append(
-                f"- `{_md_cell(rep.run_id)}` **[Error]** {code_part}{detail_suffix}"
-            )
-        for warning in rep.run_warnings:
-            earlier_issues.append(f"- `{_md_cell(rep.run_id)}` **[Run]** {_md_cell(warning)}")
-        for warning in rep.reconciliation_warnings:
-            earlier_issues.append(
-                f"- `{_md_cell(rep.run_id)}` **[Rekonsiliasi]** {_md_cell(warning)}"
-            )
-    if earlier_issues:
-        lines.extend(["## Peringatan & Kegagalan Run Non-Terakhir", "", *earlier_issues, ""])
-
-    lines.extend(["## Agregasi Penolakan Baris per `reason_code`", ""])
-    if not reason_totals:
-        if total_rejected == 0:
-            lines.append(
-                "Tidak ada baris yang ditolak pada rentang run ini (`rejected_count = 0`)."
-            )
-        else:
-            lines.append(
-                f"Run log mencatat total `rejected_count = {_fmt_int(total_rejected)}`, "
-                "tetapi rincian per `reason_code` tidak tersedia."
-            )
-        lines.append("")
-    else:
-        lines.extend(
-            [
-                "| `reason_code` | Aturan | Total ditolak | `% rows_read` |",
-                "|---|---|---:|---:|",
-            ]
-        )
-        ordered = [*ROW_REASON_ORDER, *sorted(set(reason_totals) - set(ROW_REASONS))]
-        for code in ordered:
-            cnt = reason_totals.get(code, 0)
-            if cnt == 0:
-                continue
-            lines.append(
-                f"| `{_md_cell(code)}` | `{ROW_REASONS.get(code, 'UNKNOWN')}` | "
-                f"`{_fmt_int(cnt)}` | `{_fmt_pct(_pct(cnt, total_read))}` |"
-            )
-        lines.append("")
-
-    lines.extend(["---", "", render_markdown(reports[-1], heading_level=2).rstrip(), ""])
-    return "\n".join(lines)
+    return text.rstrip() + "\n"
 
 
 def _parse_nonneg_int(

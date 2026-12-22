@@ -1,0 +1,54 @@
+# Ringkasan Kualitas Data — {{ reports | length }} Run Terakhir
+
+Status sumber: `VERIFIED` (dihasilkan otomatis dari `runs/runs.jsonl` dan `rejected/*.jsonl`).
+
+- **Cakupan run:** `{{ reports[0].run_id | cell }}` s.d. `{{ reports[-1].run_id | cell }}` ({% for status, count in status_counts %}`{{ status | cell }}={{ count }}`{{ ", " if not loop.last }}{% endfor %})
+- **Total volume lintas run:** `rows_read={{ total.rows_read | num }}`, `events_loaded={{ total.events_loaded | num }}`, `outside_count={{ total.outside_count | num }}`, `rejected_count={{ total.rejected_count | num }}`, `duplicate_rows={{ total.duplicate_rows | num }}`
+- *Catatan:* angka total di atas adalah penjumlahan mentah antar run ingestion (bukan total deteksi terdeduplikasi lintas ulangan dan bukan perbandingan antar sensor).
+
+## Ringkasan per Run
+
+| `run_id` | `source_id` | Status | `rows_read` | `events_loaded` | `outside` | `rejected` | `duplicates` | Catatan |
+|---|---|---|---:|---:|---:|---:|---:|---|
+{% for rep in reports %}
+| `{{ rep.run_id | cell }}` | `{{ rep.source_id | cell }}` | `{{ rep.status | cell }}` | `{{ rep.rows_read | num }}` | `{{ rep.events_loaded | num }}` | `{{ rep.outside_count | num }}` | `{{ rep.rejected_count | num }}` | `{{ rep.duplicate_rows | num }}` | {{ rep | run_note }} |
+{% endfor %}
+
+{# Problems of every run but the last one: the last run follows in full below. #}
+{% set issues %}
+{% for rep in reports[:-1] %}
+{% if rep.status == "FAILED" or rep.error_code %}
+- `{{ rep.run_id | cell }}` **[Error]** {% if rep.error_code %}`{{ rep.error_code | cell }}`{% elif rep.failed_stage %}tahap `{{ rep.failed_stage | cell }}`{% else %}`FAILED`{% endif %}{% if rep.error_detail %} ({{ rep.error_detail | cell }}){% endif +%}
+{% endif %}
+{% for warning in rep.run_warnings %}
+- `{{ rep.run_id | cell }}` **[Run]** {{ warning | cell }}
+{% endfor %}
+{% for warning in rep.reconciliation_warnings %}
+- `{{ rep.run_id | cell }}` **[Rekonsiliasi]** {{ warning | cell }}
+{% endfor %}
+{% endfor %}
+{% endset %}
+{% if issues %}
+## Peringatan & Kegagalan Run Non-Terakhir
+
+{{ issues }}
+{% endif %}
+## Agregasi Penolakan Baris per `reason_code`
+
+{% if not reason_totals %}
+{% if total.rejected_count == 0 %}
+Tidak ada baris yang ditolak pada rentang run ini (`rejected_count = 0`).
+{% else %}
+Run log mencatat total `rejected_count = {{ total.rejected_count | num }}`, tetapi rincian per `reason_code` tidak tersedia.
+{% endif %}
+{% else %}
+| `reason_code` | Aturan | Total ditolak | `% rows_read` |
+|---|---|---:|---:|
+{% for code, count in reason_totals %}
+| `{{ code | cell }}` | `{{ rules.get(code, 'UNKNOWN') }}` | `{{ count | num }}` | `{{ count | share(total.rows_read) }}` |
+{% endfor %}
+{% endif %}
+
+---
+
+{{ latest }}
