@@ -13,7 +13,8 @@ CSVs themselves (their bytes are inputs; the manifest records their SHA-256).
 
 Nothing here is volatile: the clock, the transport, the sink and the environment are all fixed. The only
 rewritten values are the temporary directory (``<TMP>``), the fake MAP_KEY (``<KEY>`` in request URLs) and the
-age in seconds of a lock file the scenario writes itself (``renewed <N> s ago``, wall-clock time).
+age in seconds of a lock file the scenario writes itself (``renewed <N> s ago``, ``(<N> s old)``;
+wall-clock time).
 No network: FIRMS is a scripted transport and the database is an in-memory recording sink.
 """
 
@@ -303,6 +304,7 @@ class Snapshot:
             text = text.replace(form, "<TMP>")
         # The only wall-clock value: the age of a lock file written by the scenario a moment earlier.
         text = re.sub(r"renewed \d+ s ago", "renewed <N> s ago", text)
+        text = re.sub(r"\(\d+ s old\)", "(<N> s old)", text)
         return text.replace(FAKE_KEY, "<KEY>")
 
     def run(
