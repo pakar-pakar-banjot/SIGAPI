@@ -1,0 +1,182 @@
+# REFACTOR_LOG — restrukturisasi `pipeline/`
+
+Pekerjaan **di luar WBS** atas permintaan langsung manusia (Lanang/R1, 2026-12-22, sesi Claude Code), yang
+menyebut `/pipeline` sebagai lingkup file. Branch `chore/p7-pipeline-refactor` dari `origin/main` (`acb16d8`),
+worktree `.claude/worktrees/chore-p7-pipeline-refactor`. Tidak di-push, tidak di-merge, tidak ada panggilan
+FIRMS sungguhan.
+
+> Jika konteks agen terpotong: baca file ini dari atas, lalu lanjutkan dari bagian **Progres** paling bawah.
+
+## Cara memverifikasi (dipakai di setiap langkah)
+
+| Cek | Perintah (dari root worktree) | Acuan awal |
+|---|---|---|
+| Test unit | `cd pipeline && DATA_DIR=D:/Kuliah/apiwowok/data uv run --locked pytest -q` | **767 passed, 47 skipped** (tanpa `DATA_DIR`: 763 passed, 51 skipped) |
+| Test integrasi Cassandra | `CASSANDRA_INTEGRATION=1 ... pytest -m integration` | **Tidak bisa dijalankan di mesin ini**: Docker daemon mati dan `cassandra-driver` tidak bisa di-import di Windows + Python 3.13 (lihat `sink.py`). Hanya CI yang menjalankannya. |
+| Snapshot output | `uv run --locked --project pipeline python pipeline/scripts/snapshot_outputs.py --data-dir D:/Kuliah/apiwowok/data --out <dir>` lalu `diff -r <acuan> <dir>` | Acuan: `C:\Users\angil\AppData\Local\Temp\claude\s\363473546423\scratchpad\snap-baseline` (dibuat dari kode `acb16d8` + skrip ini; bisa dibuat ulang dengan checkout commit skrip lalu menjalankannya). Dua kali jalan di kode yang sama = identik. |
+| Penentuan provinsi | `uv run --locked --project pipeline python pipeline/scripts/compare_coord_assign.py --data-dir D:/Kuliah/apiwowok/data` | `coordinates compared: 2555369`, INSIDE 2234753, OUTSIDE 320616, multi-polygon 101, **different province: 0; same province, different polygon count: 0**, exit 0, lookup 20,2 s |
+| Lint | `uvx ruff@0.17.6 check pipeline && uvx ruff@0.17.6 format --check pipeline` | versi ruff dari `.pre-commit-config.yaml` (`pre-commit` sendiri tidak terpasang di mesin ini) |
+
+**Isi snapshot** (`scripts/snapshot_outputs.py`, 38 langkah): `--help` semua perintah, argumen salah, error
+konfigurasi (termasuk MAP_KEY berspasi), backfill 16 unit (4 unit nyata dari raw zone Fase 1, 1 unit "kotor" yang
+memicu setiap reason code + duplikat + flag, unit SCHEMA/VERSION/SATELLITE_MISMATCH, HTTP 500 dengan retry habis,
+retry yang berhasil, body FIRMS berisi MAP_KEY), backfill ulang (checkpoint), `--force`, missing_data mati,
+lock segar/yatim, poll (lock dipegang, konten sama → NO_CHANGE, lock yatim, database mati, SP_END = hari ini,
+versi batas berubah), replay-poll, reconcile (dry-run, `--to` hari ini, konfirmasi), dan dq-report (stdout, file,
+`--last`, `--run-id`, error). Disimpan per langkah: exit code, stdout/stderr, log DEBUG+ setelah filter redaksi,
+request FIRMS, jeda retry, setiap panggilan writer (sink) berurutan, dan seluruh isi `DATA_DIR` kecuali CSV
+mentah. Skrip juga gagal bila MAP_KEY palsu muncul di luar URL request.
+
+**Nilai yang diabaikan saat membandingkan** (selalu berubah): path direktori sementara (`<TMP>`) dan umur file
+lock dalam detik yang ditulis skenario itu sendiri (`renewed <N> s ago`). Tidak ada nilai lain: jam, transport,
+sink, dan environment dibuat tetap. Perubahan nama logger akibat modul pindah dibahas di Tahap 1.
+
+## Tahap 0 — kondisi awal
+
+### Hasil awal
+- Test: 767 passed, 47 skipped dengan `DATA_DIR` (skip: 44 test integrasi Cassandra + 2 layer web yang tidak
+  di-commit + 1 lainnya). Tidak ada test yang gagal sejak awal.
+- `compare_coord_assign.py`: selisih 0 (angka di tabel atas).
+- Snapshot acuan dibuat; dua kali jalan identik.
+
+### Peta panggilan saat ini (`acb16d8`)
+
+```
+__main__ ─► modes/backfill.main  (parser argparse SEMUA perintah ada di sini)
+  ├─ dq-report ─► reports/dq_report.run_report_cli ─► generate_latest_report
+  │                 ├─ load_runs_with_stats (baca runs.jsonl, hitung baris rusak)
+  │                 ├─ build_dq_report ─► _read_rejected_rows ─► validate/rejected.RejectedStore.read
+  │                 ├─ render_batch_markdown / render_markdown
+  │                 └─ write_report ─► raw_zone.write_atomic
+  └─ load_config + RedactingFilter + SIGTERM ─► run_command
+       ├─ poll ─► modes/incremental.Poller.run ─► cycle ─► Versions.check, connect
+       │            └─ _poll_sources ─► RunContext(FirmsAdapter …) ─► _poll_source
+       │                 ├─ poll_window, lock_status
+       │                 ├─ run.process_file(fetch_poll, unchanged=PollerState.is_loaded)
+       │                 └─ runlog.RunLog.record ─► PollerState.succeeded/failed
+       ├─ reconcile ─► modes/reconcile.run_reconcile ─► validate_reconcile_range, plan_reconcile_units
+       │                 ├─ dry-run: log saja
+       │                 └─ BackfillLock + connect ─► missing_data.refresh ─► RunContext
+       │                      └─ reconcile_units ─► process_file (before_load hapus NRT) ─► RunLog.record
+       │                           └─ sink.seed_source_metadata(_source_metadata)
+       └─ backfill / replay-poll ─► date_range, boundaries, Versions, RawZone
+            └─ BackfillLock + connect ─► cleanup_tmp ─► (seed_source_metadata + missing_data.refresh | load_snapshot)
+                 ├─ backfill: plan_units ─► run_units ─► Checkpoint, process_file(fetch_unit), RunLog.record
+                 └─ replay: poll_replay_plan ─► replay_polls ─► process_file(_stored_poll), RunLog.record
+
+run.process_file (S2–S7 satu berkas, dipakai semua mode)
+  S2 dedup.check_request ─► fetch: sources/firms.FirmsAdapter.fetch_unit|fetch_poll
+        └─ _download ─► _wait_for_quota ─► current_transactions ─► transport (urllib) ; RawZone.store|verified
+  S3 FirmsAdapter.validate ─► validate/file.validate_file ─► parse_content
+  S4 transform.transform_file ─► validate/rows.validate_row ─► canonical_event.build_event ; RejectedStore.write
+  S5 dedup.dedup_file ;  S6 region.split_by_region ; cek akuntansi §7
+  S7 load.coverage_records ; ctx.before_load ; load.load_file ─► sink.upsert_* / recompute_aggregates
+S8 runlog.RunLog.record ─► append_jsonl + sink.record_run + upsert_source_status(source_status)
+```
+
+### Duplikasi dan code smell yang ditemukan
+
+| # | Temuan | Lokasi |
+|---|---|---|
+| D1 | CLI semua perintah (parser, `main`, dispatch `run_command`) bercampur dengan alur backfill dan replay | `modes/backfill.py` |
+| D2 | Marker konflik merge ter-commit di docstring (dari `4c71125`) | `modes/backfill.py:6-10` |
+| D3 | Catatan run = `dict` 28 kunci, dibangun di `new_run` lalu diubah di `process_file`, `Poller._poll_source` (2 jalur), `Poller._cannot_start` | `run.py`, `modes/incremental.py` |
+| D4 | `_load_boundaries` identik ×2 | `modes/backfill.py:400`, `modes/reconcile.py:194` |
+| D5 | `source_metadata` / `_source_metadata` badan identik ×2 (hanya docstring berbeda) | `modes/backfill.py:98`, `modes/reconcile.py:130` |
+| D6 | `FIRST_DATE` ×2; daftar satelit ×3 (`SATELLITES` di backfill & precedence, `POLL_SOURCES`) | backfill, reconcile, precedence, incremental |
+| D7 | Konstruksi `RunContext(FirmsAdapter(...), RejectedStore, ...)` ×3 dan "cleanup_tmp + log" ×3 | backfill, incremental, reconcile |
+| D8 | `redact(f"{type(exc).__name__}: {exc}")[:ERROR_DETAIL_MAX]` ×4 | run, incremental ×2, (firms versi `_SNIPPET`) |
+| D9 | Path `runs/runs.jsonl` dibangun di 3 tempat | runlog, incremental `_cannot_start`, dq_report |
+| D10 | `poll_files` dan `all_poll_files` mengurai nama file poll dengan kode yang hampir sama | `raw_zone.py` |
+| D11 | Sanitasi `consecutive_failures` (int ≥ 0, bukan bool) ×2 | `runlog.source_status`, `state.PollerState.failed` |
+| D12 | `normalize/times.py` berisi pembungkus murni `acq_datetime_utc`, `format_utc` (sisanya logika jendela tanggal yang nyata) | `normalize/times.py` |
+| D13 | Modul domain melakukan I/O atau mengimpor modul I/O: `validate/file.py` mengimpor `raw_zone`; `region.py` membaca file snapshot; `load.py` mencampur logika murni coverage dengan panggilan sink; `missing_data.py` mencampur parse dengan HTTP | beberapa |
+| D14 | Arah dependensi terbalik: `config` → `dedup.precedence` (domain); `missing_data` → `sources.firms` (konstanta + tipe transport); `sources/base` ↔ `validate/file` (diakali `TYPE_CHECKING`); `dedup/duplicates` → `transform` (`TYPE_CHECKING`) | beberapa |
+| D15 | `RunContext` objek bersama yang diubah per pemanggilan (`ctx.warnings = …`, `ctx.before_load = …`) | incremental, reconcile |
+| D16 | `Poller.cycle` memanggil `__enter__/__exit__` manual | `modes/incremental.py` |
+| D17 | `reports/dq_report.py` (898 baris) mencampur: baca file, logika rekonsiliasi, render Markdown, tulis file, argparse, stdout | `reports/dq_report.py` |
+| D18 | `HttpResponse`/`Transport`/`urllib_transport` didefinisikan di adapter FIRMS tapi dipakai juga oleh `missing_data` | `sources/firms.py` |
+| D19 | Baris log ringkasan run (`rows_read=… events_loaded=… outside=… rejected=…`) ×3 | backfill, reconcile, incremental |
+
+Bug di luar daftar (dicatat, **tidak** diperbaiki): lihat bagian "Bug yang ditemukan" di bawah.
+
+### Struktur folder baru (rencana)
+
+Pengelompokan menurut peran; arah dependensi `cli → flows → (domain, sources, storage) → models`.
+`domain` tidak mengimpor `flows`, `cli`, `sources`, atau `storage`.
+
+```
+sigapi_pipeline/
+├── __init__.py          paket + peta tahap S1–S8 → modul
+├── __main__.py          `python -m sigapi_pipeline` → cli.main
+├── cli.py               [CLI] parser, logging + redaksi, SIGTERM, exit code, dispatch ke flows
+├── config.py            [model] Config dari environment
+├── canonical_event.py   [kontrak] salinan kontrak 1.0.0 — TIDAK diubah, tidak dipindah
+├── models.py            [model] tipe lintas lapisan: FetchRequest, RawFile, RunRecord, SourceAdapter, …
+├── redact.py            [helper] Secret, Redactor, RedactingFilter
+├── flows/               [orkestrasi] satu file per perintah + jalur bersama satu berkas
+│   ├── process_file.py  S2–S7 satu berkas → catatan run (dulu run.py + load.load_file)
+│   ├── backfill.py      perintah backfill
+│   ├── replay.py        perintah replay-poll
+│   ├── poll.py          perintah poll (dulu modes/incremental.py)
+│   ├── reconcile.py     perintah reconcile
+│   └── dq_report.py     perintah dq-report
+├── domain/              [domain] aturan murni, tanpa I/O
+│   ├── planning.py      S1: unit backfill/reconcile, jendela poll, rentang tanggal, metadata sumber
+│   ├── validate/        S3/S4: file.py, rows.py, reasons.py
+│   ├── normalize/       times.py, attributes.py
+│   ├── transform.py     S4 satu berkas
+│   ├── dedup/           S5 + presedensi SP>NRT
+│   ├── region.py        S6: BoundaryIndex + split INSIDE/OUTSIDE
+│   ├── coverage.py      S7: catatan coverage per tanggal UTC
+│   └── dq_report.py     model laporan DQ, rekonsiliasi, render Markdown
+├── sources/             [I/O keluar] http.py (transport), firms.py, missing_data.py
+├── storage/             [I/O lokal + DB] files.py, raw_zone.py, rejected.py, boundaries.py, state.py,
+│                        runlog.py, sink.py
+├── reports/__main__.py  entry point lama `python -m sigapi_pipeline.reports` (dipertahankan)
+└── tools/web_boundaries.py  pembangun layer batas web (dipakai skrip saja)
+```
+
+### Tabel lokasi lama → baru (rencana; status akhir di bagian Progres)
+
+| Lama | Baru |
+|---|---|
+| `modes/backfill.py` (parser, `main`, `run_command` dispatch, `_stop`) | `cli.py` |
+| `modes/backfill.py` (`plan_units`, `date_range`, `source_metadata`, `FIRST_DATE`, `SATELLITES`) | `domain/planning.py` |
+| `modes/backfill.py` (`run_units`, `_is_done`, alur backfill) | `flows/backfill.py` |
+| `modes/backfill.py` (`poll_replay_plan`, `_stored_poll`, `replay_polls`) | `flows/replay.py` |
+| `modes/incremental.py` (`poll_window`) | `domain/planning.py` |
+| `modes/incremental.py` (`Poller`) | `flows/poll.py` |
+| `modes/reconcile.py` (`validate_reconcile_range`, `plan_reconcile_units`) | `domain/planning.py` |
+| `modes/reconcile.py` (sisanya) | `flows/reconcile.py` |
+| `modes/state.py` | `storage/state.py` |
+| `run.py` | `flows/process_file.py` |
+| `load.py` (`coverage_records`, `window_dates`) / (`load_file`) | `domain/coverage.py` / `flows/process_file.py` |
+| `transform.py`, `region.py` (lookup + split), `validate/`, `normalize/`, `dedup/` | `domain/…` |
+| `region.py` (`load_boundaries`, checksum, `snapshot_dir`, `BoundaryError`) | `storage/boundaries.py` |
+| `validate/rejected.py` (`RejectedRow` / `RejectedStore`) | `domain/validate/reasons.py` / `storage/rejected.py` |
+| `raw_zone.py`, `runlog.py`, `sink.py` | `storage/…` |
+| `raw_zone.write_atomic`, `runlog.append_jsonl/read_jsonl` | `storage/files.py` |
+| `sources/base.py` | `models.py` |
+| `sources/firms.py` (`HttpResponse`, `Transport`, `urllib_transport`, `TransportError`) | `sources/http.py` |
+| `missing_data.py` | `sources/missing_data.py` |
+| `reports/dq_report.py` (model + rekonsiliasi + render) / (baca file, tulis, argparse) | `domain/dq_report.py` / `flows/dq_report.py` |
+| `web_boundaries.py` | `tools/web_boundaries.py` |
+
+File di luar `pipeline/` yang wajib ikut berubah: `experiments/exp_a_partition/prepare_dataset.py` (hanya baris
+import ke modul pipeline yang pindah). Referensi dokumen di luar `pipeline/` ke path lama hanya ada di
+`docs/10-execution-plan/13-progress-tracker.md` (bukti historis A-P7-003) dan tidak diubah.
+
+## Keputusan yang diambil sendiri
+1. **Nama logger berubah** mengikuti nama modul baru (`logging.getLogger(__name__)`), jadi kolom `%(name)s` di
+   log ikut berubah. Tidak ada test yang bergantung pada nama logger. Saat membandingkan snapshot, nama logger
+   dinormalisasi lewat pemetaan lama → baru; isi pesan harus identik.
+2. **Referensi bernama modul di test** (`backfill.main(…)`, `region.load_boundaries(…)`) dianggap bagian dari
+   "path import" dan boleh diganti ke modul barunya. Asersi, input, dan data test tidak diubah.
+3. `canonical_event.py` tidak dipindah, supaya path salinan kontrak yang dirujuk dokumen tetap sama.
+
+## Bug yang ditemukan (tidak diperbaiki diam-diam)
+- B1 `modes/backfill.py:6-10`: marker konflik merge di docstring (diperbaiki karena diminta eksplisit, lihat Tahap 1).
+
+## Progres
+- [x] Tahap 0: baseline test, snapshot acuan, peta panggilan, rencana struktur (commit skrip snapshot + log ini).
