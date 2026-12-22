@@ -268,3 +268,12 @@ import ke modul pipeline yang pindah). Referensi dokumen di luar `pipeline/` ke 
   di titik yang sama, jadi urutan peringatan tidak berubah. `flows/dq_report.build_dq_report(run, data_dir, *,
   max_samples_per_reason=5)` tetap ada dengan tanda tangan yang sama (dipakai test dan `generate_latest_report`).
   Hasil: `domain/` tidak mengimpor `storage/` sama sekali. Bukti: 776 passed, 47 skipped; snapshot identik.
+- [x] Tahap 1 / langkah 7d (commit "domain imports no storage"): `domain/transform.py` mengimpor
+  `storage.rejected.RejectedStore` hanya untuk tipe parameter `rejected_store`. Diganti `Protocol` `RejectedWriter`
+  (cukup `.write(run_id, rows) -> Path | None`); tanda tangan dan perilaku `transform_file` sama, test tetap
+  memberi `RejectedStore`. Cek graf import (skrip `layers.py` di scratchpad, import tingkat modul): pelanggaran arah
+  lapisan 0, siklus 0. Yang tersisa adalah I/O memanggil I/O (`sources.firms` → `storage.raw_zone`,
+  `sources.missing_data` → `storage.files`), yang diizinkan karena keduanya lapisan I/O.
+- **Tahap 1 selesai.** Perbandingan akhir Tahap 1: 776 passed, 47 skipped (767 lama + 9 test baru); snapshot 38
+  skenario identik dengan baseline setelah pemetaan nama logger; `compare_coord_assign`: 2.555.369 koordinat,
+  INSIDE 2.234.753, OUTSIDE 320.616, multi-poligon 101, beda provinsi 0, beda jumlah poligon 0 (lookup 18,9 s).

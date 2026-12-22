@@ -6,17 +6,24 @@ order, before the dedup of S5) or the rejected store. A rejected row does not fa
 
 import logging
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from sigapi_pipeline import canonical_event as ce
 from sigapi_pipeline.domain.validate.file import ValidatedFile
 from sigapi_pipeline.domain.validate.reasons import ROW_REASONS, RejectedRow
 from sigapi_pipeline.domain.validate.rows import rejection_detail, validate_row
 from sigapi_pipeline.models import RegionLookup
-from sigapi_pipeline.storage.rejected import RejectedStore
 
 log = logging.getLogger(__name__)
+
+
+class RejectedWriter(Protocol):
+    """Where S4 files the rejected rows of a run (``storage.rejected.RejectedStore``)."""
+
+    def write(self, run_id: str, rows: Sequence[RejectedRow]) -> Path | None: ...
 
 
 @dataclass(frozen=True)
@@ -44,7 +51,7 @@ def transform_file(
     run_id: str,
     locate: RegionLookup,
     boundary_version: str,
-    rejected_store: RejectedStore,
+    rejected_store: RejectedWriter,
 ) -> TransformResult:
     """Runs S4 over one validated file and writes its rejected rows to the rejected store.
 
