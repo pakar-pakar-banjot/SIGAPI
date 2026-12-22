@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol
 
 if TYPE_CHECKING:  # validate/file.py imports this module, so the type is only named here
-    from sigapi_pipeline.validate.file import ValidatedFile
+    from sigapi_pipeline.domain.validate.file import ValidatedFile
 
 MAX_WINDOW_DAYS = 5  # FIRMS DAY_RANGE maximum; one unit and one poll window never exceed it
 

@@ -8,10 +8,10 @@ from collections import Counter
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime, timedelta
 
-from sigapi_pipeline import normalize
-from sigapi_pipeline.region import RegionSplit
-from sigapi_pipeline.sink import Sink
-from sigapi_pipeline.sources.base import FetchRequest
+from sigapi_pipeline.domain import normalize
+from sigapi_pipeline.domain.region import RegionSplit
+from sigapi_pipeline.models import FetchRequest
+from sigapi_pipeline.storage.sink import Sink
 
 # `reason_code` of an INCOMPLETE_DAY row: why the date is incomplete.
 LISTED_MISSING = "MISSING_DATA_LISTED"

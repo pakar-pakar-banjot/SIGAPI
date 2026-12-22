@@ -9,9 +9,9 @@ STAGES = {
     "S1": "sigapi_pipeline.sources.firms",  # plan requests
     "S2": "sigapi_pipeline.sources.firms",  # fetch into raw zone (raw_zone.py writes files + manifest)
     "S3": "sigapi_pipeline.sources.firms",  # validate file (header, version, satellite)
-    "S4": "sigapi_pipeline.transform",  # row -> canonical event or rejection
-    "S5": "sigapi_pipeline.dedup",  # one event per detection_id
-    "S6": "sigapi_pipeline.region",  # INSIDE / OUTSIDE
-    "S7": "sigapi_pipeline.load",  # R2 writer calls
-    "S8": "sigapi_pipeline.runlog",  # run log + checkpoint
+    "S4": "sigapi_pipeline.domain.transform",  # row -> canonical event or rejection
+    "S5": "sigapi_pipeline.domain.dedup",  # one event per detection_id
+    "S6": "sigapi_pipeline.domain.region",  # INSIDE / OUTSIDE
+    "S7": "sigapi_pipeline.domain.coverage",  # R2 writer calls
+    "S8": "sigapi_pipeline.storage.runlog",  # run log + checkpoint
 }

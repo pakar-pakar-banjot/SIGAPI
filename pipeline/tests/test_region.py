@@ -17,13 +17,13 @@ from pathlib import Path
 
 import pytest
 from sigapi_pipeline import canonical_event as ce
-from sigapi_pipeline import region
 from sigapi_pipeline.config import ConfigError
-from sigapi_pipeline.region import BoundaryError, load_boundaries, split_by_region
-from sigapi_pipeline.sources.base import FetchRequest, RawFile
+from sigapi_pipeline.domain import region
+from sigapi_pipeline.domain.region import BoundaryError, load_boundaries, split_by_region
+from sigapi_pipeline.domain.transform import transform_file
+from sigapi_pipeline.domain.validate import SP_HEADER, RejectedStore, ValidatedFile, parse_content
+from sigapi_pipeline.models import FetchRequest, RawFile
 from sigapi_pipeline.sources.firms import BBOX_BOUNDS
-from sigapi_pipeline.transform import transform_file
-from sigapi_pipeline.validate import SP_HEADER, RejectedStore, ValidatedFile, parse_content
 
 FIX = Path(__file__).parent / "fixtures"
 REPO = Path(__file__).resolve().parents[2]

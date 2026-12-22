@@ -18,10 +18,10 @@ from pathlib import Path
 from typing import Any
 
 from sigapi_pipeline.config import DEFAULT_DATA_DIR
-from sigapi_pipeline.raw_zone import write_atomic
-from sigapi_pipeline.runlog import RUNS_DIR
-from sigapi_pipeline.validate.reasons import FILE_REASONS, ROW_REASONS
-from sigapi_pipeline.validate.rejected import RejectedRow, RejectedStore
+from sigapi_pipeline.domain.validate.reasons import FILE_REASONS, ROW_REASONS
+from sigapi_pipeline.storage.raw_zone import write_atomic
+from sigapi_pipeline.storage.rejected import RejectedRow, RejectedStore
+from sigapi_pipeline.storage.runlog import RUNS_DIR
 
 REPORTS_DIR = "reports"
 DEFAULT_MAX_SAMPLES = 5

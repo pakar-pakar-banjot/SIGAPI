@@ -2,7 +2,7 @@
 
     python -m sigapi_pipeline poll [--once]
 
-One cycle gives one run per satellite, through the same S2-S8 path as backfill (:mod:`sigapi_pipeline.run`).
+One cycle gives one run per satellite, through the same S2-S8 path as backfill (:mod:`sigapi_pipeline.flows.process_file`).
 The watermark of a source (``state/incremental.json``) moves only after a run that succeeded and reached the
 database, so a failed or skipped cycle is covered by the window of a later one.
 """
@@ -14,18 +14,19 @@ from contextlib import AbstractContextManager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from sigapi_pipeline import missing_data, normalize
 from sigapi_pipeline.config import Config, ConfigError
-from sigapi_pipeline.modes.state import STALE_LOCK, PollerState, Versions, lock_status
-from sigapi_pipeline.raw_zone import RawZone
+from sigapi_pipeline.domain import normalize
+from sigapi_pipeline.domain.validate import RejectedStore
+from sigapi_pipeline.domain.validate.rows import RegionLookup
+from sigapi_pipeline.flows.process_file import RunContext, new_run, process_file
+from sigapi_pipeline.models import ERROR_DETAIL_MAX, MAX_WINDOW_DAYS, FetchRequest
 from sigapi_pipeline.redact import Redactor
-from sigapi_pipeline.run import RunContext, new_run, process_file
-from sigapi_pipeline.runlog import RUNS_DIR, RunLog, append_jsonl
-from sigapi_pipeline.sink import Sink
-from sigapi_pipeline.sources.base import ERROR_DETAIL_MAX, MAX_WINDOW_DAYS, FetchRequest
+from sigapi_pipeline.sources import missing_data
 from sigapi_pipeline.sources.firms import FirmsAdapter, Transport
-from sigapi_pipeline.validate import RejectedStore
-from sigapi_pipeline.validate.rows import RegionLookup
+from sigapi_pipeline.storage.raw_zone import RawZone
+from sigapi_pipeline.storage.runlog import RUNS_DIR, RunLog, append_jsonl
+from sigapi_pipeline.storage.sink import Sink
+from sigapi_pipeline.storage.state import STALE_LOCK, PollerState, Versions, lock_status
 
 # Only NRT is polled; the two satellites run one after the other (§5).
 POLL_SOURCES = (("N20", "VIIRS_NOAA20_NRT"), ("N21", "VIIRS_NOAA21_NRT"))

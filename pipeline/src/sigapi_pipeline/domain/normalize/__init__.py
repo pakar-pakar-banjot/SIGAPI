@@ -8,13 +8,13 @@ S4 builds every event with ``canonical_event.build_event``; these functions call
 computed here always equals the field of the event.
 """
 
-from sigapi_pipeline.normalize.attributes import (
+from sigapi_pipeline.domain.normalize.attributes import (
     PROCESSING_LEVELS,
     SourceProduct,
     confidence_class,
     source_product,
 )
-from sigapi_pipeline.normalize.times import (
+from sigapi_pipeline.domain.normalize.times import (
     ZONES,
     acq_datetime_utc,
     format_utc,

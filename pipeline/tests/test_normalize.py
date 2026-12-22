@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from sigapi_pipeline import canonical_event as ce
 from sigapi_pipeline.canonical_event import RowRejected
-from sigapi_pipeline.normalize import (
+from sigapi_pipeline.domain.normalize import (
     PROCESSING_LEVELS,
     ZONES,
     SourceProduct,
@@ -30,10 +30,10 @@ from sigapi_pipeline.normalize import (
     utc_window,
     zone_of,
 )
-from sigapi_pipeline.region import BOUNDARY_VERSION
-from sigapi_pipeline.sources.base import FetchRequest
+from sigapi_pipeline.domain.region import BOUNDARY_VERSION
+from sigapi_pipeline.domain.validate import HEADERS, SourceRow, validate_row
+from sigapi_pipeline.models import FetchRequest
 from sigapi_pipeline.sources.firms import BBOX_BOUNDS
-from sigapi_pipeline.validate import HEADERS, SourceRow, validate_row
 
 GOLDEN = [
     json.loads(line)

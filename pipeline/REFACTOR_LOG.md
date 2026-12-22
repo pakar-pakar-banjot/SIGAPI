@@ -180,3 +180,9 @@ import ke modul pipeline yang pindah). Referensi dokumen di luar `pipeline/` ke 
 
 ## Progres
 - [x] Tahap 0: baseline test, snapshot acuan, peta panggilan, rencana struktur (commit skrip snapshot + log ini).
+- [x] Tahap 1 / langkah 1 (commit "move modules"): `git mv` semua modul ke `flows/`, `domain/`, `storage/`,
+  `sources/`, `tools/`, `models.py`; hanya path import yang berubah (src, tests, scripts, dan
+  `experiments/exp_a_partition/prepare_dataset.py`). Penyesuaian di test: `load` → `coverage` (nama modul baru,
+  termasuk parameter `(coverage, "coverage_records", …)` di test_idempotency), filter logger di test_transform
+  `"sigapi_pipeline.transform"` → `"sigapi_pipeline.domain.transform"` (path modul). Bukti: 767 passed, 47 skipped;
+  snapshot identik setelah pemetaan nama logger (8 logger berganti nama, isi pesan sama).

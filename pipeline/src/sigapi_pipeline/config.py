@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from sigapi_pipeline.dedup.precedence import DEFAULT_SP_END
+from sigapi_pipeline.domain.dedup.precedence import DEFAULT_SP_END
 from sigapi_pipeline.redact import Secret
 
 DEFAULT_DATA_DIR = "data"

@@ -12,15 +12,16 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from sigapi_pipeline import load, missing_data, region
 from sigapi_pipeline.config import ConfigError, load_config
-from sigapi_pipeline.modes import backfill
-from sigapi_pipeline.modes.state import BackfillLock, LockHeld, state_dir
-from sigapi_pipeline.raw_zone import RawZone
-from sigapi_pipeline.runlog import read_jsonl, source_status
-from sigapi_pipeline.sources.base import FetchRequest
+from sigapi_pipeline.domain import coverage, region
+from sigapi_pipeline.domain.validate import NRT_HEADER, SP_HEADER
+from sigapi_pipeline.flows import backfill
+from sigapi_pipeline.models import FetchRequest
+from sigapi_pipeline.sources import missing_data
 from sigapi_pipeline.sources.firms import HttpResponse
-from sigapi_pipeline.validate import NRT_HEADER, SP_HEADER
+from sigapi_pipeline.storage.raw_zone import RawZone
+from sigapi_pipeline.storage.runlog import read_jsonl, source_status
+from sigapi_pipeline.storage.state import BackfillLock, LockHeld, state_dir
 
 NOW = datetime(2026, 12, 10, 8, 0, 0, tzinfo=UTC)
 SP_END = {"N20": date(2026, 7, 31), "N21": date(2026, 7, 31)}
@@ -314,7 +315,7 @@ def test_source_status_is_degraded_after_three_failures():
 
 
 def test_coverage_status_per_date():
-    records = load.coverage_records(
+    records = coverage.coverage_records(
         FetchRequest("VIIRS_NOAA20_NRT", date(2026, 12, 7), 4),
         "N20",
         [{"source_acq_date_utc": "2026-12-08"}],

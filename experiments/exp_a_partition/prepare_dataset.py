@@ -77,11 +77,11 @@ def extract_dataset(
     bbox_text: str = DEFAULT_BBOX,
 ) -> dict[str, Any]:
     """Extract canonical INSIDE events for Kalimantan Tengah 2026-10 and Jambi 2024-02."""
-    from sigapi_pipeline import dedup, region, transform
-    from sigapi_pipeline.raw_zone import count_data_rows, sha256_hex
-    from sigapi_pipeline.sources.base import FetchRequest, RawFile
-    from sigapi_pipeline.validate import RejectedStore
-    from sigapi_pipeline.validate.file import Bbox, validate_file
+    from sigapi_pipeline.domain import dedup, region, transform
+    from sigapi_pipeline.domain.validate import RejectedStore
+    from sigapi_pipeline.domain.validate.file import Bbox, validate_file
+    from sigapi_pipeline.models import FetchRequest, RawFile
+    from sigapi_pipeline.storage.raw_zone import count_data_rows, sha256_hex
 
     boundaries = region.load_boundaries(data_dir)
     bbox = Bbox.parse(bbox_text)

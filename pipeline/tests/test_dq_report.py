@@ -6,9 +6,9 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
-from sigapi_pipeline.modes.backfill import main as pipeline_main
-from sigapi_pipeline.raw_zone import RawZone
-from sigapi_pipeline.reports import (
+from sigapi_pipeline.domain.validate import RejectedRow, RejectedStore
+from sigapi_pipeline.flows.backfill import main as pipeline_main
+from sigapi_pipeline.flows.dq_report import (
     ReportError,
     build_dq_report,
     default_report_path,
@@ -17,12 +17,12 @@ from sigapi_pipeline.reports import (
     render_markdown,
     select_run,
 )
-from sigapi_pipeline.reports.dq_report import main as reports_main
-from sigapi_pipeline.run import RunContext, process_file
-from sigapi_pipeline.runlog import RunLog, append_jsonl
-from sigapi_pipeline.sources.base import FetchRequest, RawFile
+from sigapi_pipeline.flows.dq_report import main as reports_main
+from sigapi_pipeline.flows.process_file import RunContext, process_file
+from sigapi_pipeline.models import FetchRequest, RawFile
 from sigapi_pipeline.sources.firms import FirmsAdapter
-from sigapi_pipeline.validate import RejectedRow, RejectedStore
+from sigapi_pipeline.storage.raw_zone import RawZone
+from sigapi_pipeline.storage.runlog import RunLog, append_jsonl
 
 
 def _make_run(

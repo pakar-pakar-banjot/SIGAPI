@@ -8,7 +8,7 @@
 DQ-08 (duplicates) belongs to S5 and DQ-12 (incomplete days) to the coverage of S7; they are not row rules.
 """
 
-from sigapi_pipeline.validate.file import (
+from sigapi_pipeline.domain.validate.file import (
     HEADERS,
     NRT_HEADER,
     SP_HEADER,
@@ -20,9 +20,9 @@ from sigapi_pipeline.validate.file import (
     split_lines,
     validate_file,
 )
-from sigapi_pipeline.validate.reasons import FILE_REASONS, ROW_REASONS
-from sigapi_pipeline.validate.rejected import RejectedRow, RejectedStore
-from sigapi_pipeline.validate.rows import RegionLookup, rejection_detail, validate_row
+from sigapi_pipeline.domain.validate.reasons import FILE_REASONS, ROW_REASONS
+from sigapi_pipeline.domain.validate.rows import RegionLookup, rejection_detail, validate_row
+from sigapi_pipeline.storage.rejected import RejectedRow, RejectedStore
 
 __all__ = [
     "FILE_REASONS",

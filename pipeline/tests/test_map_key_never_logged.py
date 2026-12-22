@@ -10,7 +10,7 @@ import logging
 from datetime import date
 
 import pytest
-from sigapi_pipeline.sources.base import FetchError, FetchRequest
+from sigapi_pipeline.models import FetchError, FetchRequest
 from sigapi_pipeline.sources.firms import HttpResponse, TransportError
 
 UNIT = FetchRequest("VIIRS_NOAA21_SP", date(2023, 3, 1), 5)

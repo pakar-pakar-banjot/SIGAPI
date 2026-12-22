@@ -6,10 +6,7 @@ from pathlib import Path
 
 import pytest
 from sigapi_pipeline.canonical_event import SOURCES
-from sigapi_pipeline.raw_zone import RawZoneError, count_data_rows
-from sigapi_pipeline.sources.base import ERROR_DETAIL_MAX, FetchRequest, SourceAdapter
-from sigapi_pipeline.sources.firms import BBOX, BBOX_BOUNDS
-from sigapi_pipeline.validate import (
+from sigapi_pipeline.domain.validate import (
     HEADERS,
     NRT_HEADER,
     SP_HEADER,
@@ -18,6 +15,9 @@ from sigapi_pipeline.validate import (
     parse_content,
     split_lines,
 )
+from sigapi_pipeline.models import ERROR_DETAIL_MAX, FetchRequest, SourceAdapter
+from sigapi_pipeline.sources.firms import BBOX, BBOX_BOUNDS
+from sigapi_pipeline.storage.raw_zone import RawZoneError, count_data_rows
 
 FIXTURES = Path(__file__).parent / "fixtures" / "firms"
 FIXTURE_FILES = sorted(p.relative_to(FIXTURES).as_posix() for p in FIXTURES.rglob("*.csv"))

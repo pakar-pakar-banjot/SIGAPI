@@ -40,9 +40,9 @@ from uuid import UUID
 from cassandra.cluster import Cluster, Session
 from cassandra.util import Date as CassandraDate
 from cassandra.util import OrderedMapSerializedKey, SortedSet
-from sigapi_pipeline import region
-from sigapi_pipeline.modes.backfill import main as cli_main
-from sigapi_pipeline.raw_zone import RawZone, sha256_hex
+from sigapi_pipeline.domain import region
+from sigapi_pipeline.flows.backfill import main as cli_main
+from sigapi_pipeline.storage.raw_zone import RawZone, sha256_hex
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MIGRATION_FILE = REPO_ROOT / "db" / "migrations" / "0001_schema_v1.cql"

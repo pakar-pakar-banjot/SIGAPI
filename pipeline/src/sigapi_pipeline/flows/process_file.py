@@ -10,15 +10,15 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from importlib.metadata import version
 
-from sigapi_pipeline import dedup, load, normalize, region, transform
 from sigapi_pipeline.canonical_event import SOURCES
-from sigapi_pipeline.raw_zone import RawZoneError
+from sigapi_pipeline.domain import coverage, dedup, normalize, region, transform
+from sigapi_pipeline.domain.validate import FileRejected, RejectedStore
+from sigapi_pipeline.domain.validate.rows import RegionLookup
+from sigapi_pipeline.models import ERROR_DETAIL_MAX, FetchError, FetchRequest, RawFile
 from sigapi_pipeline.redact import Redactor
-from sigapi_pipeline.sink import Sink
-from sigapi_pipeline.sources.base import ERROR_DETAIL_MAX, FetchError, FetchRequest, RawFile
 from sigapi_pipeline.sources.firms import FirmsAdapter
-from sigapi_pipeline.validate import FileRejected, RejectedStore
-from sigapi_pipeline.validate.rows import RegionLookup
+from sigapi_pipeline.storage.raw_zone import RawZoneError
+from sigapi_pipeline.storage.sink import Sink
 
 PIPELINE_VERSION = version("sigapi-pipeline")
 MODE_LETTER = {"backfill": "b", "incremental": "i"}
@@ -170,7 +170,7 @@ def process_file(
             run["events_loaded"] = 0  # nothing of this file is loaded
             raise AccountingError(f"{raw.source_file}: {counts}")
         stage = "S7"
-        coverage = load.coverage_records(
+        coverage_rows = coverage.coverage_records(
             request,
             satellite,
             unique.events,
@@ -179,7 +179,7 @@ def process_file(
             recorded_at=started,
         )
         ctx.before_load()
-        load.load_file(ctx.sink, request, satellite, split, coverage)
+        coverage.load_file(ctx.sink, request, satellite, split, coverage_rows)
         run["status"] = "SUCCESS"
     except Exception as exc:  # one failed file must not stop the other files of the command
         run.update(

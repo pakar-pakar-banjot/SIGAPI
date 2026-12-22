@@ -37,7 +37,7 @@ from pathlib import Path
 try:  # the CLI moves during the refactor; the call itself does not change
     from sigapi_pipeline.cli import main
 except ImportError:
-    from sigapi_pipeline.modes.backfill import main
+    from sigapi_pipeline.flows.backfill import main
 from sigapi_pipeline.sources.firms import HttpResponse
 
 FAKE_KEY = "".join(format(i % 16, "x") for i in range(32))  # same shape as a real MAP_KEY, not one

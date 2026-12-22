@@ -46,23 +46,23 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
-import sigapi_pipeline.dedup as dedup
-import sigapi_pipeline.region as region
-import sigapi_pipeline.transform as transform
+import sigapi_pipeline.domain.dedup as dedup
+import sigapi_pipeline.domain.region as region
+import sigapi_pipeline.domain.transform as transform
 from sigapi_pipeline import canonical_event as ce
-from sigapi_pipeline import load
 from sigapi_pipeline.config import load_config
-from sigapi_pipeline.modes.backfill import run_units
-from sigapi_pipeline.modes.incremental import Poller
-from sigapi_pipeline.modes.state import Checkpoint, state_dir
-from sigapi_pipeline.raw_zone import RawZone, sha256_hex
-from sigapi_pipeline.run import RunContext
-from sigapi_pipeline.runlog import RunLog, read_jsonl
-from sigapi_pipeline.sink import connect_cassandra
-from sigapi_pipeline.sources.base import FetchRequest
+from sigapi_pipeline.domain import coverage
+from sigapi_pipeline.domain.validate import SP_HEADER, RejectedStore
+from sigapi_pipeline.domain.validate.rows import RegionLookup
+from sigapi_pipeline.flows.backfill import run_units
+from sigapi_pipeline.flows.poll import Poller
+from sigapi_pipeline.flows.process_file import RunContext
+from sigapi_pipeline.models import FetchRequest
 from sigapi_pipeline.sources.firms import FirmsAdapter, HttpResponse
-from sigapi_pipeline.validate import SP_HEADER, RejectedStore
-from sigapi_pipeline.validate.rows import RegionLookup
+from sigapi_pipeline.storage.raw_zone import RawZone, sha256_hex
+from sigapi_pipeline.storage.runlog import RunLog, read_jsonl
+from sigapi_pipeline.storage.sink import connect_cassandra
+from sigapi_pipeline.storage.state import Checkpoint, state_dir
 
 FIX = Path(__file__).parent / "fixtures"
 REPO = Path(__file__).resolve().parents[2]
@@ -844,7 +844,7 @@ def _every_date_open(records):
         # S6 loses the vegetation filter: only the OUTSIDE values change.
         (region, "split_by_region", _veg_from_every_type, ["OUTSIDE"]),
         # S7 marks a date differently: only the coverage sees it.
-        (load, "coverage_records", _every_date_open, ["I-4"]),
+        (coverage, "coverage_records", _every_date_open, ["I-4"]),
     ],
     ids=["S5-drops-an-event", "S4-content-drift", "S6-veg-filter-lost", "S7-coverage-drift"],
 )
@@ -968,8 +968,8 @@ def test_real_raw_zone_units_are_idempotent(tmp_path, new_memory_sink):
 KILLED_PROCESS = """
 import json, os, sys
 from sigapi_db import AggregateBuilder
-from sigapi_pipeline import region
-from sigapi_pipeline.modes.backfill import main
+from sigapi_pipeline.domain import region
+from sigapi_pipeline.flows.backfill import main
 
 table = {(a, b): tuple(v) if v else None for a, b, v in json.load(open(sys.argv[1]))}
 if sys.argv[2] != "0":

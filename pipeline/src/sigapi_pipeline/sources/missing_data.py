@@ -11,13 +11,13 @@ import re
 from datetime import date
 from pathlib import Path
 
-from sigapi_pipeline.raw_zone import write_atomic
 from sigapi_pipeline.sources.firms import (
     BASE_URL,
     STATUS_TIMEOUT_SECONDS,
     Transport,
     TransportError,
 )
+from sigapi_pipeline.storage.raw_zone import write_atomic
 
 URL = f"{BASE_URL}/api/missing_data/?action=fetch_data"
 STALE = "MISSING_DATA_STALE"

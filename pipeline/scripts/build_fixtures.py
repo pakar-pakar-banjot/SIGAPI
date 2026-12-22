@@ -5,7 +5,7 @@ Usage, from the repo root (data/ lives in the main checkout):
 
 Rows: the 26 real rows chosen for the A-P3-001 samples (docs/03-specs/data/samples/canonical-events.sample.cases.csv),
 copied byte for byte with their file's header. No row is edited (R1 decision 2026-12-01: real rows only).
-Province: the pipeline's own lookup (sigapi_pipeline.region, A-P5-004) against the full BIG snapshot
+Province: the pipeline's own lookup (sigapi_pipeline.domain.region, A-P5-004) against the full BIG snapshot
 (checksum verified). Only the result (code, name, hit count) is written; no geometry is committed.
 Cross-checks: each raw file's SHA-256 equals the manifest, and every golden event's content fields equal the
 approved A-P3-001 sample event with the same detection_id.
@@ -25,7 +25,7 @@ import shutil
 import sys
 
 from sigapi_pipeline import canonical_event as ce
-from sigapi_pipeline.region import BOUNDARY_VERSION, BoundaryError, load_boundaries
+from sigapi_pipeline.domain.region import BOUNDARY_VERSION, BoundaryError, load_boundaries
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 FIX = REPO / "pipeline" / "tests" / "fixtures"

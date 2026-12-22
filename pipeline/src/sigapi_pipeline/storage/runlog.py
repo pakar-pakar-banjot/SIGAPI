@@ -9,7 +9,7 @@ import logging
 import os
 from pathlib import Path
 
-from sigapi_pipeline.sink import Sink
+from sigapi_pipeline.storage.sink import Sink
 
 RUNS_DIR = "runs"
 DEGRADED_AFTER = 3  # consecutive failed runs (NFR-18)

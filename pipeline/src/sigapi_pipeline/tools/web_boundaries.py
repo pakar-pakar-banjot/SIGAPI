@@ -6,7 +6,7 @@ slivers, and a real polygon union needs a geometry library the pipeline does not
 province layer with the standard library only, in three steps:
 
 1. **Raster.** Every cell of a regular lon/lat grid gets the province of its centre, with the same even-odd rule
-   and the same tie-break as :meth:`sigapi_pipeline.region.BoundaryIndex.locate` (the first polygon in BIG
+   and the same tie-break as :meth:`sigapi_pipeline.domain.region.BoundaryIndex.locate` (the first polygon in BIG
    order wins). The grid has no gaps and no overlaps by construction.
 2. **Arcs.** The borders between cells of different labels (a province or the sea) are cut into arcs at the
    grid vertices where three or more labels meet. Each arc lies between exactly two labels.

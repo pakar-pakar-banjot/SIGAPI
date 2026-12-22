@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 from sigapi_pipeline import canonical_event as ce
 
 if TYPE_CHECKING:
-    from sigapi_pipeline.transform import TransformResult
+    from sigapi_pipeline.domain.transform import TransformResult
 
 log = logging.getLogger(__name__)
 

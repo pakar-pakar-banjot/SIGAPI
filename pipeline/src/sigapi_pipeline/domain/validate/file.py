@@ -10,9 +10,9 @@ from dataclasses import dataclass
 from typing import Self
 
 from sigapi_pipeline.canonical_event import SOURCES
-from sigapi_pipeline.raw_zone import RawZoneError, sha256_hex
-from sigapi_pipeline.sources.base import ERROR_DETAIL_MAX, RawFile
-from sigapi_pipeline.validate.reasons import FILE_REASONS
+from sigapi_pipeline.domain.validate.reasons import FILE_REASONS
+from sigapi_pipeline.models import ERROR_DETAIL_MAX, RawFile
+from sigapi_pipeline.storage.raw_zone import RawZoneError, sha256_hex
 
 # Registered headers (01-dataset/02-data-dictionary, DQ-01). NRT has no `type` column (OQ-12).
 NRT_HEADER = (

@@ -1,5 +1,5 @@
 import sys
 
-from sigapi_pipeline.modes.backfill import main
+from sigapi_pipeline.flows.backfill import main
 
 sys.exit(main())

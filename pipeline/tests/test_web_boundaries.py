@@ -13,9 +13,9 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
-from sigapi_pipeline import web_boundaries as wb
 from sigapi_pipeline.canonical_event import PROVINCE_NAME
-from sigapi_pipeline.region import BOUNDARY_VERSION, BoundaryIndex
+from sigapi_pipeline.domain.region import BOUNDARY_VERSION, BoundaryIndex
+from sigapi_pipeline.tools import web_boundaries as wb
 
 REPO = Path(__file__).resolve().parents[2]
 LAYER = REPO / "pipeline" / "resources" / "boundaries" / "provinces-simplified.geojson"

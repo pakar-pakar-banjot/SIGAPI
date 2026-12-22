@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 from sigapi_pipeline import canonical_event as ce
-from sigapi_pipeline.dedup import (
+from sigapi_pipeline.domain.dedup import (
     DEFAULT_SP_END,
     PrecedenceError,
     Segment,
@@ -26,11 +26,11 @@ from sigapi_pipeline.dedup import (
     segments,
     source_id_for,
 )
-from sigapi_pipeline.region import BOUNDARY_VERSION
-from sigapi_pipeline.sources.base import FetchRequest, RawFile
+from sigapi_pipeline.domain.region import BOUNDARY_VERSION
+from sigapi_pipeline.domain.transform import transform_file
+from sigapi_pipeline.domain.validate import SP_HEADER, RejectedStore, ValidatedFile, parse_content
+from sigapi_pipeline.models import FetchRequest, RawFile
 from sigapi_pipeline.sources.firms import BBOX_BOUNDS
-from sigapi_pipeline.transform import transform_file
-from sigapi_pipeline.validate import SP_HEADER, RejectedStore, ValidatedFile, parse_content
 
 FIX = Path(__file__).parent / "fixtures"
 SHUFFLES = 50

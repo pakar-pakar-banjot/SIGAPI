@@ -1,5 +1,5 @@
 import sys
 
-from sigapi_pipeline.reports.dq_report import main
+from sigapi_pipeline.flows.dq_report import main
 
 sys.exit(main())

@@ -11,10 +11,9 @@ from pathlib import Path
 
 import pytest
 from sigapi_pipeline.config import ConfigError
-from sigapi_pipeline.raw_zone import RawZoneError
+from sigapi_pipeline.models import FetchError, FetchRequest, SourceAdapter
 from sigapi_pipeline.redact import Secret
 from sigapi_pipeline.sources import firms as firms_module
-from sigapi_pipeline.sources.base import FetchError, FetchRequest, SourceAdapter
 from sigapi_pipeline.sources.firms import (
     BACKFILL_RETRY,
     POLL_RETRY,
@@ -24,6 +23,7 @@ from sigapi_pipeline.sources.firms import (
     TransportError,
     urllib_transport,
 )
+from sigapi_pipeline.storage.raw_zone import RawZoneError
 
 SP_UNIT = FetchRequest("VIIRS_NOAA20_SP", date(2023, 1, 1), 5)
 SP_FIXTURE = "VIIRS_NOAA20_SP/2023-01-01_5d.csv"

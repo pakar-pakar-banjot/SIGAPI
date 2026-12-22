@@ -8,11 +8,9 @@ from pathlib import Path
 
 import pytest
 from sigapi_pipeline import canonical_event as ce
-from sigapi_pipeline.region import BOUNDARY_VERSION
-from sigapi_pipeline.sources.base import FetchRequest, RawFile
-from sigapi_pipeline.sources.firms import BBOX_BOUNDS
-from sigapi_pipeline.transform import transform_file
-from sigapi_pipeline.validate import (
+from sigapi_pipeline.domain.region import BOUNDARY_VERSION
+from sigapi_pipeline.domain.transform import transform_file
+from sigapi_pipeline.domain.validate import (
     ROW_REASONS,
     SP_HEADER,
     RejectedStore,
@@ -21,6 +19,8 @@ from sigapi_pipeline.validate import (
     parse_content,
     split_lines,
 )
+from sigapi_pipeline.models import FetchRequest, RawFile
+from sigapi_pipeline.sources.firms import BBOX_BOUNDS
 
 FIX = Path(__file__).parent / "fixtures"
 FIXTURE_RUN_ID = "fixture-A-P4-001"
@@ -278,7 +278,9 @@ def test_a_file_that_skipped_s3_fails_the_run_instead_of_filling_the_store(tmp_p
 def test_s4_logs_counts_only(run, caplog):
     with caplog.at_level(logging.DEBUG):
         run(body(GOOD, BAD_FRP))
-    messages = [r.getMessage() for r in caplog.records if r.name == "sigapi_pipeline.transform"]
+    messages = [
+        r.getMessage() for r in caplog.records if r.name == "sigapi_pipeline.domain.transform"
+    ]
     assert messages == [
         "S4 VIIRS_NOAA20_SP/2023-01-01_5d.csv: rows_read=2 events=1 rejected=1 {'NON_NUMERIC': 1}"
     ]

@@ -5,8 +5,8 @@ Usage, from the repo root (DATA_DIR = the local data/ folder that holds the snap
         --data-dir <DATA_DIR>
 
 Input: the approved BIG snapshot DATA_DIR/boundaries/big_kabkota_2026_06_off0.001/*.geojson; the run stops
-unless its SHA-256 is the one in sigapi_pipeline.region (the same check as the ETL, 03-etl-spec S1).
-Method and limits: sigapi_pipeline.web_boundaries and pipeline/resources/boundaries/README.md.
+unless its SHA-256 is the one in sigapi_pipeline.domain.region (the same check as the ETL, 03-etl-spec S1).
+Method and limits: sigapi_pipeline.tools.web_boundaries and pipeline/resources/boundaries/README.md.
 Deterministic: the same snapshot and parameters give identical bytes. Prints the check report at the end.
 """
 
@@ -19,8 +19,8 @@ import pathlib
 import sys
 import time
 
-from sigapi_pipeline import web_boundaries as wb
-from sigapi_pipeline.region import BOUNDARY_SHA256, BOUNDARY_VERSION, snapshot_dir
+from sigapi_pipeline.domain.region import BOUNDARY_SHA256, BOUNDARY_VERSION, snapshot_dir
+from sigapi_pipeline.tools import web_boundaries as wb
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 OUT = REPO / "pipeline" / "resources" / "boundaries" / "provinces-simplified.geojson"

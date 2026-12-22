@@ -14,8 +14,8 @@ from collections.abc import Callable
 
 from sigapi_pipeline import canonical_event as ce
 from sigapi_pipeline.canonical_event import RowRejected
-from sigapi_pipeline.sources.base import FetchRequest
-from sigapi_pipeline.validate.file import HEADERS, Bbox, SourceRow
+from sigapi_pipeline.domain.validate.file import HEADERS, Bbox, SourceRow
+from sigapi_pipeline.models import FetchRequest
 
 # (latitude, longitude) -> (province_code, province_name, n_polygon_hits), or None when the point is in no
 # province polygon (DQ-07: the event is kept with region_status OUTSIDE). Implemented by S6 (region.py).

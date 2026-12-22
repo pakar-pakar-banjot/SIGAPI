@@ -12,14 +12,14 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sigapi_pipeline.config import ConfigError, load_config
-from sigapi_pipeline.modes import backfill
-from sigapi_pipeline.modes.incremental import Poller, poll_window
-from sigapi_pipeline.modes.state import PollerState, state_dir
-from sigapi_pipeline.raw_zone import RawZone
+from sigapi_pipeline.domain.validate import NRT_HEADER
+from sigapi_pipeline.flows import backfill
+from sigapi_pipeline.flows.poll import Poller, poll_window
 from sigapi_pipeline.redact import Secret
-from sigapi_pipeline.runlog import read_jsonl
 from sigapi_pipeline.sources.firms import HttpResponse
-from sigapi_pipeline.validate import NRT_HEADER
+from sigapi_pipeline.storage.raw_zone import RawZone
+from sigapi_pipeline.storage.runlog import read_jsonl
+from sigapi_pipeline.storage.state import PollerState, state_dir
 
 N20, N21 = "VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT"
 START = datetime(2026, 12, 10, 8, 0, 0, tzinfo=UTC)

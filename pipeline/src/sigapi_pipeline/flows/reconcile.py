@@ -31,24 +31,25 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from sigapi_pipeline import load, missing_data, region
 from sigapi_pipeline.canonical_event import SOURCES
 from sigapi_pipeline.config import Config, ConfigError
-from sigapi_pipeline.modes.state import BackfillLock, Versions
-from sigapi_pipeline.raw_zone import RawZone
+from sigapi_pipeline.domain import coverage, region
+from sigapi_pipeline.domain.validate import RejectedStore
+from sigapi_pipeline.domain.validate.rows import RegionLookup
+from sigapi_pipeline.flows.process_file import RunContext, process_file
+from sigapi_pipeline.models import MAX_WINDOW_DAYS, FetchRequest
 from sigapi_pipeline.redact import Redactor
-from sigapi_pipeline.run import RunContext, process_file
-from sigapi_pipeline.runlog import RunLog
-from sigapi_pipeline.sink import Sink, connect_cassandra
-from sigapi_pipeline.sources.base import MAX_WINDOW_DAYS, FetchRequest
+from sigapi_pipeline.sources import missing_data
 from sigapi_pipeline.sources.firms import (
     FirmsAdapter,
     Transport,
     transaction_cost,
     urllib_transport,
 )
-from sigapi_pipeline.validate import RejectedStore
-from sigapi_pipeline.validate.rows import RegionLookup
+from sigapi_pipeline.storage.raw_zone import RawZone
+from sigapi_pipeline.storage.runlog import RunLog
+from sigapi_pipeline.storage.sink import Sink, connect_cassandra
+from sigapi_pipeline.storage.state import BackfillLock, Versions
 
 # First date of each satellite in the project period (HD-09).
 FIRST_DATE = {"N20": date(2023, 1, 1), "N21": date(2023, 3, 1)}
@@ -164,7 +165,7 @@ def reconcile_units(
 
         def before_load(req: FetchRequest = request, counter: list[int] = deleted_in_unit) -> None:
             versions.save()
-            for day in load.window_dates(req):
+            for day in coverage.window_dates(req):
                 counter[0] += ctx.sink.delete_events_for_source_date(
                     satellite, day, processing_level="NRT"
                 )

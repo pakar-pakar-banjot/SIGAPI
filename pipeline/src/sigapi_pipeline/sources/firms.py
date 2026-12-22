@@ -21,10 +21,10 @@ from urllib.parse import quote
 
 from sigapi_pipeline.canonical_event import SOURCES
 from sigapi_pipeline.config import DEFAULT_QUOTA_SOFT_LIMIT, ConfigError
-from sigapi_pipeline.raw_zone import ManifestRow, RawZone, sha256_hex
+from sigapi_pipeline.domain.validate.file import Bbox, ValidatedFile, validate_file
+from sigapi_pipeline.models import FetchError, FetchRequest, RawFile
 from sigapi_pipeline.redact import Redactor, Secret
-from sigapi_pipeline.sources.base import FetchError, FetchRequest, RawFile
-from sigapi_pipeline.validate.file import Bbox, ValidatedFile, validate_file
+from sigapi_pipeline.storage.raw_zone import ManifestRow, RawZone, sha256_hex
 
 BASE_URL = "https://firms.modaps.eosdis.nasa.gov"
 BBOX = "94,-11.5,141.5,6.5"  # W,S,E,N: Indonesia with margin (01-source-inventory); a code constant, not config
