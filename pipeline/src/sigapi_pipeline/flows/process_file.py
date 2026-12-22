@@ -81,9 +81,15 @@ def error_detail(redact: Callable[[str], str], exc: Exception) -> str:
 
 
 def new_run(
-    ctx: RunContext, request: FetchRequest, mode: str, *, status: str = "FAILED"
+    ctx: RunContext,
+    request: FetchRequest,
+    mode: str,
+    *,
+    status: str = "FAILED",
+    warnings: tuple[str, ...] | None = None,
 ) -> RunRecord:
-    """Run log record (§8) before anything was done: every count 0."""
+    """Run log record (§8) before anything was done: every count 0. ``warnings`` default to those of the
+    command (``ctx.warnings``)."""
     satellite, level, _version = SOURCES[request.source_id]
     started = ctx.started()
     return RunRecord(
@@ -96,7 +102,7 @@ def new_run(
         window_days=request.days,
         started_at_utc=format_utc(started),
         status=status,
-        warnings=list(ctx.warnings),
+        warnings=list(ctx.warnings if warnings is None else warnings),
         boundary_version=ctx.boundary_version,
         pipeline_version=PIPELINE_VERSION,
     )
@@ -109,12 +115,15 @@ def process_file(
     *,
     mode: str = "backfill",
     unchanged: Callable[[RawFile], bool] = lambda _raw: False,
+    warnings: tuple[str, ...] | None = None,
+    before_load: Callable[[], None] | None = None,
 ) -> dict:
     """S2-S7 of one file and its run log record (§8, as a dict). A failure gives a FAILED record, never an
     exception.
-    ``unchanged`` says that exactly this file is already loaded: S3-S7 are skipped (NO_CHANGE, ETL-04)."""
+    ``unchanged`` says that exactly this file is already loaded: S3-S7 are skipped (NO_CHANGE, ETL-04).
+    ``warnings`` and ``before_load`` replace those of ``ctx`` for this file only."""
     satellite = SOURCES[request.source_id][0]
-    run = new_run(ctx, request, mode)
+    run = new_run(ctx, request, mode, warnings=warnings)
     started = datetime.fromisoformat(run.started_at_utc)
     stage = "S2"
     try:
@@ -170,7 +179,7 @@ def process_file(
             today=ctx.today or started.date(),
             recorded_at=started,
         )
-        ctx.before_load()
+        (before_load or ctx.before_load)()
         load_file(ctx.sink, request, satellite, split, coverage_rows)
         run.status = "SUCCESS"
     except Exception as exc:  # one failed file must not stop the other files of the command

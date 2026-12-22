@@ -89,7 +89,7 @@ def reconcile_units(
 ) -> ReconcileSummary:
     """Replaces NRT with SP unit by unit.
 
-    NRT deletion happens inside ``ctx.before_load`` — strictly AFTER S2-S6 have fetched,
+    NRT deletion happens inside ``before_load`` — strictly AFTER S2-S6 have fetched,
     validated, transformed, deduplicated, region-split, and verified the §7 accounting
     invariant of the SP file. If S2-S6 fail, existing NRT rows are untouched.
     """
@@ -105,8 +105,9 @@ def reconcile_units(
                     satellite, day, processing_level="NRT"
                 )
 
-        ctx.before_load = before_load
-        run = process_file(ctx, request, ctx.adapter.fetch_unit, mode="backfill")
+        run = process_file(
+            ctx, request, ctx.adapter.fetch_unit, mode="backfill", before_load=before_load
+        )
         stored = run_log.record(run)
         summary.nrt_deleted += deleted_in_unit[0]
         if stored and run["status"] == "SUCCESS":

@@ -10,7 +10,7 @@ database, so a failed or skipped cycle is covered by the window of a later one.
 import logging
 import time
 from collections.abc import Callable
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, ExitStack
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -63,19 +63,16 @@ class Poller:
         """Polls both satellites once and returns the number of FAILED runs. ``today`` is read once, so both
         satellites get the same window (§12)."""
         today = self._now().astimezone(UTC).date()
-        try:
-            if self._loaded_boundaries is None:
-                self._loaded_boundaries = self._boundaries(self.config.data_dir)
-            versions = Versions(self.config.data_dir, self._loaded_boundaries[1])
-            versions.check()
-            connection = self._connect()
-            sink = connection.__enter__()
-        except Exception as exc:  # §3 S1: record a FAILED run and try again in the next cycle
-            return self._cannot_start(today, exc)
-        try:
+        with ExitStack() as stack:
+            try:
+                if self._loaded_boundaries is None:
+                    self._loaded_boundaries = self._boundaries(self.config.data_dir)
+                versions = Versions(self.config.data_dir, self._loaded_boundaries[1])
+                versions.check()
+                sink = stack.enter_context(self._connect())
+            except Exception as exc:  # §3 S1: record a FAILED run and try again in the next cycle
+                return self._cannot_start(today, exc)
             return self._poll_sources(today, sink, versions)
-        finally:
-            connection.__exit__(None, None, None)
 
     def _poll_sources(self, today: date, sink: Sink, versions: Versions) -> int:
         locate, boundary_version = self._loaded_boundaries
@@ -119,8 +116,7 @@ class Poller:
                 self.config.sp_end[satellite],
             )
         except ConfigError as exc:
-            ctx.warnings = ()
-            record = new_run(ctx, FetchRequest(source_id, today, 1), "incremental")
+            record = new_run(ctx, FetchRequest(source_id, today, 1), "incremental", warnings=())
             record.failed_stage = "S1"
             record.error_code = exc.error_code
             record.error_detail = error_detail(self._redact, exc)
@@ -134,15 +130,15 @@ class Poller:
             return run, stored
         lock = lock_status(self.config.data_dir)
         if lock == "held":  # ETL-01: no request, watermark and failure count stay
-            ctx.warnings = (BACKFILL_RUNNING,)
-            record = new_run(ctx, request, "incremental", status="SKIPPED")
+            record = new_run(
+                ctx, request, "incremental", status="SKIPPED", warnings=(BACKFILL_RUNNING,)
+            )
             record.finished_at_utc = record.started_at_utc
             run = record.as_dict()
             stored = run_log.record(run)
             log.info("poll %s skipped: a backfill holds the lock", source_id)
             return run, stored
 
-        ctx.warnings = warnings + ((STALE_LOCK,) if lock == "stale" else ())
         for warning in warnings:
             log.warning("%s %s: run backfill for that range", source_id, warning)
 
@@ -152,13 +148,14 @@ class Poller:
             # even when FIRMS then answers with the previous content again.
             self.state.forget_loaded(source_id)
 
-        ctx.before_load = before_load
         run = process_file(
             ctx,
             request,
             ctx.adapter.fetch_poll,
             mode="incremental",
             unchanged=lambda raw: self.state.is_loaded(source_id, raw),
+            warnings=warnings + ((STALE_LOCK,) if lock == "stale" else ()),
+            before_load=before_load,
         )
         stored = run_log.record(run)
         if run["status"] == "FAILED":

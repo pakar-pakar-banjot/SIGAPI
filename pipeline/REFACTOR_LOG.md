@@ -252,3 +252,13 @@ import ke modul pipeline yang pindah). Referensi dokumen di luar `pipeline/` ke 
   memanggil flow, menulis ringkasan dan memetakan exit code. Log "backfill …: N units" dan "replay-poll …: N files"
   kini dari logger `flows.backfill`/`flows.replay` (dulu `modes.backfill`). Bukti: 773 passed, 47 skipped; snapshot
   identik setelah pemetaan logger.
+- [x] Tahap 1 / langkah 7b (commit "no shared-context mutation"):
+  - `Poller.cycle`: `connection.__enter__()`/`__exit__(None, None, None)` manual → `ExitStack`. Beda teknis: bila
+    `_poll_sources` melempar exception, `__exit__` kini menerima exception itu (dulu `None`). Untuk
+    `connect_cassandra` (generator `try/finally: cluster.shutdown()`) dan fake di test hasilnya sama: koneksi ditutup
+    lalu exception yang sama diteruskan. Test baru `tests/test_poll_cycle.py` (3 test) lulus di kode lama **dan** baru.
+  - `RunContext` dulu diubah per sumber/unit (`ctx.warnings = …` di poll, `ctx.before_load = …` di poll dan
+    reconcile). Kini `process_file(..., warnings=, before_load=)` dan `new_run(..., warnings=)` menerima nilai per
+    berkas; `RunContext` hanya berisi yang dipakai bersama satu perintah, sesuai docstring-nya. Jalur
+    `BACKFILL_RUNNING` dan `STALE_BACKFILL_LOCK` tercakup snapshot (skenario 18, 23) dan test.
+  - Bukti: 776 passed, 47 skipped; snapshot identik.
