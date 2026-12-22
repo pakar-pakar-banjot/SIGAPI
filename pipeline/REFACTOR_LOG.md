@@ -235,3 +235,13 @@ import ke modul pipeline yang pindah). Referensi dokumen di luar `pipeline/` ke 
   setelahnya. Test baru `tests/test_run_record.py` mengunci 28 kunci + urutannya. Bukti: 773 passed, 47 skipped;
   snapshot identik (snapshot menyimpan panggilan writer dan berkas `runs.jsonl` sebagai teks, jadi urutan kunci ikut
   dibandingkan).
+- [x] Tahap 1 / langkah 6 (commit "times wrappers"): `normalize/times.py` **tidak dihapus**, karena tidak hanya
+  membungkus `canonical_event`: ia berisi aritmetika jendela (`utc_window`, `utc_dates_of_local_date`,
+  `local_dates_of_utc_dates` yang dipakai S7), `zone_of`, `pad_acq_time` dan validasi argumen sendiri. Yang dibuang
+  hanya dua pembungkus satu baris `acq_datetime_utc` dan `format_utc`; pemanggil (coverage, poll, process_file) dan
+  `test_normalize.py` (hanya baris import) memakai `canonical_event` langsung. Bukti: 773 passed, 47 skipped;
+  snapshot identik.
+  - **Catatan untuk diputuskan (U1):** di kode produksi hanya `local_dates_of_utc_dates` dari paket `normalize` yang
+    dipakai. Fungsi lain (`pad_acq_time`, `zone_of`, `local_date`, `province_local_date`, `rollover_hour_utc`,
+    `utc_window`, `utc_dates_of_local_date`, `normalize.attributes`) hanya dipakai `test_normalize.py` (deliverable
+    A-P5-003). Menghapusnya berarti menghapus test, jadi tidak dilakukan.

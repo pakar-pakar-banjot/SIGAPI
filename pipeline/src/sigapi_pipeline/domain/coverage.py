@@ -8,7 +8,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime, timedelta
 
-from sigapi_pipeline.domain import normalize
+from sigapi_pipeline.canonical_event import format_utc
 from sigapi_pipeline.models import FetchRequest
 
 # `reason_code` of an INCOMPLETE_DAY row: why the date is incomplete.
@@ -50,7 +50,7 @@ def coverage_records(
                 "status": status,
                 "reason_code": reason,
                 "source_note": None,
-                "recorded_at_utc": normalize.format_utc(recorded_at),
+                "recorded_at_utc": format_utc(recorded_at),
             }
         )
     return records

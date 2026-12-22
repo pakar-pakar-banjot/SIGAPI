@@ -6,8 +6,10 @@
 - Night passes over Indonesia (about 15-19 UTC) often fall on the next local date: from 17:00 UTC in WIB,
   16:00 in WITA and 15:00 in WIT. One UTC date therefore feeds two local dates (SEM-03 item 6).
 
-The per-row rules live once, in ``canonical_event`` (the contract reference copy); this module calls them and
-adds the window arithmetic that S7 and the reconciliation need, built on the same offset table.
+The per-row rules live once, in ``canonical_event`` (the contract reference copy): ``acq_datetime_utc`` and
+``format_utc`` are used from there directly. This module adds what the contract copy does not have: the zone of a
+province, the padded ``acq_time`` and the window arithmetic that S7 and the reconciliation need, built on the same
+offset table.
 """
 
 from datetime import UTC, date, datetime, timedelta
@@ -18,22 +20,9 @@ ZONES = tuple(ce.ZONE_OFFSET_HOURS)  # ("WIB", "WITA", "WIT")
 _REFERENCE_DATE = "2000-01-01"  # any valid date: only the time part of acq_datetime_utc is used
 
 
-def acq_datetime_utc(acq_date: str, acq_time: str) -> datetime:
-    """FIRMS ``acq_date`` (UTC) + ``acq_time`` (HHMM, leading zeros dropped) -> aware UTC datetime.
-
-    Raises ``RowRejected`` (MISSING_FIELD, INVALID_TIME / DQ-05, CONTRACT_VIOLATION) like S4.
-    """
-    return ce.acq_datetime_utc(acq_date, acq_time)
-
-
 def pad_acq_time(acq_time: str) -> str:
     """``acq_time`` as FIRMS writes it -> ``HHMM`` (``0`` -> ``0000``, ``508`` -> ``0508``); same rule as S4."""
     return ce.acq_datetime_utc(_REFERENCE_DATE, acq_time).strftime("%H%M")
-
-
-def format_utc(moment: datetime) -> str:
-    """Aware datetime -> canonical ``YYYY-MM-DDTHH:MM:SSZ`` (``acq_datetime_utc``, ``fetched_at_utc``)."""
-    return ce.format_utc(moment)
 
 
 def zone_of(province_code: str) -> str:

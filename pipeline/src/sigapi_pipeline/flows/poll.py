@@ -14,8 +14,8 @@ from contextlib import AbstractContextManager
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+from sigapi_pipeline.canonical_event import format_utc
 from sigapi_pipeline.config import Config, ConfigError
-from sigapi_pipeline.domain import normalize
 from sigapi_pipeline.domain.planning import POLL_SOURCES, poll_window
 from sigapi_pipeline.flows.process_file import RunContext, error_detail, new_run, process_file
 from sigapi_pipeline.flows.session import firms_context, remove_unfinished
@@ -124,7 +124,7 @@ class Poller:
             record.failed_stage = "S1"
             record.error_code = exc.error_code
             record.error_detail = error_detail(self._redact, exc)
-            record.finished_at_utc = normalize.format_utc(self._now())
+            record.finished_at_utc = format_utc(self._now())
             log.error(
                 "poll %s cannot plan window: %s %s", source_id, exc.error_code, record.error_detail
             )
@@ -207,7 +207,7 @@ class Poller:
             record.failed_stage = "S1"
             record.error_code = code
             record.error_detail = detail
-            record.finished_at_utc = normalize.format_utc(self._now())
+            record.finished_at_utc = format_utc(self._now())
             append_jsonl(runs_log_path(self.config.data_dir), record.as_dict())
             self.state.failed(source_id)
         return len(POLL_SOURCES)

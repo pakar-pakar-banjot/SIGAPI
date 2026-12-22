@@ -1,7 +1,7 @@
 """Time and attribute normalization (A-P5-003; SEM-03, 02-canonical-event-contract §3, §5).
 
-- ``times``: UTC timestamp from ``acq_date`` + padded ``acq_time``, local date per province zone
-  (WIB/WITA/WIT), and the UTC <-> local date windows that S7 and the NRT->SP replacement need.
+- ``times``: padded ``acq_time``, local date per province zone (WIB/WITA/WIT), and the UTC <-> local date
+  windows that S7 and the NRT->SP replacement need. The UTC timestamp itself is ``canonical_event.acq_datetime_utc``.
 - ``attributes``: processing level and product of a source ID, confidence class.
 
 S4 builds every event with ``canonical_event.build_event``; these functions call the same rules, so a value
@@ -16,8 +16,6 @@ from sigapi_pipeline.domain.normalize.attributes import (
 )
 from sigapi_pipeline.domain.normalize.times import (
     ZONES,
-    acq_datetime_utc,
-    format_utc,
     local_date,
     local_dates_of_utc_dates,
     pad_acq_time,
@@ -32,9 +30,7 @@ __all__ = [
     "PROCESSING_LEVELS",
     "ZONES",
     "SourceProduct",
-    "acq_datetime_utc",
     "confidence_class",
-    "format_utc",
     "local_date",
     "local_dates_of_utc_dates",
     "pad_acq_time",

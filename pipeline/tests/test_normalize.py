@@ -12,14 +12,12 @@ from pathlib import Path
 
 import pytest
 from sigapi_pipeline import canonical_event as ce
-from sigapi_pipeline.canonical_event import RowRejected
+from sigapi_pipeline.canonical_event import RowRejected, acq_datetime_utc, format_utc
 from sigapi_pipeline.domain.normalize import (
     PROCESSING_LEVELS,
     ZONES,
     SourceProduct,
-    acq_datetime_utc,
     confidence_class,
-    format_utc,
     local_date,
     local_dates_of_utc_dates,
     pad_acq_time,

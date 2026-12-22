@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from importlib.metadata import version
 
-from sigapi_pipeline.canonical_event import SOURCES
+from sigapi_pipeline.canonical_event import SOURCES, format_utc
 from sigapi_pipeline.domain import coverage, dedup, normalize, region, transform
 from sigapi_pipeline.domain.coverage import window_dates
 from sigapi_pipeline.domain.region import RegionSplit
@@ -94,7 +94,7 @@ def new_run(
         satellite=satellite,
         window_start=request.start.isoformat(),
         window_days=request.days,
-        started_at_utc=normalize.format_utc(started),
+        started_at_utc=format_utc(started),
         status=status,
         warnings=list(ctx.warnings),
         boundary_version=ctx.boundary_version,
@@ -126,7 +126,7 @@ def process_file(
         run.source_file_sha256 = raw.sha256
         if unchanged(raw):
             run.status = "NO_CHANGE"
-            run.finished_at_utc = normalize.format_utc(ctx.now())
+            run.finished_at_utc = format_utc(ctx.now())
             return run.as_dict()
         stage = "S3"
         validated = ctx.adapter.validate(raw)
@@ -178,7 +178,7 @@ def process_file(
         run.error_code = _error_code(exc, stage)
         run.error_detail = error_detail(ctx.redact, exc)
         log.error("run %s FAILED in %s: %s %s", run.run_id, stage, run.error_code, run.error_detail)
-    run.finished_at_utc = normalize.format_utc(ctx.now())
+    run.finished_at_utc = format_utc(ctx.now())
     return run.as_dict()
 
 
