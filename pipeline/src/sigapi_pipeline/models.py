@@ -7,7 +7,7 @@ produces FIRMS-column CSV in the same shape.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
@@ -60,6 +60,45 @@ class RawFile:
 
     def read_bytes(self) -> bytes:
         return self.path.read_bytes()
+
+
+@dataclass
+class RunRecord:
+    """One run of the run log (03-etl-spec §8). The field order is the key order of the JSON line in
+    ``runs/runs.jsonl`` and of the record the writer stores (``record_run``); every count starts at 0."""
+
+    run_id: str
+    mode: str
+    source_id: str
+    processing_level: str
+    satellite: str
+    window_start: str
+    window_days: int
+    started_at_utc: str
+    finished_at_utc: str | None = None
+    status: str = "FAILED"
+    failed_stage: str | None = None
+    error_code: str | None = None
+    error_detail: str | None = None
+    warnings: list[str] = field(default_factory=list)
+    fetched_from: str | None = None
+    tx_cost: int = 0
+    source_file: str | None = None
+    source_file_sha256: str | None = None
+    rows_read: int = 0
+    events_loaded: int = 0
+    outside_count: int = 0
+    rejected_count: int = 0
+    rejected_by_reason: dict[str, int] = field(default_factory=dict)
+    duplicate_rows: int = 0
+    duplicate_conflicts: int = 0
+    latest_acq_datetime_utc: str | None = None
+    boundary_version: str | None = None
+    pipeline_version: str | None = None
+
+    def as_dict(self) -> dict:
+        """The record as the run log, the writer and the callers of ``process_file`` take it."""
+        return asdict(self)
 
 
 class FetchError(Exception):

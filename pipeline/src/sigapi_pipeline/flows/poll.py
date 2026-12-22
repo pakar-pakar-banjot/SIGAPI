@@ -120,23 +120,24 @@ class Poller:
             )
         except ConfigError as exc:
             ctx.warnings = ()
-            run = new_run(ctx, FetchRequest(source_id, today, 1), "incremental")
-            detail = error_detail(self._redact, exc)
-            run.update(
-                failed_stage="S1",
-                error_code=exc.error_code,
-                error_detail=detail,
-                finished_at_utc=normalize.format_utc(self._now()),
+            record = new_run(ctx, FetchRequest(source_id, today, 1), "incremental")
+            record.failed_stage = "S1"
+            record.error_code = exc.error_code
+            record.error_detail = error_detail(self._redact, exc)
+            record.finished_at_utc = normalize.format_utc(self._now())
+            log.error(
+                "poll %s cannot plan window: %s %s", source_id, exc.error_code, record.error_detail
             )
-            log.error("poll %s cannot plan window: %s %s", source_id, exc.error_code, detail)
+            run = record.as_dict()
             stored = run_log.record(run)
             self.state.failed(source_id)
             return run, stored
         lock = lock_status(self.config.data_dir)
         if lock == "held":  # ETL-01: no request, watermark and failure count stay
             ctx.warnings = (BACKFILL_RUNNING,)
-            run = new_run(ctx, request, "incremental", status="SKIPPED")
-            run["finished_at_utc"] = run["started_at_utc"]
+            record = new_run(ctx, request, "incremental", status="SKIPPED")
+            record.finished_at_utc = record.started_at_utc
+            run = record.as_dict()
             stored = run_log.record(run)
             log.info("poll %s skipped: a backfill holds the lock", source_id)
             return run, stored
@@ -202,10 +203,12 @@ class Poller:
                 )
             except ConfigError:
                 request = FetchRequest(source_id, today, 1)
-            run = new_run(ctx, request, "incremental")
-            run.update(failed_stage="S1", error_code=code, error_detail=detail)
-            run["finished_at_utc"] = normalize.format_utc(self._now())
-            append_jsonl(runs_log_path(self.config.data_dir), run)
+            record = new_run(ctx, request, "incremental")
+            record.failed_stage = "S1"
+            record.error_code = code
+            record.error_detail = detail
+            record.finished_at_utc = normalize.format_utc(self._now())
+            append_jsonl(runs_log_path(self.config.data_dir), record.as_dict())
             self.state.failed(source_id)
         return len(POLL_SOURCES)
 

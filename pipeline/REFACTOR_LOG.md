@@ -226,3 +226,12 @@ import ke modul pipeline yang pindah). Referensi dokumen di luar `pipeline/` ke 
     skenario snapshot atau test lama yang mencakup jalur ini, jadi ditambah `tests/test_session.py` (4 test:
     versi batas ditolak, kunci dipegang + `*.tmp` dibuang + log, `sp_end` default/override, penghitungan `record`).
   - Bukti: 771 passed (767 + 4 baru), 47 skipped; snapshot identik setelah pemetaan nama logger.
+- [x] Tahap 1 / langkah 5 (commit "RunRecord"): dict run log 28 kunci → `models.RunRecord` (dataclass, urutan field
+  = urutan kunci lama, default = nilai awal lama). `new_run` mengembalikan `RunRecord`; `process_file` mengisi
+  atribut dan **tetap mengembalikan dict** (`as_dict()` = `dataclasses.asdict`, urutan kunci sama), karena test,
+  `RunLog.record`, `PollerState.succeeded` dan writer `sigapi_db.record_run` membaca dict. Poll (3 tempat
+  `new_run`) mengisi atribut lalu memanggil `as_dict()`. Beda kecil yang disengaja: `as_dict()` menyalin
+  `warnings`/`rejected_by_reason` (dulu objek yang sama dengan milik `transform`); tidak ada kode yang mengubahnya
+  setelahnya. Test baru `tests/test_run_record.py` mengunci 28 kunci + urutannya. Bukti: 773 passed, 47 skipped;
+  snapshot identik (snapshot menyimpan panggilan writer dan berkas `runs.jsonl` sebagai teks, jadi urutan kunci ikut
+  dibandingkan).

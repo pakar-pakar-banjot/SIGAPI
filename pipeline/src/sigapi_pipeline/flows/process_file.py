@@ -15,7 +15,14 @@ from sigapi_pipeline.domain import coverage, dedup, normalize, region, transform
 from sigapi_pipeline.domain.coverage import window_dates
 from sigapi_pipeline.domain.region import RegionSplit
 from sigapi_pipeline.domain.validate import FileRejected
-from sigapi_pipeline.models import ERROR_DETAIL_MAX, FetchError, FetchRequest, RawFile, RegionLookup
+from sigapi_pipeline.models import (
+    ERROR_DETAIL_MAX,
+    FetchError,
+    FetchRequest,
+    RawFile,
+    RegionLookup,
+    RunRecord,
+)
 from sigapi_pipeline.redact import Redactor
 from sigapi_pipeline.sources.firms import FirmsAdapter
 from sigapi_pipeline.storage.raw_zone import RawZoneError
@@ -73,40 +80,26 @@ def error_detail(redact: Callable[[str], str], exc: Exception) -> str:
     return redact(f"{type(exc).__name__}: {exc}")[:ERROR_DETAIL_MAX]
 
 
-def new_run(ctx: RunContext, request: FetchRequest, mode: str, *, status: str = "FAILED") -> dict:
+def new_run(
+    ctx: RunContext, request: FetchRequest, mode: str, *, status: str = "FAILED"
+) -> RunRecord:
     """Run log record (§8) before anything was done: every count 0."""
     satellite, level, _version = SOURCES[request.source_id]
     started = ctx.started()
-    return {
-        "run_id": run_id_for(mode, started, request),
-        "mode": mode,
-        "source_id": request.source_id,
-        "processing_level": level,
-        "satellite": satellite,
-        "window_start": request.start.isoformat(),
-        "window_days": request.days,
-        "started_at_utc": normalize.format_utc(started),
-        "finished_at_utc": None,
-        "status": status,
-        "failed_stage": None,
-        "error_code": None,
-        "error_detail": None,
-        "warnings": list(ctx.warnings),
-        "fetched_from": None,
-        "tx_cost": 0,
-        "source_file": None,
-        "source_file_sha256": None,
-        "rows_read": 0,
-        "events_loaded": 0,
-        "outside_count": 0,
-        "rejected_count": 0,
-        "rejected_by_reason": {},
-        "duplicate_rows": 0,
-        "duplicate_conflicts": 0,
-        "latest_acq_datetime_utc": None,
-        "boundary_version": ctx.boundary_version,
-        "pipeline_version": PIPELINE_VERSION,
-    }
+    return RunRecord(
+        run_id=run_id_for(mode, started, request),
+        mode=mode,
+        source_id=request.source_id,
+        processing_level=level,
+        satellite=satellite,
+        window_start=request.start.isoformat(),
+        window_days=request.days,
+        started_at_utc=normalize.format_utc(started),
+        status=status,
+        warnings=list(ctx.warnings),
+        boundary_version=ctx.boundary_version,
+        pipeline_version=PIPELINE_VERSION,
+    )
 
 
 def process_file(
@@ -117,64 +110,56 @@ def process_file(
     mode: str = "backfill",
     unchanged: Callable[[RawFile], bool] = lambda _raw: False,
 ) -> dict:
-    """S2-S7 of one file and its run log record (§8). A failure gives a FAILED record, never an exception.
+    """S2-S7 of one file and its run log record (§8, as a dict). A failure gives a FAILED record, never an
+    exception.
     ``unchanged`` says that exactly this file is already loaded: S3-S7 are skipped (NO_CHANGE, ETL-04)."""
     satellite = SOURCES[request.source_id][0]
     run = new_run(ctx, request, mode)
-    started = datetime.fromisoformat(run["started_at_utc"])
+    started = datetime.fromisoformat(run.started_at_utc)
     stage = "S2"
     try:
         dedup.check_request(request.source_id, request.start, request.days, ctx.sp_end)
         raw = fetch(request)
-        run.update(
-            fetched_from=raw.fetched_from,
-            tx_cost=raw.tx_cost,
-            source_file=raw.source_file,
-            source_file_sha256=raw.sha256,
-        )
+        run.fetched_from = raw.fetched_from
+        run.tx_cost = raw.tx_cost
+        run.source_file = raw.source_file
+        run.source_file_sha256 = raw.sha256
         if unchanged(raw):
-            run.update(status="NO_CHANGE", finished_at_utc=normalize.format_utc(ctx.now()))
-            return run
+            run.status = "NO_CHANGE"
+            run.finished_at_utc = normalize.format_utc(ctx.now())
+            return run.as_dict()
         stage = "S3"
         validated = ctx.adapter.validate(raw)
         stage = "S4"
         transformed = transform.transform_file(
             validated,
-            run_id=run["run_id"],
+            run_id=run.run_id,
             locate=ctx.locate,
             boundary_version=ctx.boundary_version,
             rejected_store=ctx.rejected_store,
         )
-        run.update(
-            rows_read=transformed.rows_read,
-            rejected_count=transformed.rejected_count,
-            rejected_by_reason=transformed.rejected_by_reason,
-        )
+        run.rows_read = transformed.rows_read
+        run.rejected_count = transformed.rejected_count
+        run.rejected_by_reason = transformed.rejected_by_reason
         stage = "S5"
         unique = dedup.dedup_file(transformed)
-        run.update(
-            duplicate_rows=unique.duplicate_rows,
-            duplicate_conflicts=unique.duplicate_conflicts,
-            latest_acq_datetime_utc=max(
-                (event["acq_datetime_utc"] for event in unique.events), default=None
-            ),
+        run.duplicate_rows = unique.duplicate_rows
+        run.duplicate_conflicts = unique.duplicate_conflicts
+        run.latest_acq_datetime_utc = max(
+            (event["acq_datetime_utc"] for event in unique.events), default=None
         )
         stage = "S6"
         split = region.split_by_region(unique.events)
-        run.update(events_loaded=len(split.inside), outside_count=split.outside_count)
-        accounted = (
-            run["events_loaded"]
-            + run["outside_count"]
-            + run["rejected_count"]
-            + run["duplicate_rows"]
-        )
-        if run["rows_read"] != accounted:
+        run.events_loaded = len(split.inside)
+        run.outside_count = split.outside_count
+        accounted = run.events_loaded + run.outside_count + run.rejected_count + run.duplicate_rows
+        if run.rows_read != accounted:
             counts = (
-                f"rows_read={run['rows_read']} events_loaded={run['events_loaded']} "
-                f"outside={run['outside_count']} rejected={run['rejected_count']} "
-                f"duplicates={run['duplicate_rows']}"
+                f"rows_read={run.rows_read} events_loaded={run.events_loaded} "
+                f"outside={run.outside_count} rejected={run.rejected_count} "
+                f"duplicates={run.duplicate_rows}"
             )
-            run["events_loaded"] = 0  # nothing of this file is loaded
+            run.events_loaded = 0  # nothing of this file is loaded
             raise AccountingError(f"{raw.source_file}: {counts}")
         stage = "S7"
         coverage_rows = coverage.coverage_records(
@@ -187,22 +172,14 @@ def process_file(
         )
         ctx.before_load()
         load_file(ctx.sink, request, satellite, split, coverage_rows)
-        run["status"] = "SUCCESS"
+        run.status = "SUCCESS"
     except Exception as exc:  # one failed file must not stop the other files of the command
-        run.update(
-            failed_stage=stage,
-            error_code=_error_code(exc, stage),
-            error_detail=error_detail(ctx.redact, exc),
-        )
-        log.error(
-            "run %s FAILED in %s: %s %s",
-            run["run_id"],
-            stage,
-            run["error_code"],
-            run["error_detail"],
-        )
-    run["finished_at_utc"] = normalize.format_utc(ctx.now())
-    return run
+        run.failed_stage = stage
+        run.error_code = _error_code(exc, stage)
+        run.error_detail = error_detail(ctx.redact, exc)
+        log.error("run %s FAILED in %s: %s %s", run.run_id, stage, run.error_code, run.error_detail)
+    run.finished_at_utc = normalize.format_utc(ctx.now())
+    return run.as_dict()
 
 
 def _error_code(exc: Exception, stage: str) -> str:
