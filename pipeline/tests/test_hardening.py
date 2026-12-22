@@ -21,17 +21,20 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
-from sigapi_pipeline import missing_data
+from sigapi_pipeline import cli
 from sigapi_pipeline.config import ConfigError, load_config
-from sigapi_pipeline.modes import backfill
-from sigapi_pipeline.modes.incremental import Poller
-from sigapi_pipeline.modes.state import BackfillLock, PollerState, state_dir
-from sigapi_pipeline.raw_zone import RawZone
-from sigapi_pipeline.runlog import read_jsonl, source_status
-from sigapi_pipeline.sink import connect_cassandra
-from sigapi_pipeline.sources.base import FetchRequest
-from sigapi_pipeline.sources.firms import FirmsAdapter, HttpResponse
-from sigapi_pipeline.validate import NRT_HEADER, SP_HEADER
+from sigapi_pipeline.domain import planning
+from sigapi_pipeline.domain.validate import NRT_HEADER, SP_HEADER
+from sigapi_pipeline.flows.poll import Poller
+from sigapi_pipeline.models import FetchRequest
+from sigapi_pipeline.sources import missing_data
+from sigapi_pipeline.sources.firms import FirmsAdapter
+from sigapi_pipeline.sources.http import HttpResponse
+from sigapi_pipeline.storage.files import read_jsonl
+from sigapi_pipeline.storage.raw_zone import RawZone
+from sigapi_pipeline.storage.runlog import source_status
+from sigapi_pipeline.storage.sink import connect_cassandra
+from sigapi_pipeline.storage.state import BackfillLock, PollerState, state_dir
 
 N20_NRT = "VIIRS_NOAA20_NRT"
 N21_NRT = "VIIRS_NOAA21_NRT"
@@ -140,7 +143,7 @@ def test_s7_writer_error_does_not_advance_source_latest_acq_end_to_end(
     def connect():
         yield memory_sink
 
-    exit_code = backfill.main(
+    exit_code = cli.main(
         ["backfill", "--satellite", "N20", "--from", "2023-01-01", "--to", "2023-01-05"],
         connect=connect,
         transport=transport,
@@ -533,14 +536,14 @@ def test_backfill_default_date_range_uses_utc_date_from_non_utc_clock(
         seen_ranges.append((first, last))
         return []
 
-    monkeypatch.setattr(backfill, "plan_units", spy_plan)
+    monkeypatch.setattr(planning, "plan_units", spy_plan)
 
     @contextmanager
     def connect():
         yield memory_sink
 
     non_utc_now = datetime(2026, 12, 10, 23, 0, 0, tzinfo=timezone(timedelta(hours=-5)))
-    exit_code = backfill.main(
+    exit_code = cli.main(
         ["backfill", "--satellite", "N20", "--from", "2026-12-01"],
         connect=connect,
         transport=lambda _u, _t: HttpResponse(500, b"down"),

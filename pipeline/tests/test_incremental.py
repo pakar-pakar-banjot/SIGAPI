@@ -11,15 +11,16 @@ from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from sigapi_pipeline import cli
 from sigapi_pipeline.config import ConfigError, load_config
-from sigapi_pipeline.modes import backfill
-from sigapi_pipeline.modes.incremental import Poller, poll_window
-from sigapi_pipeline.modes.state import PollerState, state_dir
-from sigapi_pipeline.raw_zone import RawZone
+from sigapi_pipeline.domain.planning import poll_window
+from sigapi_pipeline.domain.validate import NRT_HEADER
+from sigapi_pipeline.flows.poll import Poller
 from sigapi_pipeline.redact import Secret
-from sigapi_pipeline.runlog import read_jsonl
-from sigapi_pipeline.sources.firms import HttpResponse
-from sigapi_pipeline.validate import NRT_HEADER
+from sigapi_pipeline.sources.http import HttpResponse
+from sigapi_pipeline.storage.files import read_jsonl
+from sigapi_pipeline.storage.raw_zone import RawZone
+from sigapi_pipeline.storage.state import PollerState, state_dir
 
 N20, N21 = "VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT"
 START = datetime(2026, 12, 10, 8, 0, 0, tzinfo=UTC)
@@ -379,7 +380,7 @@ def test_command_line_runs_one_cycle(rig, monkeypatch, caplog):
     monkeypatch.setenv("FIRMS_MAP_KEY", FAKE_SECRET)
 
     def execute() -> int:
-        return backfill.main(
+        return cli.main(
             ["poll", "--once"],
             connect=rig.connect,
             transport=rig.firms,

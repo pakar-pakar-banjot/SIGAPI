@@ -5,7 +5,7 @@ The layer is BIG geometry and is not committed (HD-08): build it first with buil
     uv run --project pipeline python pipeline/scripts/check_province_boundaries.py
 
 Checks: 38 provinces once each (province table of canonical_event), every ring closed with RFC 7946 winding,
-the approved BIG attribution text, and the size limits in sigapi_pipeline.web_boundaries (MAX_RAW_BYTES,
+the approved BIG attribution text, and the size limits in sigapi_pipeline.tools.web_boundaries (MAX_RAW_BYTES,
 MAX_GZIP_BYTES). Exit 0 when all hold, 1 otherwise.
 """
 
@@ -15,7 +15,7 @@ import argparse
 import pathlib
 import sys
 
-from sigapi_pipeline import web_boundaries as wb
+from sigapi_pipeline.tools import web_boundaries as wb
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT = REPO / "pipeline" / "resources" / "boundaries" / "provinces-simplified.geojson"

@@ -46,23 +46,26 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
-import sigapi_pipeline.dedup as dedup
-import sigapi_pipeline.region as region
-import sigapi_pipeline.transform as transform
+import sigapi_pipeline.domain.dedup as dedup
+import sigapi_pipeline.domain.region as region
+import sigapi_pipeline.domain.transform as transform
 from sigapi_pipeline import canonical_event as ce
-from sigapi_pipeline import load
 from sigapi_pipeline.config import load_config
-from sigapi_pipeline.modes.backfill import run_units
-from sigapi_pipeline.modes.incremental import Poller
-from sigapi_pipeline.modes.state import Checkpoint, state_dir
-from sigapi_pipeline.raw_zone import RawZone, sha256_hex
-from sigapi_pipeline.run import RunContext
-from sigapi_pipeline.runlog import RunLog, read_jsonl
-from sigapi_pipeline.sink import connect_cassandra
-from sigapi_pipeline.sources.base import FetchRequest
-from sigapi_pipeline.sources.firms import FirmsAdapter, HttpResponse
-from sigapi_pipeline.validate import SP_HEADER, RejectedStore
-from sigapi_pipeline.validate.rows import RegionLookup
+from sigapi_pipeline.domain import coverage
+from sigapi_pipeline.domain.validate import SP_HEADER
+from sigapi_pipeline.flows.backfill import run_units
+from sigapi_pipeline.flows.poll import Poller
+from sigapi_pipeline.flows.process_file import RunContext
+from sigapi_pipeline.models import FetchRequest, RegionLookup
+from sigapi_pipeline.sources.firms import FirmsAdapter
+from sigapi_pipeline.sources.http import HttpResponse
+from sigapi_pipeline.storage import boundaries
+from sigapi_pipeline.storage.files import read_jsonl
+from sigapi_pipeline.storage.raw_zone import RawZone, sha256_hex
+from sigapi_pipeline.storage.rejected import RejectedStore
+from sigapi_pipeline.storage.runlog import RunLog
+from sigapi_pipeline.storage.sink import connect_cassandra
+from sigapi_pipeline.storage.state import Checkpoint, state_dir
 
 FIX = Path(__file__).parent / "fixtures"
 REPO = Path(__file__).resolve().parents[2]
@@ -442,7 +445,7 @@ def run_pipeline(
         rejected_store=rejected_store,
         sink=sink,
         locate=locate,
-        boundary_version=region.BOUNDARY_VERSION,
+        boundary_version=boundaries.BOUNDARY_VERSION,
         sp_end=SP_END,
         now=lambda: started + timedelta(seconds=next(ticks)),
     )
@@ -844,7 +847,7 @@ def _every_date_open(records):
         # S6 loses the vegetation filter: only the OUTSIDE values change.
         (region, "split_by_region", _veg_from_every_type, ["OUTSIDE"]),
         # S7 marks a date differently: only the coverage sees it.
-        (load, "coverage_records", _every_date_open, ["I-4"]),
+        (coverage, "coverage_records", _every_date_open, ["I-4"]),
     ],
     ids=["S5-drops-an-event", "S4-content-drift", "S6-veg-filter-lost", "S7-coverage-drift"],
 )
@@ -921,7 +924,7 @@ def test_real_raw_zone_units_are_idempotent(tmp_path, new_memory_sink):
     lookup. Needs ``DATA_DIR`` (not committed); skipped in CI. Files are copied, the raw zone is not touched."""
     real_dir = _real_data_dir()
     if (
-        not region.snapshot_dir(real_dir).is_dir()
+        not boundaries.snapshot_dir(real_dir).is_dir()
         or not (real_dir / "firms" / "manifest.csv").is_file()
     ):
         pytest.skip(
@@ -943,7 +946,7 @@ def test_real_raw_zone_units_are_idempotent(tmp_path, new_memory_sink):
     assert units, "no unit files found in the raw zone manifest"
     data_dir = tmp_path / "data"
     seed_raw_zone(data_dir, units)
-    lookup = region.load_boundaries(real_dir).locate
+    lookup = boundaries.load_boundaries(real_dir).locate
     requests = [unit.request for unit in units]
 
     backend = MemoryBackend(new_memory_sink)
@@ -968,8 +971,8 @@ def test_real_raw_zone_units_are_idempotent(tmp_path, new_memory_sink):
 KILLED_PROCESS = """
 import json, os, sys
 from sigapi_db import AggregateBuilder
-from sigapi_pipeline import region
-from sigapi_pipeline.modes.backfill import main
+from sigapi_pipeline.storage import boundaries
+from sigapi_pipeline.cli import main
 
 table = {(a, b): tuple(v) if v else None for a, b, v in json.load(open(sys.argv[1]))}
 if sys.argv[2] != "0":
@@ -991,7 +994,7 @@ def no_network(url, timeout):
 
 sys.exit(main(
     sys.argv[3:],
-    boundaries=lambda _dir: (lambda lat, lon: table[(lat, lon)], region.BOUNDARY_VERSION),
+    boundaries=lambda _dir: (lambda lat, lon: table[(lat, lon)], boundaries.BOUNDARY_VERSION),
     transport=no_network,
 ))
 """
@@ -1105,7 +1108,7 @@ def test_two_overlapping_polls_add_no_row(backend, tmp_path):
         transport=firms,
         boundaries=lambda _dir: (
             lambda _lat, _lon: ("63", "Kalimantan Selatan", 1),
-            region.BOUNDARY_VERSION,
+            boundaries.BOUNDARY_VERSION,
         ),
         now=lambda: today + timedelta(seconds=next(ticks)),
         sleep=lambda _seconds: None,

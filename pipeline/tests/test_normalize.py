@@ -12,14 +12,12 @@ from pathlib import Path
 
 import pytest
 from sigapi_pipeline import canonical_event as ce
-from sigapi_pipeline.canonical_event import RowRejected
-from sigapi_pipeline.normalize import (
+from sigapi_pipeline.canonical_event import RowRejected, acq_datetime_utc, format_utc
+from sigapi_pipeline.domain.normalize import (
     PROCESSING_LEVELS,
     ZONES,
     SourceProduct,
-    acq_datetime_utc,
     confidence_class,
-    format_utc,
     local_date,
     local_dates_of_utc_dates,
     pad_acq_time,
@@ -30,10 +28,10 @@ from sigapi_pipeline.normalize import (
     utc_window,
     zone_of,
 )
-from sigapi_pipeline.region import BOUNDARY_VERSION
-from sigapi_pipeline.sources.base import FetchRequest
+from sigapi_pipeline.domain.validate import HEADERS, SourceRow, validate_row
+from sigapi_pipeline.models import FetchRequest
 from sigapi_pipeline.sources.firms import BBOX_BOUNDS
-from sigapi_pipeline.validate import HEADERS, SourceRow, validate_row
+from sigapi_pipeline.storage.boundaries import BOUNDARY_VERSION
 
 GOLDEN = [
     json.loads(line)

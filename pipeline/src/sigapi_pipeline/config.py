@@ -11,13 +11,17 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from sigapi_pipeline.dedup.precedence import DEFAULT_SP_END
 from sigapi_pipeline.redact import Secret
 
 DEFAULT_DATA_DIR = "data"
 # Of 5000 transactions / 10 minutes; the rest is left for the poller and the team (03-etl-spec §11).
 DEFAULT_QUOTA_SOFT_LIMIT = 4000
 DEFAULT_POLL_INTERVAL_SECONDS = 900  # NFR-10
+# ETL-02: SP_END_DATE_N20 = SP_END_DATE_N21 = 2026-07-31 (data_availability 2026-11-19, VERIFIED): the value
+# of the approved spec, for the configuration to fall back on. It is deliberately NOT a parameter default
+# anywhere else: planning and dedup take ``sp_end`` explicitly, so a command cannot silently use this value
+# after the reconciliation (A-P7-003) moved SP_END in the configuration (SP_END_DATE_N20/N21, A-P5-006/007).
+DEFAULT_SP_END: Mapping[str, date] = {"N20": date(2026, 7, 31), "N21": date(2026, 7, 31)}
 
 
 class ConfigError(ValueError):
