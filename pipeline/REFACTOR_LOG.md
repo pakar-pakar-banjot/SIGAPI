@@ -351,3 +351,24 @@ menggantikan satu baris `open(..., "xb")`, jadi tidak ada yang disederhanakan.
 
 Prototipe di-revert (`state.py`, `pyproject.toml`, `uv.lock`; `uv sync --locked` menghapus filelock). Tidak ada
 commit kode.
+
+### 2.4 click / typer (`cli.py`) — **DIBATALKAN**
+
+Prototipe `click==8.3.3`: `build_parser` (argparse) diganti grup `@click.group` dengan 5 subcommand. `main(argv,
+**deps)` memanggil `app.main(args=argv, standalone_mode=False, obj=deps)`, dan `UsageError` dipetakan ke 2.
+- Test: 776 passed, 47 skipped (tidak ada test yang mengunci teks argparse).
+- Snapshot: **8 dari 38 skenario berbeda** (01–08). Semua teks `--help` berubah format, termasuk deskripsi opsi
+  dq-report yang hilang kecuali ditulis ulang. Pesan salah argumen berubah: `backfill: error: argument --satellite:
+  invalid choice: 'N99' (choose from N20, N21, all)` menjadi `Error: Invalid value for '--satellite': 'N99' is not
+  one of …`. `-h` tidak lagi dikenali. `main(["--help"])` dan argumen salah kini **mengembalikan** 0/2, padahal
+  dulu melempar `SystemExit(0)`/`SystemExit(2)`. Exit code proses sama, tetapi perilaku pemanggil `main` berbeda.
+  Skenario 09–38 (semua run pipeline) identik.
+- Kode: `cli.py` 175 → 220 baris (+94/−49). Click butuh callback tanggal sendiri (`click.DateTime` mengembalikan
+  `datetime`, bukan `date`) dan dekorator opsi bersama. Argumen dq-report juga harus didefinisikan dua kali, karena
+  `python -m sigapi_pipeline.reports` tetap memakai `add_report_arguments` (argparse), atau entry point itu ikut
+  diubah.
+- **typer** tidak dicoba terpisah. Typer dibangun di atas click (+ rich, shellingham), jadi keluaran bantuan dan
+  pesan kesalahannya juga berbeda (format rich). Opsi `--from` (kata kunci Python) butuh `Annotated[...,
+  typer.Option("--from")]` per parameter, dan alasan di atas tetap berlaku.
+- Prototipe di-revert (`cli.py`, `pyproject.toml`, `uv.lock`; `uv sync --locked` menghapus click). Tidak ada commit
+  kode.
