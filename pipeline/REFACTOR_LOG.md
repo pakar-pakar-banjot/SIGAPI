@@ -277,3 +277,25 @@ import ke modul pipeline yang pindah). Referensi dokumen di luar `pipeline/` ke 
 - **Tahap 1 selesai.** Perbandingan akhir Tahap 1: 776 passed, 47 skipped (767 lama + 9 test baru); snapshot 38
   skenario identik dengan baseline setelah pemetaan nama logger; `compare_coord_assign`: 2.555.369 koordinat,
   INSIDE 2.234.753, OUTSIDE 320.616, multi-poligon 101, beda provinsi 0, beda jumlah poligon 0 (lookup 18,9 s).
+
+## Tahap 2 — library satu per satu
+
+### 2.1 shapely (`domain/region.py`) — **DIBATALKAN**
+
+Prototipe: `shapely==2.1.2` (+ `numpy==2.5.5`), `BoundaryIndex` diganti `STRtree` + `query(Point, predicate=…)`,
+pemilihan "poligon pertama dalam urutan BIG" lewat indeks terkecil, jumlah hit = `len(hits)`. Grid, pita lintang
+dan ray casting (`_Polygon`, ±80 baris) hilang. Diuji dua predikat:
+
+| Cek | `within` | `intersects` | Kode lama |
+|---|---|---|---|
+| `test_region.py` | 2 gagal: `test_point_on_a_shared_border_is_in_exactly_one_polygon` (titik di batas bersama → `None`), `test_index_gives_the_same_answer_as_checking_every_edge` (indeks 1203: `None` ≠ `('33','Jawa Tengah',1)`) | 2 gagal yang sama (batas bersama → `('11','Aceh',2)` ≠ `('12','Sumatera Utara',1)`) | lulus |
+| `compare_coord_assign` | **beda provinsi 3.669**, beda jumlah poligon 16; INSIDE 2.231.084, OUTSIDE 324.285, multi 85 | sama persis dengan `within` | beda 0 |
+| Waktu lookup 2,56 juta titik | 170,2 s | 175,3 s | 18,9 s |
+
+Penyebab (diukur): 343 dari 23.063 poligon snapshot BIG tidak valid menurut GEOS (223 self-intersection, 116 hole
+di luar shell, 3 komponen terlalu sedikit titik, 1 ring self-intersection). Predikat GEOS pada geometri tidak valid
+tidak sama dengan aturan even-odd yang disetujui (02-canonical-event-contract §6, hasil Fase 1). Batas bersama juga
+tidak bisa dibuat setengah-terbuka dengan predikat shapely. `make_valid` akan mengubah geometri, jadi di luar
+cakupan refactor murni. Syarat "selisih 0" gagal; kode 9× lebih lambat. Prototipe dan dependensi dibuang
+(`git checkout` region.py, `pyproject.toml`, `uv.lock`; `uv sync --locked` menghapus shapely dan numpy). Tidak ada
+commit kode untuk opsi ini.
