@@ -262,3 +262,9 @@ import ke modul pipeline yang pindah). Referensi dokumen di luar `pipeline/` ke 
     berkas; `RunContext` hanya berisi yang dipakai bersama satu perintah, sesuai docstring-nya. Jalur
     `BACKFILL_RUNNING` dan `STALE_BACKFILL_LOCK` tercakup snapshot (skenario 18, 23) dan test.
   - Bukti: 776 passed, 47 skipped; snapshot identik.
+- [x] Tahap 1 / langkah 7c (commit "pure DQ reconciliation"): isi `build_dq_report` (cek angka run log, rekonsiliasi
+  dengan `rejected/<run_id>.jsonl`, sampel, cek akuntansi S7) pindah utuh ke `domain/dq_report.reconcile_run`.
+  Satu-satunya akses berkas (`_read_rejected_rows`) kini dioper sebagai fungsi `read_rejected(run_id)`, dipanggil
+  di titik yang sama, jadi urutan peringatan tidak berubah. `flows/dq_report.build_dq_report(run, data_dir, *,
+  max_samples_per_reason=5)` tetap ada dengan tanda tangan yang sama (dipakai test dan `generate_latest_report`).
+  Hasil: `domain/` tidak mengimpor `storage/` sama sekali. Bukti: 776 passed, 47 skipped; snapshot identik.
