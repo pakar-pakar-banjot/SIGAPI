@@ -325,3 +325,29 @@ masing-masing diuji terpisah.
     kembaliannya benar. Tidak lebih ringkas dan tidak jelas lebih terbaca, jadi tidak sepadan dengan dependensi.
 - Semua prototipe di-revert (`git checkout` `http.py`, `firms.py`, `pyproject.toml`, `uv.lock`; `uv sync --locked`
   menghapus 8 paket). Tidak ada commit kode.
+
+### 2.3 filelock (`storage/state.py`) — **DIBATALKAN**
+
+ETL-01 (03-etl-spec §6) bukan sekadar mutual exclusion: (1) **mtime** berkas `state/backfill.lock` adalah heartbeat
+yang dibaca poller dari proses/kontainer lain (`lock_status`), (2) kunci yang tidak diperbarui > 30 menit diambil
+alih dengan peringatan `STALE_BACKFILL_LOCK`, (3) token pemilik memastikan pemegang lama tidak menghapus kunci
+pemegang baru. filelock tidak punya (1)–(3); yang bisa diganti hanya `open(path, "xb")`.
+
+Prototipe `filelock==3.20.4`, `SoftFileLock(path, timeout=0)` menggantikan `open(..., "xb")` dan `release()`
+menggantikan unlink bersyarat: **2 test ETL-01 gagal**:
+`test_backfill_lock_does_not_unlink_lock_taken_over_by_another_process` (berkas pemilik baru terhapus) dan
+`test_backfill_lock_renewal_stops_when_ownership_lost` (`FileNotFoundError`). `release()` milik filelock selalu
+menghapus berkas, padahal aturan pengambilalihan melarangnya. Bila `release()` tidak dipakai, filelock hanya
+menggantikan satu baris `open(..., "xb")`, jadi tidak ada yang disederhanakan.
+
+`FileLock` (kunci OS: `fcntl` di Linux, `msvcrt.locking` di Windows) juga tidak cocok:
+- **Docker**: `fcntl` pada bind mount dari host Windows/macOS (Docker Desktop, virtiofs/9p/gRPC-FUSE) tidak andal
+  antar-kontainer maupun host↔kontainer. Protokol mtime bekerja di sistem berkas bersama mana pun.
+- **Perubahan semantik**: kunci OS lepas otomatis saat proses mati. ETL-01 justru menunggu 30 menit lalu mengambil
+  alih dengan peringatan.
+- **Berkas setelah lepas**: di Linux `UnixFileLock` membiarkan berkasnya ada, sehingga `lock_status` poller
+  (berbasis keberadaan + mtime) akan mengira backfill masih berjalan. Di Windows `WindowsFileLock` menghapusnya.
+  Perilaku berbeda per OS.
+
+Prototipe di-revert (`state.py`, `pyproject.toml`, `uv.lock`; `uv sync --locked` menghapus filelock). Tidak ada
+commit kode.
