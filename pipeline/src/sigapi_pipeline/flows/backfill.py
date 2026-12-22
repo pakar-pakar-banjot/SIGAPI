@@ -1,19 +1,7 @@
-"""Backfill, offline poll replay, NRT->SP reconcile, and the command line (03-etl-spec §4, §5, §13).
-
-    python -m sigapi_pipeline backfill [--satellite N20|N21|all] [--from D] [--to D] [--force]
-    python -m sigapi_pipeline replay-poll [--satellite N20|N21|all] [--from D] [--to D]
-    python -m sigapi_pipeline poll [--once]
-<<<<<<< Updated upstream
-    python -m sigapi_pipeline dq-report [--data-dir DIR] [--run-id ID] [--last N] [--output PATH|-]
-=======
-    python -m sigapi_pipeline reconcile --satellite N20|N21 --from D --to D [--new-sp-end D] [--confirm-delete-nrt]
->>>>>>> Stashed changes
+"""Backfill (03-etl-spec §4): load a range of UTC dates unit by unit.
 
 Backfill works through fixed 5-day units, N20 first. A unit that succeeded is skipped on the next start, so an
 interrupted backfill is continued by running the same command again; ``--force`` ignores the checkpoint.
-``replay-poll`` reprocesses the stored poll files in fetch order without any request (CR-06).
-
-Exit code: 0 all units done, 1 at least one unit failed (run it again), 2 nothing was started.
 """
 
 import logging

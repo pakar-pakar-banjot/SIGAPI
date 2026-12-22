@@ -1,5 +1,17 @@
-"""Command line: parse the arguments, set up logging and redaction, run one command, map the outcome to an exit
-code (0 all done, 1 at least one unit/run failed, 2 nothing was started, 130 interrupted)."""
+"""Command line of the pipeline (03-etl-spec §4, §5, §13; A-P7-002, A-P7-003).
+
+    python -m sigapi_pipeline backfill [--satellite N20|N21|all] [--from D] [--to D] [--force]
+    python -m sigapi_pipeline replay-poll [--satellite N20|N21|all] [--from D] [--to D]
+    python -m sigapi_pipeline poll [--once]
+    python -m sigapi_pipeline reconcile --satellite N20|N21 --from D --to D [--new-sp-end D] [--confirm-delete-nrt]
+    python -m sigapi_pipeline dq-report [--data-dir DIR] [--run-id ID] [--last N] [--output PATH|-] [--max-samples N]
+
+This module only parses the arguments, sets up logging (every handler redacts the MAP_KEY) and SIGTERM, runs one
+command from ``flows`` and turns the outcome into an exit code: 0 everything done, 1 at least one unit or run
+failed (run the same command again), 2 nothing was started (configuration, lock, boundary version, report
+arguments), 130 interrupted. ``replay-poll`` reprocesses the stored poll files in fetch order without any
+request (CR-06).
+"""
 
 import argparse
 import logging

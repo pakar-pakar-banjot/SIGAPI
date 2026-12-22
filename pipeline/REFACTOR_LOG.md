@@ -202,3 +202,7 @@ import ke modul pipeline yang pindah). Referensi dokumen di luar `pipeline/` ke 
   "plan_units", …)`). Skrip subproses `KILLED_PROCESS` (test integrasi, tidak bisa dijalankan di sini) dicek
   dengan `compile()` dan keberadaan nama yang dipakainya. Bukti: 767 passed, 47 skipped; snapshot identik setelah
   pemetaan nama logger.
+- [x] Tahap 1 / langkah 3 (commit "docstring"): marker konflik (B1) dibuang. Isi yang benar ditentukan dari parser
+  saat ini: **kedua** baris benar (perintah `dq-report` dan `reconcile` sama-sama ada di `build_parser`), dan
+  `dq-report` juga punya `--max-samples N`. Daftar pemakaian semua perintah + arti exit code pindah ke docstring
+  `cli.py`; docstring `flows/backfill.py` kini hanya tentang backfill. Hanya docstring yang berubah.
