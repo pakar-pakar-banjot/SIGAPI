@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from sigapi_pipeline.domain.region import BoundaryError, BoundaryIndex
+from sigapi_pipeline.models import RegionLookup
 
 # Approved snapshot (HD-08, docs/01-dataset/05-boundary-sources.md §4): BIG BATAS_KABKOTA_AR June 2026,
 # generalised 0.001 deg. SHA-256 over the part_*.geojson files in sorted order. The snapshot lives in
@@ -59,3 +60,8 @@ def load_boundaries(
         raise
     except (KeyError, TypeError, ValueError, IndexError) as exc:
         raise BoundaryError(f"boundary snapshot in {path} has an unreadable geometry") from exc
+
+
+def load_lookup(data_dir: Path) -> tuple[RegionLookup, str]:
+    """The province lookup of the snapshot under ``data_dir`` and its version: what the commands load with."""
+    return load_boundaries(data_dir).locate, BOUNDARY_VERSION

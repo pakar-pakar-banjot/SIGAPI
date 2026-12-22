@@ -25,31 +25,35 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable, Iterable, Mapping
-from contextlib import AbstractContextManager
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
+from datetime import UTC, date, datetime
 
-from sigapi_pipeline.canonical_event import SOURCES
 from sigapi_pipeline.config import Config
 from sigapi_pipeline.domain import coverage
-from sigapi_pipeline.domain.planning import plan_reconcile_units, validate_reconcile_range
+from sigapi_pipeline.domain.planning import (
+    plan_reconcile_units,
+    source_metadata,
+    validate_reconcile_range,
+)
 from sigapi_pipeline.flows.process_file import RunContext, process_file
-from sigapi_pipeline.models import FetchRequest, RegionLookup
-from sigapi_pipeline.redact import Redactor
+from sigapi_pipeline.flows.session import (
+    BoundaryLoader,
+    Connect,
+    checked_boundaries,
+    exclusive_load,
+    firms_context,
+)
+from sigapi_pipeline.models import FetchRequest
 from sigapi_pipeline.sources import missing_data
-from sigapi_pipeline.sources.firms import FirmsAdapter, transaction_cost
+from sigapi_pipeline.sources.firms import transaction_cost
 from sigapi_pipeline.sources.http import Transport, urllib_transport
-from sigapi_pipeline.storage import boundaries
+from sigapi_pipeline.storage.boundaries import load_lookup
 from sigapi_pipeline.storage.raw_zone import RawZone
-from sigapi_pipeline.storage.rejected import RejectedStore
 from sigapi_pipeline.storage.runlog import RunLog
-from sigapi_pipeline.storage.sink import Sink, connect_cassandra
-from sigapi_pipeline.storage.state import BackfillLock, Versions
+from sigapi_pipeline.storage.sink import connect_cassandra
+from sigapi_pipeline.storage.state import Versions
 
-# First date of each satellite in the project period (HD-09).
-FIRST_DATE = {"N20": date(2023, 1, 1), "N21": date(2023, 3, 1)}
 NRT_TO_SP_RECONCILE = "NRT_TO_SP_RECONCILE"
 
 log = logging.getLogger(__name__)
@@ -72,21 +76,6 @@ class ReconcileSummary:
             f"{prefix}units planned={self.units_planned} done={self.done} "
             f"failed={self.failed} nrt_deleted={self.nrt_deleted} new_sp_end={self.new_sp_end}"
         )
-
-
-def _source_metadata(sp_end: Mapping[str, date]) -> list[dict]:
-    rows = []
-    for source_id, (satellite, level, _version) in SOURCES.items():
-        is_sp = level == "SP"
-        start = FIRST_DATE[satellite] if is_sp else sp_end[satellite] + timedelta(days=1)
-        rows.append(
-            {
-                "source_id": source_id,
-                "available_from": start.isoformat(),
-                "sp_end_date": sp_end[satellite].isoformat() if is_sp else None,
-            }
-        )
-    return rows
 
 
 def reconcile_units(
@@ -138,10 +127,6 @@ def reconcile_units(
     return summary
 
 
-def _load_boundaries(data_dir: Path) -> tuple[RegionLookup, str]:
-    return boundaries.load_boundaries(data_dir).locate, boundaries.BOUNDARY_VERSION
-
-
 def run_reconcile(
     config: Config,
     *,
@@ -150,9 +135,9 @@ def run_reconcile(
     last: date,
     new_sp_end: date | None = None,
     confirm_delete_nrt: bool = False,
-    connect: Callable[[], AbstractContextManager[Sink]] = connect_cassandra,
+    connect: Connect = connect_cassandra,
     transport: Transport = urllib_transport,
-    boundaries: Callable[[Path], tuple[RegionLookup, str]] | None = None,
+    boundaries: BoundaryLoader | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     sleep: Callable[[float], None] = time.sleep,
 ) -> tuple[int, ReconcileSummary]:
@@ -166,9 +151,7 @@ def run_reconcile(
         new_sp_end=new_sp_end,
         today=today,
     )
-    locate, boundary_version = (boundaries or _load_boundaries)(config.data_dir)
-    versions = Versions(config.data_dir, boundary_version)
-    versions.check()
+    locate, boundary_version, versions = checked_boundaries(config, boundaries or load_lookup)
 
     units = plan_reconcile_units(satellite, first, last)
     raw_zone = RawZone(config.data_dir)
@@ -202,28 +185,20 @@ def run_reconcile(
         )
 
     reconcile_sp_end = {**config.sp_end, satellite: effective_sp_end}
-    with BackfillLock(config.data_dir) as lock, connect() as sink:
-        for leftover in raw_zone.cleanup_tmp():
-            log.warning("removed unfinished file %s", leftover.name)
+    with exclusive_load(config, connect) as (raw_zone, sink, lock_warnings):
         missing, stale = missing_data.refresh(config.data_dir, transport)
-        warnings = lock.warnings + stale + (NRT_TO_SP_RECONCILE,)
-        ctx = RunContext(
-            adapter=FirmsAdapter(
-                raw_zone,
-                map_key=config.map_key,
-                quota_soft_limit=config.quota_soft_limit,
-                transport=transport,
-                sleep=sleep,
-                now=now,
-            ),
-            rejected_store=RejectedStore(config.data_dir),
-            sink=sink,
+        warnings = lock_warnings + stale + (NRT_TO_SP_RECONCILE,)
+        ctx = firms_context(
+            config,
+            raw_zone,
+            sink,
             locate=locate,
             boundary_version=boundary_version,
-            sp_end=reconcile_sp_end,
+            transport=transport,
             now=now,
-            redact=Redactor(config.map_key),
+            sleep=sleep,
             missing_dates=missing,
+            sp_end=reconcile_sp_end,
             warnings=warnings,
         )
         run_log = RunLog(config.data_dir, sink)
@@ -245,7 +220,7 @@ def run_reconcile(
             new_sp_end=effective_sp_end,
         )
         if summary.failed == 0:
-            sink.seed_source_metadata(_source_metadata(reconcile_sp_end))
+            sink.seed_source_metadata(source_metadata(reconcile_sp_end))
             log.info(
                 "reconcile complete (%s). Update SP_END_DATE_%s=%s in environment config (ETL-02).",
                 summary,

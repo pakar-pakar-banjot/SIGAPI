@@ -50,9 +50,14 @@ def source_status(run: dict, previous: dict | None) -> dict:
     }
 
 
+def runs_log_path(data_dir: Path | str) -> Path:
+    """Local run log ``DATA_DIR/runs/runs.jsonl``: every run, also when the database is not reachable."""
+    return Path(data_dir) / RUNS_DIR / "runs.jsonl"
+
+
 class RunLog:
     def __init__(self, data_dir: Path | str, sink: Sink) -> None:
-        self.path = Path(data_dir) / RUNS_DIR / "runs.jsonl"
+        self.path = runs_log_path(data_dir)
         self._sink = sink
 
     def record(self, run: dict) -> bool:

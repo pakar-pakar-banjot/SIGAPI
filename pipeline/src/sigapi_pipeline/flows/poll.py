@@ -17,16 +17,15 @@ from pathlib import Path
 from sigapi_pipeline.config import Config, ConfigError
 from sigapi_pipeline.domain import normalize
 from sigapi_pipeline.domain.planning import POLL_SOURCES, poll_window
-from sigapi_pipeline.flows.process_file import RunContext, new_run, process_file
-from sigapi_pipeline.models import ERROR_DETAIL_MAX, FetchRequest, RegionLookup
+from sigapi_pipeline.flows.process_file import RunContext, error_detail, new_run, process_file
+from sigapi_pipeline.flows.session import firms_context, remove_unfinished
+from sigapi_pipeline.models import FetchRequest, RegionLookup
 from sigapi_pipeline.redact import Redactor
 from sigapi_pipeline.sources import missing_data
-from sigapi_pipeline.sources.firms import FirmsAdapter
 from sigapi_pipeline.sources.http import Transport
 from sigapi_pipeline.storage.files import append_jsonl
 from sigapi_pipeline.storage.raw_zone import RawZone
-from sigapi_pipeline.storage.rejected import RejectedStore
-from sigapi_pipeline.storage.runlog import RUNS_DIR, RunLog
+from sigapi_pipeline.storage.runlog import RunLog, runs_log_path
 from sigapi_pipeline.storage.sink import Sink
 from sigapi_pipeline.storage.state import STALE_LOCK, PollerState, Versions, lock_status
 
@@ -83,24 +82,16 @@ class Poller:
         raw_zone = RawZone(self.config.data_dir)
         run_log = RunLog(self.config.data_dir, sink)
         if lock_status(self.config.data_dir) != "held":  # a running backfill owns its *.tmp files
-            for leftover in raw_zone.cleanup_tmp():
-                log.warning("removed unfinished file %s", leftover.name)
-        ctx = RunContext(
-            adapter=FirmsAdapter(
-                raw_zone,
-                map_key=self.config.map_key,
-                quota_soft_limit=self.config.quota_soft_limit,
-                transport=self._transport,
-                sleep=self._sleep,
-                now=self._now,
-            ),
-            rejected_store=RejectedStore(self.config.data_dir),
-            sink=sink,
+            remove_unfinished(raw_zone)
+        ctx = firms_context(
+            self.config,
+            raw_zone,
+            sink,
             locate=locate,
             boundary_version=boundary_version,
-            sp_end=self.config.sp_end,
+            transport=self._transport,
             now=self._now,
-            redact=self._redact,
+            sleep=self._sleep,
             missing_dates=missing_data.load_snapshot(self.config.data_dir),
             today=today,
         )
@@ -130,7 +121,7 @@ class Poller:
         except ConfigError as exc:
             ctx.warnings = ()
             run = new_run(ctx, FetchRequest(source_id, today, 1), "incremental")
-            detail = self._redact(f"{type(exc).__name__}: {exc}")[:ERROR_DETAIL_MAX]
+            detail = error_detail(self._redact, exc)
             run.update(
                 failed_stage="S1",
                 error_code=exc.error_code,
@@ -190,7 +181,7 @@ class Poller:
         """No boundaries, another boundary version or no database: nothing is requested. The runs are kept in
         the local run log (the database may be the thing that is missing)."""
         code = getattr(exc, "error_code", "INTERNAL_ERROR")
-        detail = self._redact(f"{type(exc).__name__}: {exc}")[:ERROR_DETAIL_MAX]
+        detail = error_detail(self._redact, exc)
         log.error("poll cycle not started: %s %s", code, detail)
         ctx = RunContext(
             adapter=None,
@@ -214,7 +205,7 @@ class Poller:
             run = new_run(ctx, request, "incremental")
             run.update(failed_stage="S1", error_code=code, error_detail=detail)
             run["finished_at_utc"] = normalize.format_utc(self._now())
-            append_jsonl(Path(self.config.data_dir) / RUNS_DIR / "runs.jsonl", run)
+            append_jsonl(runs_log_path(self.config.data_dir), run)
             self.state.failed(source_id)
         return len(POLL_SOURCES)
 
@@ -231,7 +222,7 @@ class Poller:
             except Exception as exc:  # no traceback: it could quote a URL with the MAP_KEY
                 log.error(
                     "poll cycle failed: %s",
-                    self._redact(f"{type(exc).__name__}: {exc}")[:ERROR_DETAIL_MAX],
+                    error_detail(self._redact, exc),
                 )
                 failed = 1
             if once:

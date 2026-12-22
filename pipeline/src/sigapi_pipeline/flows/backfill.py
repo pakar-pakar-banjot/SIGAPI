@@ -6,9 +6,9 @@ interrupted backfill is continued by running the same command again; ``--force``
 
 import logging
 from collections.abc import Iterable
-from dataclasses import dataclass
 
 from sigapi_pipeline.flows.process_file import RunContext, process_file
+from sigapi_pipeline.flows.session import Summary, record
 from sigapi_pipeline.models import FetchRequest
 from sigapi_pipeline.storage.raw_zone import RawZone, RawZoneError
 from sigapi_pipeline.storage.runlog import RunLog
@@ -17,27 +17,6 @@ from sigapi_pipeline.storage.state import (
 )
 
 log = logging.getLogger(__name__)
-
-
-@dataclass
-class Summary:
-    done: int = 0
-    skipped: int = 0
-    failed: int = 0
-
-    def __str__(self) -> str:
-        return f"units done={self.done} skipped={self.skipped} failed={self.failed}"
-
-
-def _record(ctx: RunContext, run_log: RunLog, run: dict, summary: Summary) -> bool:
-    """S8. True when the run succeeded and reached the database, so a checkpoint may advance."""
-    stored = run_log.record(run)
-    ok = stored and run["status"] == "SUCCESS"
-    if ok:
-        summary.done += 1
-    else:
-        summary.failed += 1
-    return ok
 
 
 def run_units(
@@ -56,7 +35,7 @@ def run_units(
             summary.skipped += 1
             continue
         run = process_file(ctx, request, ctx.adapter.fetch_unit)
-        if _record(ctx, run_log, run, summary):
+        if record(run_log, run, summary):
             checkpoint.add(request, run)
             log.info(
                 "unit %s %s %dd: rows_read=%d events_loaded=%d outside=%d rejected=%d",
@@ -84,6 +63,3 @@ def _is_done(
     except RawZoneError:
         return False  # the run reports it
     return checkpoint.is_done(request, row.sha256, boundary_version)
-
-
-# --- command line -----------------------------------------------------------------------------------------

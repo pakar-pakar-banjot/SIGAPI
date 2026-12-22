@@ -6,8 +6,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from sigapi_pipeline.canonical_event import SOURCES
-from sigapi_pipeline.flows.backfill import Summary, _record
 from sigapi_pipeline.flows.process_file import RunContext, process_file
+from sigapi_pipeline.flows.session import Summary, record
 from sigapi_pipeline.models import FetchRequest, RawFile
 from sigapi_pipeline.storage.raw_zone import RawZone
 from sigapi_pipeline.storage.runlog import RunLog
@@ -70,5 +70,5 @@ def replay_polls(
     summary = Summary()
     for fetched_at, request, path in plan:
         run = process_file(ctx, request, _stored_poll(raw_zone, path, fetched_at))
-        _record(ctx, run_log, run, summary)
+        record(run_log, run, summary)
     return summary

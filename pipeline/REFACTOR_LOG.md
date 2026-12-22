@@ -206,3 +206,23 @@ import ke modul pipeline yang pindah). Referensi dokumen di luar `pipeline/` ke 
   saat ini: **kedua** baris benar (perintah `dq-report` dan `reconcile` sama-sama ada di `build_parser`), dan
   `dq-report` juga punya `--max-samples N`. Daftar pemakaian semua perintah + arti exit code pindah ke docstring
   `cli.py`; docstring `flows/backfill.py` kini hanya tentang backfill. Hanya docstring yang berubah.
+- [x] Tahap 1 / langkah 4 (commit "remove duplicated setup"): duplikasi dibuang setelah dicek identik.
+  - `_load_boundaries` (cli dan reconcile, isi sama persis) → satu `storage/boundaries.load_lookup`.
+  - `_source_metadata` + `FIRST_DATE` di reconcile (isi sama persis dengan `planning.source_metadata`/`FIRST_DATE`,
+    dibandingkan baris per baris) → reconcile memakai `planning.source_metadata`.
+  - Pengecekan versi batas (`Versions(...).check()`), kunci backfill + koneksi DB + pembersihan `*.tmp`, dan
+    pembuatan `RunContext` + `FirmsAdapter` yang dulu disalin di cli/reconcile/poll → `flows/session.py`
+    (`checked_boundaries`, `exclusive_load`, `remove_unfinished`, `firms_context`). `Summary`/`_record` pindah ke
+    sana juga karena dipakai backfill dan replay; parameter `ctx` yang tidak terpakai di `_record` dibuang.
+  - `poll`: `RunContext.redact` dulu objek `self._redact`, kini `Redactor(config.map_key)` baru dari kunci yang sama;
+    hasil sensornya sama (Redactor tanpa state selain daftar bentuk kunci).
+  - Path `runs/runs.jsonl` (3 tempat) → `storage/runlog.runs_log_path`; ekspresi `error_detail` (4 tempat) →
+    `flows/process_file.error_detail`.
+  - **Tidak digabung** (dengan alasan): `RawZone.poll_files` vs `all_poll_files` menghasilkan berkas yang sama untuk
+    satu jendela, tetapi peringatan "ignoring poll file with invalid name" muncul pada kondisi berbeda; menggabungkan
+    akan mengubah log. Sanitasi `consecutive_failures` (`runlog.source_status` vs `PollerState.failed`) dua baris dan
+    beda sumber data (status di Cassandra vs state lokal); helper bersama untuk dua baris tidak sepadan.
+  - Nama logger "removed unfinished file" kini `sigapi_pipeline.flows.session` (dulu modul pemanggil). Tidak ada
+    skenario snapshot atau test lama yang mencakup jalur ini, jadi ditambah `tests/test_session.py` (4 test:
+    versi batas ditolak, kunci dipegang + `*.tmp` dibuang + log, `sp_end` default/override, penghitungan `record`).
+  - Bukti: 771 passed (767 + 4 baru), 47 skipped; snapshot identik setelah pemetaan nama logger.

@@ -31,15 +31,11 @@ from sigapi_pipeline.domain.dq_report import (
 from sigapi_pipeline.domain.validate.reasons import FILE_REASONS, ROW_REASONS, RejectedRow
 from sigapi_pipeline.storage.files import write_atomic
 from sigapi_pipeline.storage.rejected import RejectedStore
-from sigapi_pipeline.storage.runlog import RUNS_DIR
+from sigapi_pipeline.storage.runlog import runs_log_path
 
 REPORTS_DIR = "reports"
 DEFAULT_MAX_SAMPLES = 5
 MAX_REPORT_ID_LEN = 128
-
-
-def runs_log_path(data_dir: Path | str) -> Path:
-    return Path(data_dir) / RUNS_DIR / "runs.jsonl"
 
 
 def _safe_filename_id(run_id: str) -> str:

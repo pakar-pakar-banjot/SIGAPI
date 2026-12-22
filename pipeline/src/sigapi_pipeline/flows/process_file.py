@@ -68,6 +68,11 @@ def run_id_for(mode: str, started: datetime, request: FetchRequest) -> str:
     )
 
 
+def error_detail(redact: Callable[[str], str], exc: Exception) -> str:
+    """``error_detail`` of a FAILED run: exception type and message without the MAP_KEY, cut to the column size."""
+    return redact(f"{type(exc).__name__}: {exc}")[:ERROR_DETAIL_MAX]
+
+
 def new_run(ctx: RunContext, request: FetchRequest, mode: str, *, status: str = "FAILED") -> dict:
     """Run log record (§8) before anything was done: every count 0."""
     satellite, level, _version = SOURCES[request.source_id]
@@ -187,7 +192,7 @@ def process_file(
         run.update(
             failed_stage=stage,
             error_code=_error_code(exc, stage),
-            error_detail=ctx.redact(f"{type(exc).__name__}: {exc}")[:ERROR_DETAIL_MAX],
+            error_detail=error_detail(ctx.redact, exc),
         )
         log.error(
             "run %s FAILED in %s: %s %s",

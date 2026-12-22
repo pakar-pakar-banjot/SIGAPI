@@ -18,9 +18,7 @@ import logging
 import signal
 import time
 from collections.abc import Callable, Sequence
-from contextlib import AbstractContextManager
 from datetime import UTC, date, datetime
-from pathlib import Path
 
 from sigapi_pipeline.config import Config, ConfigError, load_config
 from sigapi_pipeline.domain import planning
@@ -28,25 +26,25 @@ from sigapi_pipeline.domain.planning import SATELLITES, date_range, source_metad
 from sigapi_pipeline.flows.backfill import run_units
 from sigapi_pipeline.flows.dq_report import add_report_arguments, run_report_cli
 from sigapi_pipeline.flows.poll import Poller
-from sigapi_pipeline.flows.process_file import RunContext
 from sigapi_pipeline.flows.reconcile import run_reconcile
 from sigapi_pipeline.flows.replay import POLL_REPLAY, poll_replay_plan, replay_polls
-from sigapi_pipeline.models import RegionLookup
+from sigapi_pipeline.flows.session import (
+    BoundaryLoader,
+    Connect,
+    checked_boundaries,
+    exclusive_load,
+    firms_context,
+)
 from sigapi_pipeline.redact import RedactingFilter, Redactor
 from sigapi_pipeline.sources import missing_data
-from sigapi_pipeline.sources.firms import FirmsAdapter
 from sigapi_pipeline.sources.http import Transport, urllib_transport
-from sigapi_pipeline.storage import boundaries
-from sigapi_pipeline.storage.raw_zone import RawZone
-from sigapi_pipeline.storage.rejected import RejectedStore
+from sigapi_pipeline.storage.boundaries import load_lookup
 from sigapi_pipeline.storage.runlog import RunLog
-from sigapi_pipeline.storage.sink import Sink, connect_cassandra
+from sigapi_pipeline.storage.sink import connect_cassandra
 from sigapi_pipeline.storage.state import (
-    BackfillLock,
     BoundaryVersionChanged,
     Checkpoint,
     LockHeld,
-    Versions,
 )
 
 log = logging.getLogger(__name__)
@@ -106,9 +104,9 @@ def run_command(
     args: argparse.Namespace,
     config: Config,
     *,
-    connect: Callable[[], AbstractContextManager[Sink]] = connect_cassandra,
+    connect: Connect = connect_cassandra,
     transport: Transport = urllib_transport,
-    boundaries: Callable[[Path], tuple[RegionLookup, str]] | None = None,
+    boundaries: BoundaryLoader | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     sleep: Callable[[float], None] = time.sleep,
     monotonic: Callable[[], float] = time.monotonic,
@@ -119,7 +117,7 @@ def run_command(
             config,
             connect=connect,
             transport=transport,
-            boundaries=boundaries or _load_boundaries,
+            boundaries=boundaries or load_lookup,
             now=now,
             sleep=sleep,
         )
@@ -134,24 +132,15 @@ def run_command(
             confirm_delete_nrt=args.confirm_delete_nrt,
             connect=connect,
             transport=transport,
-            boundaries=boundaries or _load_boundaries,
+            boundaries=boundaries or load_lookup,
             now=now,
             sleep=sleep,
         )
         return exit_code
     satellites = SATELLITES if args.satellite == "all" else (args.satellite,)
     first, last = date_range(args.command, args.first, args.last, now().astimezone(UTC).date())
-    if boundaries is None:
-        boundaries = _load_boundaries
-    locate, boundary_version = boundaries(config.data_dir)  # wrong snapshot: CONFIG_ERROR
-    versions = Versions(config.data_dir, boundary_version)
-    versions.check()
-
-    raw_zone = RawZone(config.data_dir)
-    with BackfillLock(config.data_dir) as lock, connect() as sink:
-        for leftover in raw_zone.cleanup_tmp():
-            log.warning("removed unfinished file %s", leftover.name)
-        warnings = lock.warnings
+    locate, boundary_version, versions = checked_boundaries(config, boundaries or load_lookup)
+    with exclusive_load(config, connect) as (raw_zone, sink, warnings):
         if args.command == "backfill":
             # All four sources, also with --satellite: the API reads them together.
             sink.seed_source_metadata(source_metadata(config.sp_end))
@@ -160,22 +149,15 @@ def run_command(
         else:
             missing = missing_data.load_snapshot(config.data_dir)
             warnings += (POLL_REPLAY,)
-        ctx = RunContext(
-            adapter=FirmsAdapter(
-                raw_zone,
-                map_key=config.map_key,
-                quota_soft_limit=config.quota_soft_limit,
-                transport=transport,
-                sleep=sleep,
-                now=now,
-            ),
-            rejected_store=RejectedStore(config.data_dir),
-            sink=sink,
+        ctx = firms_context(
+            config,
+            raw_zone,
+            sink,
             locate=locate,
             boundary_version=boundary_version,
-            sp_end=config.sp_end,
+            transport=transport,
             now=now,
-            redact=Redactor(config.map_key),
+            sleep=sleep,
             missing_dates=missing,
             warnings=warnings,
             before_load=versions.save,
@@ -198,10 +180,6 @@ def run_command(
             summary = replay_polls(ctx, plan, raw_zone=raw_zone, run_log=run_log)
     log.info("%s %s", args.command, summary)
     return 1 if summary.failed else 0
-
-
-def _load_boundaries(data_dir: Path) -> tuple[RegionLookup, str]:
-    return boundaries.load_boundaries(data_dir).locate, boundaries.BOUNDARY_VERSION
 
 
 def _stop(_signum, _frame) -> None:
