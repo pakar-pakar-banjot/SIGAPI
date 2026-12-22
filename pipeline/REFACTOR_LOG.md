@@ -299,3 +299,29 @@ tidak bisa dibuat setengah-terbuka dengan predikat shapely. `make_valid` akan me
 cakupan refactor murni. Syarat "selisih 0" gagal; kode 9× lebih lambat. Prototipe dan dependensi dibuang
 (`git checkout` region.py, `pyproject.toml`, `uv.lock`; `uv sync --locked` menghapus shapely dan numpy). Tidak ada
 commit kode untuk opsi ini.
+
+### 2.2 httpx + tenacity (`sources/http.py`, `sources/firms.py`) — **DIBATALKAN (keduanya)**
+
+Prototipe `httpx==0.28.1` (+ anyio, certifi, h11, httpcore, idna, typing-extensions) dan `tenacity==9.1.4`,
+masing-masing diuji terpisah.
+
+- **httpx** (badan `urllib_transport` diganti `httpx.get(url, timeout=…, follow_redirects=True)`, nama dan kontrak
+  fungsi sama; `follow_redirects` wajib karena urllib mengikuti redirect, httpx tidak secara default):
+  - 3 test transport gagal (`test_urllib_transport_*`): test itu memalsukan `urllib.request.urlopen`. Membuatnya
+    lulus berarti menulis ulang isi test dengan `httpx.MockTransport`, sedangkan isi test tidak boleh diubah.
+  - **Kebocoran kunci**: logger `httpx` menulis `HTTP Request: GET https://…/SECRETKEY123/… "HTTP/1.1 200 OK"` di
+    level INFO untuk setiap request (diuji dengan `MockTransport`). CLI menyensornya lewat `RedactingFilter`, tetapi
+    (a) setiap request menambah satu baris log, jadi keluaran tidak sama dengan baseline, dan (b) handler lain
+    (pemakai library, `caplog`, konfigurasi logging lain) akan melihat kunci. `str(httpx.ConnectError)` aman,
+    tetapi `exc.request.url` memuat kunci.
+  - Tidak ada pengurangan kode: `urllib_transport` 12 baris, versi httpx 8 baris + 6 paket dependensi. Selain itu,
+    certifi menggantikan store sertifikat sistem, jadi perilaku TLS berubah.
+- **tenacity** (loop retry `_download` → `Retrying(stop_after_attempt, wait_chain(wait_fixed…),
+  retry_if_exception_type(_AttemptFailed), after=log, sleep=self._sleep, reraise=True)`):
+  - 776 passed, 47 skipped; snapshot identik. Retry, jeda (20/40/60 dan 30/30), cek kuota sebelum setiap
+    percobaan, log per percobaan gagal dan `FetchError(..., attempts)` tetap sama.
+  - Kode **bertambah** +40/−21 baris di `firms.py`. Loop lama 30 baris dan terbaca lurus; versi tenacity butuh
+    callback `after`, `attempt.retry_state.attempt_number` dan `raise AssertionError("unreachable")` agar tipe
+    kembaliannya benar. Tidak lebih ringkas dan tidak jelas lebih terbaca, jadi tidak sepadan dengan dependensi.
+- Semua prototipe di-revert (`git checkout` `http.py`, `firms.py`, `pyproject.toml`, `uv.lock`; `uv sync --locked`
+  menghapus 8 paket). Tidak ada commit kode.
